@@ -1,0 +1,41 @@
+ASCENDANT playtest  1920x1080  seed 7  phases: title,transition,orbit,descent,reentry,low,land,combat,dogfight,warp,station,dust,site,postcards,map,pause,quit,upgrades,resize,save,soak,bench
+PASS  title      23.1s  gpu=NVIDIA, NVIDIA GeForce RTX 3090 (0x00002 | post.enabled=true pipeline=true quality=high prewarm=3496.5ms/48 mats
+PASS  transition   5.8s  state after Enter: play; camera-ship distance 83 -> 60 m; worst per-frame camera jump 0.6 m at frame 52; fov 40 -> 62
+PASS  orbit       9.1s  speed 889 -> 403 m/s, alt 286552 m, mode combat
+PASS  descent    43.9s  last 100 km via autopilot | reached 9/9 altitude marks in 7236 frames, final alt 100 m, mode atmo
+PASS  reentry     4.8s  alt 87393 m speed 5200 heat 0.9170278070471388
+PASS  low        19.9s  spot {"biome":"jungle","h":1339,"score":7.93} | alt 118 m speed 0 mode atmo | flight probe: alt 49.4..143.4 m, speed 0->602, |d2 alt| worst 4.083 m (mean 0.5104) at f364, cam accel max 0.07 m/f^2
+PASS  land       31.5s  mode landed | after takeoff: alt 313 m mode atmo
+PASS  combat     15.5s  entities 6 -> 4, kills 2, loot 6, hits taken 3
+PASS  dogfight    9.6s  spawned 10, kills 4, loot 2, hits taken 18, enemies left 6, hull 100, mode combat
+PASS  warp        6.7s  events {"start":1,"arrived":1,"entered":1}, system 858 -> 2940
+PASS  station     6.2s  model factory, radius 495 m, shot distance 2475 m
+PASS  dust        7.9s  speed 922 m/s mode combat
+PASS  site       12.1s  coast: biome forest sun 7deg alt 150 m | forest: biome forest sun 7deg alt 150 m | mountains: biome taiga sun 7deg alt 151 m
+PASS  postcards  51.7s  10/10 postcards rendered
+PASS  map         4.6s  menu=map paused=true
+PASS  pause      11.4s  menu pause paused=true frozen=true (t 1 -> 1) | after Esc: menu null paused=false t 1.5
+PASS  quit        5.0s  after quit: state title menu title mode combat | after Enter: play
+PASS  upgrades    5.1s  upgrades 9, bought 9, events 9, tier 2
+PASS  resize      5.2s  1000x600: canvas 1000x600 css 1000x600 pr 1 aspect 1.667 hdr 1000x600 ok | 1600x900: canvas 1600x900 css 1600x900 pr 1 aspect 1.778 hdr 1600x900 ok | 800x800: canvas 800x800 css 800x800 pr 1 aspect 1 hdr 800x800 ok
+PASS  save       21.2s  fresh hasSave=false | launch -> state play, saved=true | reload hasSave=true menu=title | continue -> credits 4321 ore 77 state play
+PASS  soak       29.0s  1040 frames: 52 fps | dt ms p50 18.6 p95 21.6 p99 30.6 max 129.8 | >25ms: 30, >50ms: 2 | heap MB 183->203 | geometries 291->391 textures 38->38 | enemies 0->0 | speed 636 m/s alt 693 m (min 51) atmo
+PASS  bench      20.8s  
+
+==== SUMMARY ====
+phases: 22/22 passed in 350.6s
+
+frame time (1080p, forced GPU sync):
+  state      avg ms   p95 ms   p99 ms   max ms   fps    cpu avg  draws   tris
+  orbit       6.63      9.8     22.8     77.2  150.8        3    100   484359  OK
+  approach     4.6        7     14.1     30.7  217.4     2.27     65   161796  OK
+  reentry     7.99     15.4     33.6     46.9  125.2     4.76    108   505791  OK
+  low         9.36     13.7     17.2     18.4  106.8     5.18    231  1932614  OK
+  land        8.52     14.5     16.3     16.9  117.4     4.79    231  1133266  OK
+  combat       4.4      7.5      9.2     10.2  227.3     2.08     60    78900  OK
+  dogfight    5.53      9.4     12.4     15.1  180.8     2.49     80   136744  OK
+  station     7.53     12.2     14.4     15.5  132.8     3.24    114   380976  OK
+perf table appended: _orchestration/perf_table.md
+
+screenshots: shots\pt\*.png
+RESULT: GREEN

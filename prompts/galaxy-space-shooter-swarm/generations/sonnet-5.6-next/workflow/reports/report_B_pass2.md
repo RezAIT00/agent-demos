@@ -1,0 +1,7 @@
+# WP-B shading pass 2 (landscape) - done 11:23
+
+1. **frag.js** (+ small `material.js` change: `uRadius`, surface-projected `vPL`): km-scale drift fields (3.2 km / 900 m / 240 m, non-tiling) warp climate thresholds, so there are no hard bands. Meadow / forest floor / dry grass / sand / dirt materials with warm-cool and light-dark drift; rock outcrops (knobs) with scree dirt, strata beds with dark seams, moss; AO; wet darkening near water; grass sheen; wet/snow gloss; warped snowline and glacier tint. terrain-fn.js untouched.
+2. **Shots** `shots/b_pass2_before_*` / `b_pass2_after_*` (30 / 150 / 600 / 3000 m), `b_pass2_cmp_all.png`, `b_pass2_cmp_far.png`, `b_pass2_steep.png` (hill country with outcrops), and integrated `b_pass2_int_{low,low_flying,land}*.png`.
+3. **Dropped**: the two rotated mid-scale detail octaves gave chunk-border seams (float32 planet-local coordinates), so they were removed; the aligned tiled octaves remain.
+4. **Cost**: roughly neutral (3 old lookups removed, 3 km-scale lookups added but gated on pixel footprint, 1 shared dirt/outcrop lookup). The integrated bench is too noisy to resolve it. `build game` + playtest title/low/land: GREEN.
+5. **Caveat**: the integrated low/land shots are dusk-lit and the ground sits in deep shadow, so the change is subtle there; daylight views show the full effect. Revert snapshot: `_orchestration/_frag_before_pass2.js` (frag.js) + remove `uRadius` from `material.js`.

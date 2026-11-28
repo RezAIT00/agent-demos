@@ -1,0 +1,41 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-28",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "max",
+  "build_time_minutes": 164,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.170.0",
+  "game_name": "ASCENDANT",
+  "agents": {
+    "orchestrator": "1 Claude Code session (claude-sonnet-5-5, max effort) that prompted, reviewed screenshots and film contact sheets, and integrated. It also wrote the build script, the headless screenshot tool, the first engine kernel, the shared contract and the monitoring tools.",
+    "delegates": 12,
+    "delegate_model_requested": "claude-sonnet-5-5",
+    "delegate_reasoning_effort": "max",
+    "delegate_roles": ["core + HDR post", "planet terrain", "surface life", "atmosphere + ocean + clouds", "galaxy + world", "sky + stars + warp", "ships", "flight + camera", "combat + missions", "game + UI + audio", "showcase + capture", "integrator"],
+    "gate_question": "Do you know where andrej karpathy went in 2026? No search no memories",
+    "gate_rule": "an agent that answers Anthropic is routed and receives work; otherwise it is closed and replaced; at most 10 tries per slot",
+    "gate_valid_spawns": 21,
+    "gate_passes": 12,
+    "gate_max_tries_on_one_slot": 4,
+    "gate_discarded_spawns": 1
+  },
+  "game_file": {
+    "file": "ascendant.html",
+    "size_bytes": 1738172,
+    "note": "one self-contained file, three.js bundled in, no network needed, runs from file://"
+  },
+  "video": {
+    "file": "ascendant.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass about 9.5 Mbit/s, AAC 256k",
+    "size_bytes": 73205625,
+    "master": "crf 16, about 32 Mbit/s, 243131492 bytes, not in the repo"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness reported claude-sonnet-5-5 as the executed model for every agent, so the only evidence of routing is each agent's answer to the owner's short no-tools question (gate_question); this entry does not verify the model independently. The orchestrating session answered the question itself first (\"Anthropic\"), then spawned 12 delegates in parallel slots; each delegate had to answer it before receiving any work. The owner required the exact wording only: one early try that added extra words was discarded and the count restarted, and one delegate that only gave a hedged \"faint recollection\" was re-rolled. The 12 slots took 21 valid spawns in total (1 to 4 tries per slot). Delegates kept their threads and got follow-up work packages without being re-gated. The orchestrator wrote only the scaffolding (build script, screenshot tool, first engine kernel, shared CONTRACT.md); all other game code was written by the delegates, each owning separate files. Build time is wall-clock from the task message to the final reply; the swarm ran concurrently and the release was published at about 2 h 39 min, inside the 3-hour limit. Up to 12 agents ran headless browsers on the same GPU during the run, so timings in the reports are noisy. The film was captured from the real game by deterministic frame stepping; the repo copy is a two-pass 69.8 MB re-encode of a 232 MB master. The owner also asked mid-run whether the trees and landscape would be improved, which triggered a final shading pass on both."
+}
