@@ -1,0 +1,26 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-29",
+  "harness": "Claude Code (via T3 Code), as a subagent",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 80,
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.160.0",
+  "renderer": "three.js WebGL through ANGLE (Direct3D 11) in headless Chromium, each frame drawn at 3840x2160 and downsampled to 1920x1080",
+  "render_seconds": 264,
+  "video": {
+    "file": "leviathan-engine.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 1800,
+    "duration_seconds": 30.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 22 Mbit/s",
+    "audio": null,
+    "size_bytes": 81701329,
+    "master": "the agent's own render: h264 High, crf 16, about 33 Mbit/s, 125332248 bytes. It is not in the repo because GitHub rejects files over 100 MB."
+  },
+  "not_in_repo": "node_modules",
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The agent ran as a Claude Code subagent, started with the Agent tool's \"sonnet\" model alias, and every model response in its transcript reports claude-sonnet-5-5. Before the prompt, the same session answered one short no-tools question that the repo owner uses to check which model is answering. In its prompt message, \"Use whatever tools you need\" read \"The earlier \\\"no tools\\\" rule is lifted, so use whatever tools you need\", and the output folder was filled in; the rest was word for word as prompt.md. The prompt was written by an orchestrating Claude Opus 5.5 session that only prompted, so all the code is the agent's own. It ran at the same time as opus-5.5-claude-code on the same GPU. There were no follow-up messages. NOTES.md is the agent's final report, because the agent did not write a separate notes file."
+}

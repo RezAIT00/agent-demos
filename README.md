@@ -19,6 +19,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [The Life of a Snowflake](prompts/life-of-a-snowflake/) | A 20-second three.js film of one snowflake from a dust grain to a wool mitten, grown by a real hexagonal-lattice ice simulation so its shape records the air it fell through, with a synthesized soundtrack | 1 |
 | [Galaxy Space Shooter (Agent Swarm)](prompts/galaxy-space-shooter-swarm/) | A seamless space-to-ground galaxy space shooter in one three.js HTML file, built by a swarm of 12 Sonnet agents that a single orchestrator session prompts and controls, in under three hours, plus a 60-second 1080p60 showcase film | 1 |
 | [Color Gun Town](prompts/color-gun-town/) | A first-person game in one three.js HTML file: a busy, photoreal town starts fully gray, and a gun with several style settings paints the color back, each setting in its own look. The agent must answer a no-tools question before it builds anything | 1 |
+| [Leviathan Engine](prompts/leviathan-engine/) | A 30-second 1080p60 three.js film, all in code, of a 2 km clockwork whale over volumetric clouds: one camera move from a macro gear tooth, through a lightning storm and an unfolding hull city, to its mechanical eye | 2 |
 
 ## Layout
 

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LEVIATHAN ENGINE</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#cdb68a;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+  canvas{display:block;margin:0 auto}
+  #hud{position:fixed;left:14px;bottom:12px;opacity:.55;pointer-events:none;letter-spacing:.08em}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;letter-spacing:.4em;font-size:11px;opacity:.7}
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="load">FORGING THE LEVIATHAN</div>
+<div id="hud"></div>
+<script type="module">

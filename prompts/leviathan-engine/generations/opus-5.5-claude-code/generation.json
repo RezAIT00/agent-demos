@@ -1,0 +1,26 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "date": "2026-11-29",
+  "harness": "Claude Code (via T3 Code), as a subagent",
+  "model_requested": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 117,
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.160.0",
+  "renderer": "three.js WebGL through ANGLE (Direct3D 11) in headless Chromium at 1920x1080, with FXAA, a custom thin-lens depth of field, and god rays from raymarched haze with a shadow map",
+  "render_seconds": 258,
+  "video": {
+    "file": "leviathan-engine.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 1800,
+    "duration_seconds": 30.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 22 Mbit/s",
+    "audio": null,
+    "size_bytes": 84359748,
+    "master": "the agent's own render: h264 High, crf 16, about 32.8 Mbit/s, 123038624 bytes. It is not in the repo because GitHub rejects files over 100 MB."
+  },
+  "not_in_repo": "node_modules",
+  "notes": "Fresh session. The agent ran as a Claude Code subagent, started with the Agent tool's \"opus\" model alias, and every model response in its transcript reports claude-opus-5-5. Its prompt message was prompt.md word for word, with the output folder filled in. The prompt was written by an orchestrating Claude Opus 5.5 session that only prompted, so all the code is the agent's own. It ran at the same time as sonnet-5.6-next on the same GPU. There were no follow-up messages. Changes made for the repo: the agent saved its stills in the folder root, and they are in stills/ here, and dev/render_log.txt has its local paths shortened. For speed, render.mjs serves three.js from a local npm copy, while index.html loads it from the CDN. NOTES.md is the agent's final report, because the agent did not write a separate notes file."
+}
