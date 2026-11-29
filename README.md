@@ -18,6 +18,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Slow Light](prompts/slow-light/) | A physically exact 20-second three.js film of a night street where light travels at 5 m/s: every shadow, reflection and switch-off is delayed by its path length, and a synthesized soundtrack lets sound outrun the light | 1 |
 | [The Life of a Snowflake](prompts/life-of-a-snowflake/) | A 20-second three.js film of one snowflake from a dust grain to a wool mitten, grown by a real hexagonal-lattice ice simulation so its shape records the air it fell through, with a synthesized soundtrack | 1 |
 | [Galaxy Space Shooter (Agent Swarm)](prompts/galaxy-space-shooter-swarm/) | A seamless space-to-ground galaxy space shooter in one three.js HTML file, built by a swarm of 12 Sonnet agents that a single orchestrator session prompts and controls, in under three hours, plus a 60-second 1080p60 showcase film | 1 |
+| [Color Gun Town](prompts/color-gun-town/) | A first-person game in one three.js HTML file: a busy, photoreal town starts fully gray, and a gun with several style settings paints the color back, each setting in its own look. The agent must answer a no-tools question before it builds anything | 1 |
 
 ## Layout
 
