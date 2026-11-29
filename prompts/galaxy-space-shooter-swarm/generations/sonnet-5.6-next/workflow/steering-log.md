@@ -68,3 +68,16 @@ What the orchestrator sent after the first work orders, in order. This is a summ
 - The integrator published the strict build (24 of 24 test phases green) and proved the film build bundles identical sources.
 - WP-I rendered 3,600 frames in 9.5 minutes plus 0.5 minutes of audio and mux, with no other GPU job running.
 - The orchestrator verified the file independently: stream properties, loudness, a 36-frame contact sheet, and a per-frame brightness scan of all 3,600 frames with no black frames.
+
+## Phase 6: the owner's feedback on the film's sound (later that day)
+
+The owner watched the film and wrote:
+
+> Any way to turn the sound down in the video as far as the background noise of the shipping? It's very loud. Specifically in just the showcase video.
+
+The orchestrator read this as the ship's engine noise, in the film only (not in the game).
+
+- **Measure first.** The saved stems showed the engine bed (a low drone with harmonics, under a constant broadband hiss) at −18.7 LUFS for the whole minute: as loud as the music and about half of the mix's sound power (about three quarters in the alternate-music cut). Per band, the hiss above 4 kHz and the drone body carried most of the loudness. A spectrogram image suggested a single whine near 1 kHz, but the FFT peaks and band loudness showed none, so the numbers were trusted.
+- **Fix the audio only.** `tools/capture.mjs` got `--enginegain`, `--enginehf` and `--lufs`. Its existing `--remux` mode rebuilt the audio from the finished segments and stems with the bed 12 dB lower and a further 5 dB lower above 3.5 kHz. The loudness target was set to −16.5 LUFS so that the music and effects keep their old level (a plain −14 LUFS target would have made them louder).
+- **Check.** The video stream has the same MD5 as before and the A/V timing is unchanged. Loudness went from −14.1 to −16.4 LUFS (alternate-music cut −14.2 to −16.7) with a true peak of −1.4 dBFS. Per second, music and effect moments moved by 0 to −0.5 dB, while stretches dominated by the engine are 5–8 dB lower. The reentry roar (about 34–37 s) is part of the same bed and is quieter too. This was measured, not listened to.
+- **Publish.** The repo's `ascendant.mp4` was replaced by a copy with the same video stream and the new audio stream (stream copy, no re-encode).

@@ -85,6 +85,7 @@ Rules every agent got: edit only your own files; never block on another package 
 | 11:32 | freeze; release published (24 of 24 playtest phases green) |
 | 11:42 | final film rendered and muxed |
 | 11:44 | verified and copied to the release folder |
+| 20:21 | the owner hears the film and finds the engine bed too loud; audio-only remix, picture untouched (steering log, phase 6) |
 
 ## 6. What this shows
 
@@ -92,4 +93,5 @@ Rules every agent got: edit only your own files; never block on another package 
 - **Eyes matter.** Automated checks were green long before the game looked good. The visual problems came from someone looking at images and contact sheets, then writing a specific fix.
 - **Idle agents are capacity.** Several agents finished in half the allotted time; giving them well-scoped next packages (with a file they own) produced the sky islands, auroras, station, missions and cinematic tools.
 - **Absolute deadlines beat relative ones.** The orchestrator's message headers drifted ahead of the machine clock, but the agents' deadlines were clock times they could check.
-- **Limits.** Nobody played it by hand, and nobody listened to the audio; see the known weak spots in [`NOTES.md`](NOTES.md).
+- **Ears matter too.** Every loudness and spectrum check passed, yet the first person to hear the film found the engine bed as loud as the music. The levels were right; the balance between the stems was not. The fix was an audio-only remix (phase 6 of the steering log).
+- **Limits.** Nobody played it by hand, and the game's own audio has not been listened to; see the known weak spots in [`NOTES.md`](NOTES.md).

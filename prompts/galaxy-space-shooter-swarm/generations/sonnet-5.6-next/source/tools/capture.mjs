@@ -11,6 +11,10 @@
 //   --range 22-34      capture only film seconds 22..34 (the sim is fast-forwarded to 22 s without rendering; no audio) - for art-directing one shot
 //   --bench N          measure frame+grab cost of every grab method over N frames each (no encode) and exit
 //   --timeout 120000   per-frame timeout (ms)   --retries 3 (per frame)   --restarts 3 (browser relaunch + resume)
+//   --remux            rebuild ONLY the audio of an existing render (same --work dir, no browser, no re-encode); combine with --music h for the alternate score
+//   --enginegain -12   trim the ship's engine/wind bed in the mix, in dB (default 0 = as rendered).  --enginehf -5  extra dB on its hiss (shelf above 3.5 kHz, default 0)
+//   --lufs -14         loudness target of the final mix (default -14, two-pass loudnorm). With a quieter engine the film is quieter overall; to keep the music/effects at
+//                      the level they had, lower this by the same amount the mix got quieter (the "score loudness" log line before/after).
 // exit: 0 ok, 1 usage, 2 page errors (output still written), 3 failure.
 import { chromium } from 'playwright-core';
 import http from 'node:http';
@@ -30,7 +34,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------------------------------------------------------------- args
 const argv = process.argv.slice(2);
 const opt = { page: null, q: '', w: 1920, h: 1080, fps: 60, simhz: 60, seconds: 0, limit: 0, seg: 10, out: null, method: 'cdp', crf: 14, preset: 'slow', maxrate: '45M',
-  audio: 'auto', preview: false, fresh: false, keep: false, bench: 0, timeout: 120000, retries: 3, restarts: 3, range: '', work: '', music: 'mine', mix: 'both', musicgain: -2, remux: false };
+  audio: 'auto', preview: false, fresh: false, keep: false, bench: 0, timeout: 120000, retries: 3, restarts: 3, range: '', work: '', music: 'mine', mix: 'both', musicgain: -2, remux: false,
+  enginegain: 0, enginehf: 0, lufs: -14 };
 const NUM = new Set(['w', 'h', 'fps', 'simhz', 'seconds', 'limit', 'seg', 'crf', 'bench', 'timeout', 'retries', 'restarts']);
 const FLAG = new Set(['preview', 'fresh', 'keep', 'remux', 'altmusic']);
 const given = new Set();
@@ -39,7 +44,7 @@ for (let i = 0; i < argv.length; i++) {
   if (a.startsWith('--')) { const k = a.slice(2); given.add(k); if (FLAG.has(k)) opt[k] = true; else { const v = argv[++i]; opt[k] = NUM.has(k) ? +v : v; } }
   else opt.page = a;
 }
-if (!opt.page) { console.error(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 20).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(1); }
+if (!opt.page) { console.error(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 24).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(1); }
 if (opt.preview) { const d = { w: 640, h: 360, fps: 30, crf: 24, preset: 'veryfast', seg: 1e6, maxrate: '' }; for (const k in d) if (!given.has(k)) opt[k] = d[k]; }
 
 const pagePath = opt.page.endsWith('.html') ? opt.page : opt.page + '.html';
@@ -341,16 +346,19 @@ function finalize(res) {
       // WP-H stems: SFX + engine bed over the music (score.js), music sidechain-ducked by the SFX only (not by the engine drone)
       const ins = [], fl = [], mix = [];
       const add = (file, label) => { const i = ins.length / 2; ins.push('-i', file); fl.push(`[${i}:a]aformat=sample_fmts=fltp:channel_layouts=stereo${label.pre || ''}[${label.name}]`); };
+      // engine/wind bed trim: at unity the bed is about as loud as the music and effects together, so the film can ask for it to sit back (--enginegain dB, --enginehf dB above 3.5 kHz)
+      const eGain = Number.isFinite(+opt.enginegain) ? +opt.enginegain : 0, eHf = Number.isFinite(+opt.enginehf) ? +opt.enginehf : 0;
+      const enginePre = (eHf ? `,highshelf=f=3500:g=${eHf}` : '') + (eGain ? `,volume=${eGain}dB` : '');
       let useMus = opt.mix !== 'sfx' && have(musKey);
       if (useMus) add(res[musKey], { name: 'm0', pre: `,volume=${g}dB` });
       if (have('sfx')) add(res.sfx, { name: 's0' });
-      if (have('engine')) add(res.engine, { name: 'e0' });
+      if (have('engine')) add(res.engine, { name: 'e0', pre: enginePre });
       if (useMus && have('sfx')) { fl.push('[s0]asplit=2[sc][s1]'); fl.push('[m0][sc]sidechaincompress=threshold=0.08:ratio=3:attack=8:release=500:makeup=1[md]'); mix.push('[md]', '[s1]'); }
       else { if (useMus) mix.push('[m0]'); if (have('sfx')) mix.push('[s0]'); }
       if (have('engine')) mix.push('[e0]');
       wav = path.join(work, 'mix.wav');
       runFf(['-y', '-loglevel', 'error', ...ins, '-filter_complex', fl.join(';') + ';' + mix.join('') + `amix=inputs=${mix.length}:normalize=0:duration=longest[mix]`, '-map', '[mix]', '-c:a', 'pcm_s16le', wav], 'stem mix');
-      log(`audio mix: ${useMus ? 'music (' + g + ' dB, ducked by SFX) + ' : ''}${have('sfx') ? 'sfx ' : ''}${have('engine') ? '+ engine bed ' : ''}-> ${wav}`);
+      log(`audio mix: ${useMus ? 'music (' + g + ' dB, ducked by SFX) + ' : ''}${have('sfx') ? 'sfx ' : ''}${have('engine') ? `+ engine bed (${eGain} dB, hiss ${eHf} dB) ` : ''}-> ${wav}`);
     } else {
       const music = have('music') && opt.mix !== 'film' ? res.music : null, film = have('film') && opt.mix !== 'music' ? res.film : null;
       if (music && film) {
@@ -365,13 +373,14 @@ function finalize(res) {
   }  const args = ['-y', '-loglevel', 'error', '-f', 'h264', '-framerate', String(opt.fps), '-i', all];
   if (wav) {
     args.push('-i', wav);
-    // two-pass loudnorm (-14 LUFS integrated, -1.5 dBTP) measured on the score itself
-    let af = 'loudnorm=I=-14:TP=-1.5:LRA=11';
+    // two-pass loudnorm (--lufs integrated, default -14; -1.5 dBTP) measured on the score itself
+    const LUFS = Number.isFinite(+opt.lufs) ? +opt.lufs : -14;
+    let af = `loudnorm=I=${LUFS}:TP=-1.5:LRA=11`;
     try {
-      const m = runFf(['-nostats', '-i', wav, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], 'loudnorm pass 1');
+      const m = runFf(['-nostats', '-i', wav, '-af', `loudnorm=I=${LUFS}:TP=-1.5:LRA=11:print_format=json`, '-f', 'null', '-'], 'loudnorm pass 1');
       const j = JSON.parse(m.slice(m.lastIndexOf('{'), m.lastIndexOf('}') + 1));
       log(`score loudness: ${j.input_i} LUFS, TP ${j.input_tp} dBTP, LRA ${j.input_lra}`);
-      af = `loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true`;
+      af = `loudnorm=I=${LUFS}:TP=-1.5:LRA=11:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true`;
     } catch (e) { log('loudnorm pass 1 failed, using single pass: ' + e.message); }
     args.push('-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-af', `${af},aresample=48000`);
   } else args.push('-map', '0:v:0', '-c:v', 'copy');

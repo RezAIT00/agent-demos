@@ -30,7 +30,7 @@ Build time is wall-clock time from sending the prompt to the agent's final reply
 The Sonnet 5.6 (next) generation is **ASCENDANT**: about 6,000 stars, nine planet types with 22 biomes, scattering atmospheres, oceans, volumetric clouds, auroras, orbital stations, floating sky islands, five procedural ship tiers, combat, scanning and mining, upgrades, a galaxy map and warp. The orchestrator ran 12 Sonnet agents in parallel, each owning one slice of the code, and checked the work by reading screenshots and film contact sheets. The agents' own [`NOTES.md`](generations/sonnet-5.6-next/NOTES.md) lists the controls, techniques, measured performance and its own known weak spots. Some examples:
 - Trees and ground are stylised rather than photoreal.
 - The first launch takes 15–23 s behind a loading card while shaders compile.
-- Scripts tested the game; no person has played it, and nobody has listened to the audio.
+- Scripts tested the game; no person has played it, and the game's own audio has not been listened to. The owner heard the film and had its engine noise turned down.
 
 The label is the repo owner's: the harness reported `claude-sonnet-5-5` for every agent, and the answer to the gate question is the only evidence of routing. [`generation.json`](generations/sonnet-5.6-next/generation.json) has the details.
 

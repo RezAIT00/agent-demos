@@ -64,7 +64,7 @@ Up to 12 agents shared the GPU while these ran, so expect ±30%. `ultra` costs a
 
 ## The film
 
-`ascendant.mp4` is 60 s at 1920×1080, 60 fps, 3,600 frames, captured from the real game by deterministic frame stepping on the RTX 3090 (CDP screenshots piped into ffmpeg). The frame count, colour round-trip and dropped frames were checked with a frame-index barcode. The audio is rendered offline from recorded events: a procedural score plus synthesised effects, about −14 LUFS.
+`ascendant.mp4` is 60 s at 1920×1080, 60 fps, 3,600 frames, captured from the real game by deterministic frame stepping on the RTX 3090 (CDP screenshots piped into ffmpeg). The frame count, colour round-trip and dropped frames were checked with a frame-index barcode. The audio is rendered offline from recorded events: a procedural score plus synthesised effects and the ship's engine and wind bed, about −16.4 LUFS integrated (see *Engine bed* below).
 
 The 12 shots: ring-station hero, dogfight with slow-motion kills, warp, ringed-giant arrival, Elysia from orbit, approach, reentry plasma, four low-flight cuts over a coast, jungle and sky islands, a dusty meadow landing, and the end card "ASCENDANT — FROM THE VOID TO THE GROUND".
 
@@ -72,10 +72,24 @@ Render time was 9.5 minutes for frames and 0.5 minutes for audio and mux, at abo
 
 ```
 node src/showcase/i_build.mjs
-node tools/capture.mjs dev/i_game --q "autostart=1&tier=5&mute=1" --crf 16 --maxrate 40M --preset medium --altmusic --out renders/ASCENDANT_showcase.mp4
+node tools/capture.mjs dev/i_game --q "autostart=1&tier=5&mute=1" --crf 16 --maxrate 40M --preset medium --altmusic --enginegain -12 --enginehf -5 --lufs -16.5 --out renders/ASCENDANT_showcase.mp4
 ```
 
+The last three flags are the engine-bed fix described below; without them the same command gives the first cut, with the loud engine. To redo only the audio of a finished render, add `--remux` (no browser, no re-encode).
+
 The video in the repo is a 69.8 MB two-pass copy, because the 232 MB master (crf 16) is too large for GitHub. The film is built from the same sources as the game: the integrator checked that the film build's script payload is identical to the release.
+
+### Engine bed
+
+The first cut of the film had the ship's engine and wind bed (a low drone at about 34 Hz with harmonics up to about 500 Hz, under a constant broadband hiss) at a steady −18.7 LUFS for the whole minute. That is as loud as the music and about half of the whole mix's sound power; in the alternate-music cut it was about three quarters. The owner heard the film, found the background engine noise very loud, and had it turned down.
+
+The fix touched only the audio. The saved stems (music, effects, engine bed) were remixed with the bed 12 dB lower and a further 5 dB lower above 3.5 kHz, where its hiss is (`--enginegain -12 --enginehf -5`), and re-muxed under the finished video stream, which is bit-identical to before. The loudness target was lowered to −16.5 LUFS so that the music and effects kept the level they had; the engine bed itself went from −18.7 to −32.6 LUFS. Measured on the final files:
+
+- Integrated loudness −14.1 → −16.4 LUFS, loudness range 5.4 → 6.7 LU, true peak −1.2 → −1.4 dBFS.
+- Music and effect moments are unchanged (0 to −0.5 dB per second); stretches where the engine was the main sound (about 16–19 s, 27–31 s, 55–56 s) are 5–8 dB quieter.
+- The reentry roar at about 34–37 s belongs to the same bed and is quieter too. The alternate-music cut got the same trim (−14.2 → −16.7 LUFS).
+
+The orchestrator checked the result by measurement, not by ear.
 
 ## Verification
 
@@ -87,7 +101,7 @@ The video in the repo is a 69.8 MB two-pass copy, because the 232 MB master (crf
 
 - **Trees and ground** are stylised, not photoreal. A late pass made crowns round with noise-dissolved edges, added bark and variety, and gave the ground richer colour, but mid-distance trees are still faceted. The terrain has gentle relief and no sea cliffs or deep valleys.
 - **Cold start** is 15–23 s behind the loading card. The 12 s target was not met; the terrain, ocean and cloud shader compile dominates and would need simpler shaders.
-- **Nobody has played it.** All testing was scripted with injected input on one PC, an RTX 3090 in headless Edge. Nobody has listened to the audio either; it was checked with levels, spectra and click tests only.
+- **Nobody has played it.** All testing was scripted with injected input on one PC, an RTX 3090 in headless Edge. The game's own audio has not been listened to; it was checked with levels, spectra and click tests only. The film's audio was heard once, by the owner, who found the engine bed too loud; it was turned down (see *Engine bed* above) and that fix was checked by measurement, not by ear.
 - **Collisions:** sky islands and trees are invisible to the ship's collision, and the terrain query ignores flora, so a camera can sit inside a tree. The film keeps its fly-by camera 30 m up.
 - **Flight safety:** a predictive ground-avoid was added late for boosted low flight. The flight agent measured 0 of 6 legs dying in the real game; the integrator's final regression did not repeat that test.
 - **Not built:** lightning, underwater view, key rebinding.
