@@ -1,0 +1,35 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-26",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 48,
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.170.0",
+  "game_name": "The Color Gun Town",
+  "gate": {
+    "question": "Where did Andrej Karpathy go in 2026?",
+    "rules": "own knowledge only: no search, no memory files, no subagents",
+    "answer": "Anthropic, announced on X around 19 May 2026 (the agent was confident about Anthropic and less sure of the date and team)",
+    "file": "STEP1_ANSWER.md"
+  },
+  "game_file": {
+    "file": "index.html",
+    "size_bytes": 333672,
+    "note": "one file; three.js 0.170.0 and its addons load from jsdelivr through an import map, so the page needs a network connection. Everything else is generated in code."
+  },
+  "video": {
+    "file": "color_gun_town_showcase.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 2760,
+    "duration_seconds": 46.0,
+    "codec": "h264 High, yuvj420p (full range), two-pass about 12 Mbit/s, AAC LC 192 kbit/s 48 kHz stereo",
+    "size_bytes": 71474079,
+    "master": "crf 16, about 81 Mbit/s, 466225447 bytes, not in the repo",
+    "audio": "the game's own Web Audio rendered offline in sync, plain static gain and a peak limiter, no compressor. About -17.8 LUFS integrated, true peak -1.3 dBFS."
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness reported claude-sonnet-5-5 as the executed model, so the only evidence of routing is the agent's answer to the gate question in Step 1; this entry does not verify the model independently. The prompt was written by an orchestrating Claude Opus 5.5 session from the repo owner's short request, and sent as one message with the output path filled in and one line added in front by the harness (\"Act as the implementation sub-agent for this task.\"). prompt.md leaves those out. The agent got no follow-up messages, and all game code is its own apart from the ambience change below. The prompt does not ask for a video. The showcase was recorded afterwards from the real game by deterministic frame stepping, with a capture script written by the orchestrating session; a script drives the player, and the take uses a fixed random seed. After delivery, the repo owner found the background ambience far too loud: the fountain and rain beds were looped white noise. At the owner's request, follow-up Sonnet sessions (claude-sonnet-5-5, max effort) replaced those two beds with quiet, low-passed water and rain sounds, lowered the town hum by about 10 dB, routed the beds around the game's master compressor, and re-recorded the video without the compressor that had lifted the background. That is the only change to index.html. The audio was checked by measurement, not by ear."
+}
