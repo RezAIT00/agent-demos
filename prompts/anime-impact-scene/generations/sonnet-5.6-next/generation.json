@@ -1,0 +1,25 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-30",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 39,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": null,
+  "renderer": "custom JavaScript renderer written by the agent: Canvas2D colour, glow and screen-fracture layers over a shader sky, and a WebGL2 compositor (bloom, shockwave refraction, screen fracture, colour-wave repaint, impact looks); frames captured with playwright-core driving headless Edge and encoded with ffmpeg; soundtrack synthesized in Python with numpy",
+  "film_title": "一撃 ICHIGEKI",
+  "video": {
+    "file": "ichigeki_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 952,
+    "duration_seconds": 39.667,
+    "codec": "h264 High, yuv420p, BT.709, CRF 20 capped at 18 Mbit/s (about 16.1 Mbit/s), faststart",
+    "audio": "AAC 320k, 48 kHz stereo, -15.8 LUFS integrated, true peak -1.1 dBTP",
+    "size_bytes": 81608360,
+    "not_in_repo": "ichigeki.mp4 (the CRF 15 master, 244713035 bytes, too large for GitHub; same cut and mix) and soundtrack.wav (tools/audio.py rebuilds it)"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness requested claude-sonnet-5-5 and every response in the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model independently. Before the prompt, the same session answered one short no-tools question the repo owner uses to check which model is answering, and it answered \"Anthropic\". prompt.md is the whole task, as the repo owner typed it, sent as one message with nothing added. There were no follow-up instructions during the build, and the agent started no subagents. Afterwards the same session was compacted and asked to publish this entry. The agent's NOTES.md, source and video are copied unchanged; the thumbnail, stills and contact sheet were rendered from the uploaded source at publishing time."
+}

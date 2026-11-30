@@ -21,6 +21,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Color Gun Town](prompts/color-gun-town/) | A first-person game in one three.js HTML file: a busy, photoreal town starts fully gray, and a gun with several style settings paints the color back, each setting in its own look. The agent must answer a no-tools question before it builds anything | 1 |
 | [Leviathan Engine](prompts/leviathan-engine/) | A 30-second 1080p60 three.js film, all in code, of a 2 km clockwork whale over volumetric clouds: one camera move from a macro gear tooth, through a lightning storm and an unfolding hull city, to its mechanical eye | 2 |
 | [The Tide Bell](prompts/the-tide-bell/) | A 60-second wordless anime short, painted, animated and scored entirely in Python code, of a young sea otter who rings the last bell of a drowned town | 1 |
+| [Anime Impact Scene](prompts/anime-impact-scene/) | A short, open brief for one anime scene made entirely in code, focused heavily on a production-quality impact that changes colour and feels heavy | 1 |
 
 ## Layout
 

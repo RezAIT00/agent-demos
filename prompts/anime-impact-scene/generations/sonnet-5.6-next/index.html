@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>一撃 ICHIGEKI</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#bbb;font:13px/1.4 Consolas,monospace;overflow:hidden}
+  #wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #view{max-width:100vw;max-height:calc(100vh - 56px);aspect-ratio:16/9;width:100%;object-fit:contain}
+  #ui{display:flex;gap:10px;align-items:center;width:min(1100px,96vw);height:48px}
+  #ui button{background:#161616;color:#eee;border:1px solid #444;padding:6px 14px;cursor:pointer}
+  #bar{flex:1}
+  body.render #ui{display:none}
+  body.render #view{width:1920px;height:1080px;max-width:none;max-height:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="view" width="1920" height="1080"></canvas>
+  <div id="ui"><button id="play">Play</button><input id="bar" type="range" min="0" value="0"><span id="lbl"></span></div>
+</div>
+<audio id="snd" src="out/soundtrack.wav" preload="auto"></audio>
+<script src="src/core.js"></script>
+<script src="src/post.js"></script>
+<script src="src/fx.js"></script>
+<script src="src/env.js"></script>
+<script src="src/colossus.js"></script>
+<script src="src/hero.js"></script>
+<script src="src/closeups.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/shots_build.js"></script>
+<script src="src/shots_impact.js"></script>
+<script src="src/title.js"></script>
+<script src="src/shots_after.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

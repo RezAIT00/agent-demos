@@ -1,0 +1,1 @@
+I want you to make an anime scene. It needs to be extremely mind blowing and extremely detailed. Basically focus heavily, and I mean heavily on the impact scene. It needs to look like a production scene. Colors need a change on impact. It needs to feel heavy. It needs to be done entirely in code.
