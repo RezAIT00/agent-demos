@@ -1,0 +1,44 @@
+{
+  "label": "Gemini 4 Neon (Antigravity)",
+  "date": "2026-11-30",
+  "harness": "Antigravity (via T3 Code), as a delegated agent",
+  "model_requested": "gemini-4-neon",
+  "model_reported": null,
+  "reasoning_effort": "xhigh (thought_level)",
+  "build_time_minutes": 63,
+  "timeline_utc": {
+    "prompt_sent": "2026-11-30T18:36:04Z",
+    "final_render_started": "2026-11-30T19:06:47Z",
+    "video_written": "2026-11-30T19:08Z",
+    "render_command_returned_and_turn_ended": "2026-11-30T19:36:47Z",
+    "follow_up_sent": "2026-11-30T19:37:03Z",
+    "final_reply": "2026-11-30T19:38:51Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.175.0",
+  "renderer": "the agent's own voxel mesher on three.js WebGL (dual-resolution culled voxels with two-scale baked AO and edge bevels), 4x MSAA half-float EffectComposer with UnrealBloomPass and ACES; each frame rendered at 2160x2160 and downscaled with Lanczos; captured with playwright-core driving headless Chrome through ANGLE (Direct3D 11) and piped into ffmpeg",
+  "render_seconds": 125.3,
+  "scene_stats": {
+    "spaceship_earth_facets": 320,
+    "world_showcase_pavilions": 4,
+    "html_lines": 4276,
+    "html_bytes": 172328
+  },
+  "video": {
+    "file": "disney-world.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "h264 High (level 4.2), yuv420p, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 15763540
+  },
+  "determinism": "renderAt(0) against renderAt(12): 2 of 1,166,400 pixels differ, by at most 1/255 (agent's check)",
+  "follow_up_messages": [
+    "Your render finished: disney-world.mp4 is in the folder. Your turn ended before the remaining deliverables were done. Continue the original task from where you stopped: inspect the finished video (frames from start, every ~3 s, end, plus the loop seam) and fix and re-render if needed, extract the 3-4 PNGs into `stills/`, write `NOTES.md`, remove any scratch/debug files you created that aren't deliverables, and then give the final reply the task asks for."
+  ],
+  "not_in_repo": "node_modules (npm install restores it)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Tokyo demo prompt. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" The agent started its final 2x render with a blocking command, and its last message said it would review the video and write the stills and notes when the render finished. The video was written about two minutes later, but the command did not return for 30 minutes, and the turn then ended with the stills, NOTES.md and the video review still undone. The orchestrating session sent the follow-up message above in the same session; the agent then reviewed the video, extracted the stills, wrote NOTES.md and deleted its _debug folder without re-rendering. build_time_minutes runs from the prompt to the final reply and includes the roughly 28 minutes the render command hung after the video was written. T3 Code did not report the executed model for this provider, and the Antigravity session log was not readable here; T3 Code's activity record of the run shows file reads and commands only inside its own output folder. All four generations ran at the same time on the same PC, so they shared the GPU. The agent's NOTES.md, render.mjs, stills and video are copied unchanged."
+}

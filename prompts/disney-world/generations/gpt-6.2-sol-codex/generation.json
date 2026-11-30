@@ -1,0 +1,40 @@
+{
+  "label": "GPT-6.2 Sol (Codex)",
+  "date": "2026-11-30",
+  "harness": "Codex CLI 0.172.0 (via T3 Code), as a delegated agent",
+  "model_requested": "gpt-6.2-sol",
+  "model_reported": "gpt-6.2-sol",
+  "reasoning_effort": "xhigh",
+  "service_tier": "default",
+  "build_time_minutes": 33,
+  "timeline_utc": {
+    "prompt_sent": "2026-11-30T18:36:22Z",
+    "final_reply": "2026-11-30T19:09:08Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.170.0",
+  "renderer": "procedural three.js WebGL scene built from seeded instancing, with shader water, wakes, sky and waterfalls, soft shadow filtering, a depth-based AO pass, bloom and an ACES composite; raw RGBA frames read at 2160x2160 with playwright-core driving Chrome through ANGLE (Direct3D 11) and piped into ffmpeg, which flips and downscales them to 1080x1080",
+  "render_seconds": 375,
+  "render_note": "frame capture and encode took 6 min 15 s (agent's figure)",
+  "scene_stats": {
+    "html_lines": 1769,
+    "html_bytes": 86363
+  },
+  "video": {
+    "file": "disney-world.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 17, faststart",
+    "audio": null,
+    "size_bytes": 13623976
+  },
+  "determinism": "the 2160x2160 PNGs at 0 s and 12 s had the same SHA-256, and a frame at 3.733 s matched when rendered again out of order (agent's check)",
+  "skills_loaded": [
+    "demo-disney-world (installed on the PC; its PROMPT.md is the same text as prompt.md, and its SKILL.md adds run steps: the output-folder naming, noting the start time, and reporting the build time)"
+  ],
+  "not_in_repo": ".render/node_modules (the npm install line in NOTES.md restores it)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Tokyo demo prompt, and saved as the demo-disney-world skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" The agent recognised the task and opened the installed demo-disney-world skill, which holds the same prompt; the other three runs loaded no skills. There were no follow-up messages. The session log shows only shell commands: no subagents, no web search, and no access to the other generations' folders. The agent reported 30 min 21 s for its own build, capture and review; build_time_minutes is wall-clock from the prompt to the final reply. In the delivered video the Contemporary Resort is a plain rectangular block rather than the A-frame the prompt asks for. All four generations ran at the same time on the same PC, so they shared the GPU. The agent's NOTES.md, .render/render.cjs, stills and video are copied unchanged."
+}

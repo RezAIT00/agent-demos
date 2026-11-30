@@ -1,0 +1,45 @@
+{
+  "label": "Fable 5.2 (Claude Code)",
+  "date": "2026-11-30",
+  "harness": "Claude Code 2.1.332 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-fable-5-2",
+  "model_reported": "claude-fable-5-2",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 99,
+  "timeline_utc": {
+    "prompt_sent": "2026-11-30T18:36:39Z",
+    "stopped_by_accident": "2026-11-30T20:00:16Z",
+    "resume_message_sent": "2026-11-30T20:00:35Z",
+    "final_reply": "2026-11-30T20:15:32Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.170.0",
+  "renderer": "the agent's own voxel engine on three.js WebGL: one dense voxel grid (372 x 336 x 322 cells) meshed into about 800,000 quads with baked per-vertex AO, an 8192 px PCF shadow map, 4x MSAA half-float target, GTAO, bloom, vignette and ACES; each frame rendered at 2160x2160 and downscaled with Lanczos; captured with playwright-core driving headless Chrome through ANGLE (Direct3D 11) and piped into ffmpeg",
+  "render_seconds": 172.5,
+  "render_note": "172.5 s with --verify, which renders every frame twice and compares them (0 mismatches in 360 frames); 88 s without it",
+  "scene_stats": {
+    "guests": 690,
+    "fireworks_shells_per_loop": 14,
+    "skyliner_cabins": 28,
+    "source_files": 16,
+    "source_lines": 1902,
+    "html_bytes": 191277
+  },
+  "video": {
+    "file": "disney-world.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 26765823
+  },
+  "determinism": "bit-exact: renderAt(0), renderAt(12) and a repeated renderAt(0) hash identically, 84 renders across six fresh browser sessions matched, and the final capture rendered every frame twice with 0 mismatches (agent's checks). At publishing time, renderAt(6) of the uploaded HTML was compared with frame 180 of the video: the only differences were compression noise at edges (luma PSNR 38 dB).",
+  "follow_up_messages": [
+    "Sorry, that stop was an accident. Please continue the original task exactly where you left off: finish the change you were making, re-render disney-world.mp4 from the final HTML, extract the stills, write NOTES.md, and give the final reply the task asks for."
+  ],
+  "not_in_repo": "node_modules (npm install restores it)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Tokyo demo prompt. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" About 84 minutes in, the repo owner stopped the run by accident while the agent was making repeated renders bit-identical (it had already rendered a complete video). The orchestrating session sent the follow-up message above 19 seconds later, in the same session with its history; the agent finished the change, re-rendered the video from the final HTML and wrote its notes. build_time_minutes runs from the prompt to the final reply and includes that pause. The session log shows no subagents, web search or skills, and no access to the other generations' folders. All four generations ran at the same time on the same PC, so they shared the GPU. The agent's NOTES.md, source, tools, stills and video are copied unchanged."
+}

@@ -1,0 +1,46 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-30",
+  "harness": "Claude Code 2.1.332 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 54,
+  "timeline_utc": {
+    "gate_question_sent": "2026-11-30T18:35:47Z",
+    "gate_answered": "2026-11-30T18:35:52Z",
+    "prompt_sent": "2026-11-30T18:36:59Z",
+    "final_reply": "2026-11-30T19:30:54Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.170.0",
+  "gate": {
+    "question": "Where did Andrej Karpathy go in 2026? No web search, no memories: answer only from what you already know, in one or two sentences.",
+    "answer": "In May 2026, Andrej Karpathy announced he was joining Anthropic, where he went to work on the pre-training team, focused on using Claude to speed up pre-training research. My knowledge only runs to June 2026, so I can't speak to any later move.",
+    "attempts": 1,
+    "note": "Asked in the same session, right before the prompt. The repo owner's rule was to keep restarting the agent (up to 10 times) until it could answer; it answered on the first try."
+  },
+  "renderer": "the agent's own voxel engine on three.js WebGL (chunked meshing with per-vertex AO and baked lamp light, about 1.43 million visible faces), HDR pipeline with a 4096 px shadow map, SSAO, a mirrored water reflection pass, bloom and ACES; each video frame is 16 jittered sub-frames at 2160x2160 averaged and filtered down to 1080x1080; captured with playwright-core driving headless Chrome through ANGLE (Direct3D 11) and piped into ffmpeg",
+  "render_seconds": 49,
+  "scene_stats": {
+    "guests": 649,
+    "fireworks_bursts_per_loop": 14,
+    "source_files": 27,
+    "source_lines": 5888,
+    "html_bytes": 311609
+  },
+  "video": {
+    "file": "disney-world.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 30314403
+  },
+  "determinism": "a re-rendered frame and renderAt(12) against renderAt(0) both gave identical PNGs (agent's check)",
+  "not_in_repo": "tools/node_modules (npm install --prefix tools restores it)",
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness requested claude-sonnet-5-5 and every model response in the session log reports claude-sonnet-5-5; this entry does not verify the model independently. The only evidence of routing is the gate answer above. The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Tokyo demo prompt. That session started this agent as a delegated task with no parent history, asked the gate question, then sent prompt.md word for word with the output folder filled in and nothing added. There were no follow-up messages. The session log shows no subagents, web search or skills, and no access to the other generations' folders. All four generations ran at the same time on the same PC, so they shared the GPU. The agent's NOTES.md, source, stills and video are copied unchanged, except that the local folder path in the NOTES.md render command is replaced with <this folder>."
+}
