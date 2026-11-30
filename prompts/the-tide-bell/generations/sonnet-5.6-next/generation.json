@@ -1,0 +1,26 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-29",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 109,
+  "gpu": null,
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": null,
+  "renderer": "CPU only: Python (numpy, SciPy, OpenCV, pycairo, Pillow, soundfile), all painting, animation, lettering and synthesis written by the agent; ffmpeg only for encoding",
+  "film_title": "The Tide Bell",
+  "video": {
+    "file": "the_tide_bell.mp4",
+    "width": 2048,
+    "height": 1152,
+    "fps": 24,
+    "frames": 1440,
+    "duration_seconds": 60.0,
+    "codec": "h264 High, yuv420p, two-pass 9.3 Mbit/s, faststart",
+    "audio": "AAC 256k, 48 kHz stereo; the master measures -14.3 LUFS integrated, true peak -0.5 dBTP",
+    "size_bytes": 72323369,
+    "not_in_repo": "film.mp4 (the CRF 16 master, 429 MB, too large for GitHub; same picture and audio), film.html (77 MB single-file page that embeds a CRF 26 web copy) and the work/ caches"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness requested claude-sonnet-5-5; the gate answer is the only evidence of routing. Before the prompt, the same session answered one short no-tools question the repo owner uses to check which model is answering, and it answered \"Anthropic\". The prompt was written by an orchestrating Claude Opus 5.5 session that only prompted; all code is the Sonnet session's own. prompt.md was saved as PROMPT.md in an empty folder, and a short message told the agent to read and follow it, to do all the work itself with no subagents, and not to reuse files from earlier runs of this prompt; prompt.md leaves that message out. build_time_minutes runs to the first delivery. After delivery, two short revision requests were sent in the same session (a shorter held beat near 31 s and a redesigned otter); the files here are the revised cut, which took about another hour."
+}
