@@ -1,0 +1,33 @@
+{
+  "label": "GPT-6.2 Astra (Codex)",
+  "date": "2026-11-30",
+  "harness": "Codex CLI 0.172.0 (via T3 Code)",
+  "model_requested": "gpt-6.2-astra",
+  "reasoning_effort": "xhigh",
+  "service_tier": "priority",
+  "build_time_minutes": 20,
+  "gpu": null,
+  "cpu": "Intel Core Ultra 9 285K",
+  "three_js": null,
+  "renderer": "custom Canvas 2D drawing code written by the agent, rendered to video on the CPU with @napi-rs/canvas piping raw frames to ffmpeg; self-contained HTML player; HyperFrames composition with a GSAP timeline; soundtrack synthesized in Python with numpy",
+  "film_title": "Porcelain Thunder",
+  "video": {
+    "file": "porcelain_thunder.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 402,
+    "duration_seconds": 13.4,
+    "codec": "h264 High, yuv420p, BT.709, CRF 16 (about 21.3 Mbit/s), faststart",
+    "audio": "AAC 256k, 48 kHz stereo, -17.4 LUFS integrated, true peak -1.0 dBTP",
+    "size_bytes": 36184865,
+    "not_in_repo": "composition/ (tools/composition.cjs rebuilds it)"
+  },
+  "setup_notes_sent_after_prompt": [
+    "Put all your files, including temporary ones, in {{FOLDER}} (it is empty).",
+    "Make it from scratch. Don't read or reuse other projects, whether they are in other folders on this computer or in online repositories. Installing ordinary tools and libraries is fine.",
+    "Do the work yourself. Don't start subagents, delegate or call other models.",
+    "Don't publish or upload anything."
+  ],
+  "notes": "Added for comparison after the Sonnet 5.6 (next) entry was published. At the repo owner's request, the Claude session that built that entry started this run as a delegated agent with no parent history. The task message was prompt.md word for word, then the setup notes above under the heading \"Setup notes (not part of the brief above)\"; T3 Code added a short header saying another thread's agent had sent it, not the user, and to act as its implementation sub-agent. The model question asked before the other run was not asked here. T3 Code and the session log both report gpt-6.2-astra. A check of the log found no access to the other generation's project or its published copy, and no web search, image or music generator, or subagent. The agent loaded the HyperFrames and general-video skills installed on the PC and used the HyperFrames CLI to check its composition; the other run loaded no skills. build_time_minutes runs from the task message to the agent's final reply. There were no follow-up instructions. The agent's README.md is saved as NOTES.md, the video is renamed from \"Porcelain Thunder.mp4\", and the local folder name in package-lock.json is replaced with porcelain-thunder; the source and video are otherwise copied unchanged. The thumbnail, stills, contact sheet and impact sheet were taken from the delivered video at publishing time."
+}
