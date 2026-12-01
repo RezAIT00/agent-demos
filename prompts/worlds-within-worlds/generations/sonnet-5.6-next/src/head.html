@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nested Worlds — five civilizations, five glass globes</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#9fb4d8;font:300 14px/1.4 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;pointer-events:none}
+  #hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);color:#dfe8ff;font:300 12px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;background:rgba(6,10,22,.55);border:1px solid rgba(170,200,255,.18);border-radius:99px;padding:10px 18px;opacity:0;transition:opacity 1.2s;pointer-events:none;white-space:nowrap}
+  #hint.show{opacity:1}
+  #bar{position:fixed;left:0;bottom:0;height:2px;width:100%;background:rgba(160,200,255,.6);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
+  body.capture #hint, body.capture #bar, body.capture #load{display:none}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">gathering stardust…</div>
+<div id="hint">scroll / arrows — travel &nbsp;·&nbsp; drag — look around &nbsp;·&nbsp; space — pause</div>
+<div id="bar"></div>
+<script type="module">
+if (new URLSearchParams(location.search).has('capture') || navigator.webdriver) document.body.classList.add('capture');
+//__SOURCE__
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-30",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 146,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.170.0 (core module only, from jsdelivr)",
+  "renderer": "three.js WebGL2 with the agent's own pipeline: five worlds in separate coordinate spaces, each inner world rendered into its own HDR target and composited through an analytic ray-sphere glass pass; SSAO, height haze, per-world grade, depth of field, bloom, ACES, vignette and grain; frames captured with playwright-core 1.49.1 driving headless Edge on the GPU through window.renderAt(t) and encoded with ffmpeg",
+  "film_title": "Nested Worlds",
+  "video": {
+    "file": "worlds_lofi.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 18 capped at 16 Mbit/s (about 16.2 Mbit/s), faststart",
+    "audio": "AAC 320k, 48 kHz stereo, -15.9 LUFS integrated, peak -1.6 dBFS. Added after the build by the publishing session, not by the agent; see notes",
+    "size_bytes": 82235457,
+    "not_in_repo": "worlds.mp4 (the agent's silent CRF 17 master, 207239949 bytes, too large for GitHub; node capture.mjs rebuilds it), work/bundle.mjs (a syntax-check copy that build.mjs writes), node_modules and the agent's scratch images"
+  },
+  "music": {
+    "title": "Vanilla Lofi Beat",
+    "artist": "Seth_Makes_Sounds",
+    "source": "https://freesound.org/people/Seth_Makes_Sounds/sounds/691510/",
+    "license": "CC0 1.0",
+    "used": "the Freesound HQ MP3 preview, 40 s from 24.9 s, so the beat drops at the first glass crossing (3.7 s); 0.6 s fade-in, 3.5 s fade-out, gain and a peak limiter"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness requested claude-sonnet-5-5 and T3 Code reported claude-sonnet-5-5 as the executed model on every turn; this entry does not verify the model independently. The agent was started by a Claude Opus 5.5 session at the owner's request. First it got the owner's short no-tools check question and answered \"Anthropic\". In that answer it mentioned that an automatically loaded memory index line said the question is used as a routing check, without giving the answer. The same agent then got prompt.md with {{FOLDER}} replaced by its output folder, after the lead-in \"Thanks, that's correct. New task (tools are allowed again from here on):\". The repo owner described the idea, and the Opus session wrote it up as prompt.md. No instructions were sent during the build; its later turns started automatically when its background renders finished. At the same time, the same prompt ran in a GPT-6.2 Astra (Codex) session, and another Astra render ran on the same PC. Those jobs shared the GPU for part of the build, so the build time is not a clean speed measure. The Astra generation is not in this repo. The agent's source, NOTES.md, worlds.html and stills are copied unchanged. The thumbnail is a copy of stills/01_far_future.png. The contact sheet was taken from the agent's master MP4 at publishing time. Before publishing, a clean copy of the uploaded files was rebuilt on the same PC: npm ci, node build.mjs and node capture.mjs stills. worlds.html matched byte for byte (SHA-1 7ac42936110c8154a84ad7c3ef5287bcf6e363fe) and all nine stills matched byte for byte. The full video was not re-rendered for that check."
+}
