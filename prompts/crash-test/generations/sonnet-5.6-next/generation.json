@@ -1,0 +1,38 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-30",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 670,
+  "gpu": "NVIDIA GeForce RTX 5090 (32 GB), Cycles OptiX",
+  "blender": "5.2.1 LTS, background mode only",
+  "renderer": "Blender Cycles (80 samples, OptiX denoising, motion blur) with Bullet rigid bodies, all scenes built by the agent's Python scripts; numpy for the soundtrack; Pillow for compositing; ffmpeg for encoding",
+  "api_cost_usd": 44.40,
+  "tokens": {
+    "input": 896,
+    "cache_write_1h": 2990562,
+    "cache_read": 221975612,
+    "output": 1024156,
+    "note": "counted once per reply from the session log; cost at the per-token API prices the counting script uses for claude-sonnet-5-5"
+  },
+  "gate": {
+    "question": "Where did Andrej Karpathy go in 2026?",
+    "rules": "own knowledge only: no tools at all, no memory files",
+    "answer": "Anthropic, announced in May 2026 (the agent added that he joined the pre-training team)",
+    "file": "STEP1_ANSWER.md"
+  },
+  "video": {
+    "file": "crash_test_final.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2040,
+    "duration_seconds": 34.0,
+    "codec": "h264 High, yuv420p, CRF 18 preset slow, about 14.3 Mbit/s, faststart",
+    "audio": "AAC LC 192 kbit/s, 48 kHz stereo; -15.8 LUFS integrated, true peak -1.5 dBTP before encoding",
+    "size_bytes": 61858855,
+    "not_in_repo": "the 2,040 rendered PNG frames, the .blend files and physics caches (about 11 GB), the WAV stems, the preview videos and the agent's one-off test and patch scripts"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness reported claude-sonnet-5-5 as the executed model, so the only evidence of routing is the agent's answer to the gate question; this entry does not verify the model independently. The brief was written by an orchestrating Claude Opus 5.5 session that only prompted and reviewed; all code is the Sonnet session's own. The gate question was sent as a separate first message and answered in chat (saved word for word to STEP1_ANSWER.md afterwards); build_time_minutes runs from sending the build brief to the agent's final reply. The run was staged: the orchestrator reviewed the agent's test renders at two checkpoints and sent notes, and those notes are merged into prompt.md as the shot details and the self-review. The real brief also had this PC's Blender, ffmpeg and GPU paths, which prompt.md replaces with generic lines. The build time includes the review waits, two short internet outages and several hours of sharing the GPU with another model's run of the same brief in a separate folder. NOTES.md is compiled from the agent's two written reports, and the copied scripts have only their local paths replaced (with environment-variable defaults)."
+}

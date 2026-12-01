@@ -23,6 +23,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [The Tide Bell](prompts/the-tide-bell/) | A 60-second wordless anime short, painted, animated and scored entirely in Python code, of a young sea otter who rings the last bell of a drowned town | 1 |
 | [Anime Impact Scene](prompts/anime-impact-scene/) | A short, open brief for one anime scene made entirely in code, focused heavily on a production-quality impact that changes colour and feels heavy | 2 |
 | [Disney World](prompts/disney-world/) | A voxel diorama of Walt Disney World on a floating island at golden hour, with Cinderella Castle at the centre, Spaceship Earth, the Tree of Life and the monorail: one three.js HTML file and a 12-second looping video | 4 |
+| [Crash Test](prompts/crash-test/) | A 34-second ultra-realistic Blender film, all in code with a synthesized soundtrack: a sedan and then a heavy-duty pickup accelerate into a concrete wall, and their engines fly apart part by part in slow motion. The agent must answer a no-tools question before it builds anything | 1 |
 
 ## Layout
 
