@@ -1,0 +1,21 @@
+import numpy as np, json
+exec(open('trace.py').read().split("if __name__ == '__main__':")[0].replace("HERE = os.path.dirname(os.path.abspath(__file__))","HERE='.'"))
+im=load(640)
+a=mask_between(im,['#4f2317'],['#e6dccb','#e2d6c4','#ecdfd0'])
+def T(name,roi,**kw):
+    kw.setdefault('eps',1.4); kw.setdefault('min_area',4); kw.setdefault('corner_deg',42)
+    save(name,trace(a,roi,**kw),640)
+T('end_home',(250,150,290,90))
+T('end_ofthe',(245,240,345,92))
+T('end_whopper',(585,140,1125,190))
+T('lab_whopper',(455,462,165,40),up=6,blur=0.9,eps=1.3,min_area=3)
+T('lab_double',(765,425,262,64),up=6,blur=0.9,eps=1.3,min_area=3)
+T('lab_jr',(1120,478,210,40),up=6,blur=0.9,eps=1.3,min_area=3)
+T('lab_bacon',(1375,443,225,62),up=6,blur=0.9,eps=1.3,min_area=3)
+preview(['end_home','end_ofthe','end_whopper','lab_whopper','lab_double','lab_jr','lab_bacon'],'crops/tr_end.png',bg=(20,20,20))
+# VHS "<< REW" overlay (white on moving footage)
+im2=load(309)
+w=mask_lum(im2,185,soft=30)
+w[:100,:]=0; w[190:,:]=0
+save('rew',trace(w,(1440,100,360,92),up=6,blur=0.7,eps=1.0,min_area=3,corner_deg=30),309)
+preview(['rew'],'crops/tr_rew.png')

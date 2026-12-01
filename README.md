@@ -25,6 +25,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Disney World](prompts/disney-world/) | A voxel diorama of Walt Disney World on a floating island at golden hour, with Cinderella Castle at the centre, Spaceship Earth, the Tree of Life and the monorail: one three.js HTML file and a 12-second looping video | 4 |
 | [Crash Test](prompts/crash-test/) | A 34-second ultra-realistic Blender film, all in code with a synthesized soundtrack: a sedan and then a heavy-duty pickup accelerate into a concrete wall, and their engines fly apart part by part in slow motion. The agent must answer a no-tools question before it builds anything | 1 |
 | [Worlds Within Worlds](prompts/worlds-within-worlds/) | A 40-second 1080p60 three.js journey, all in code, through five glass globes nested inside one another, from a far-future city down to the Stone Age, each world more primitive than the one around it, with no cuts | 1 |
+| [Whopper Ad Recreation](prompts/whopper-ad-recreation/) | A one-to-one rebuild of Burger King's 30-second "Whopper Whopper (Extended)" ad with every picture element made in code: the same shots, cuts to the frame, type and motion, with the original audio in sync and a side-by-side comparison | 1 |
 
 ## Layout
 

@@ -1,0 +1,14 @@
+{
+  "name": "whopper-code-recreation",
+  "private": true,
+  "type": "module",
+  "description": "Frame-exact, code-only rebuild of a 30 s burger ad (private study).",
+  "scripts": {
+    "render": "node render.mjs --frames 0-721 --out ../render/frames",
+    "preview": "node render.mjs --serve"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.43.1",
+    "three": "^0.181.2"
+  }
+}

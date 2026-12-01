@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Whopper code recreation</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;overflow:hidden}
+  canvas#stage{display:block;width:1920px;height:1080px}
+  body.preview canvas#stage{width:100vw;height:auto}
+  #ui{position:fixed;left:8px;bottom:8px;right:8px;display:none;gap:8px;align-items:center;font:14px monospace;color:#ff0;background:rgba(0,0,0,.6);padding:6px}
+  body.preview #ui{display:flex}
+  #ui input[type=range]{flex:1}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<div id="ui"><button id="prev">&lt;</button><input id="scrub" type="range" min="0" max="721" value="0"><button id="next">&gt;</button><span id="lab"></span></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

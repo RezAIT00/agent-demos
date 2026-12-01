@@ -1,0 +1,48 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-12-01",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 140,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.181.2 (npm, served locally from project/node_modules)",
+  "renderer": "the agent's own deterministic frame renderer: three.js WebGL2 scenes with custom GLSL lighting and procedural materials, each frame averaged from 24-48 jittered samples (anti-aliasing, depth of field, soft shadows, sky occlusion, motion blur), then HDR bloom, tone shoulder, vignette, seeded grain and a per-shot tone curve; canvas 2D for the illustrated man, the porch and the kitchen; lettering and logos as traced Bezier paths; driven by puppeteer-core 24 in headless Edge (ANGLE/D3D11) and encoded with ffmpeg",
+  "source": {
+    "title": "Whopper Whopper (Extended)",
+    "owner": "Burger King",
+    "url": "https://www.youtube.com/watch?v=9cPxh2DikIA",
+    "downloaded": "1080p with yt-dlp on 2026-12-01: H.264 1920x1080, 24000/1001 fps, 722 frames, AAC 44.1 kHz stereo, 30.163 s",
+    "in_repo": false
+  },
+  "recreation": {
+    "file": "recreation.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": "24000/1001",
+    "frames": 722,
+    "duration_seconds": 30.163,
+    "codec": "h264 High, yuv420p, CRF 16, faststart (about 18.8 Mbit/s)",
+    "audio": "the original ad's AAC stream (44.1 kHz stereo, 128 kbit/s), stream-copied unchanged: Burger King's jingle, not made by the agent. -22.4 LUFS integrated, peak -8.8 dBFS, the ad's own level",
+    "size_bytes": 71330118
+  },
+  "comparison": {
+    "file": "comparison.mp4",
+    "layout": "1920x1080 canvas, original on the left and recreation on the right, 960x540 each, with labels, timecode and frame number",
+    "fps": "24000/1001",
+    "frames": 722,
+    "audio": "the same original AAC stream",
+    "size_bytes": 29632224
+  },
+  "comparison_sheet": "comparison-sheet.png, 2588x7966, 87 frame pairs (original and recreation) at every cut and every 0.5 s",
+  "results_reported_by_agent": {
+    "mean_ssim_all": 0.7502,
+    "mean_ssim_by_pass": [0.7407, 0.743, 0.7466, 0.7501, 0.7502],
+    "hard_cuts_on_same_frame": "26 of 26",
+    "audio": "AAC stream MD5 identical in original, recreation and comparison; 1299 packets with identical timestamps; decoded PCM sample-identical; cross-correlation lag 0 samples at 42 anchors",
+    "isolation_rerender": "project/ alone copied to a temporary folder and all 722 frames re-rendered: 708 byte-identical, 14 differ by at most 2/255 on about 4 pixels each; 0 blocked external requests"
+  },
+  "fonts": "Figtree 500 and 800, Caveat 500 (Google Fonts, SIL OFL 1.1) for the legal lines, the wrapper copy and the dial numerals. Burger King's own headline face is not substituted: those glyphs are traced Bezier paths",
+  "not_in_repo": "source/whopper-original.mp4 (the original ad; see source.url), analysis/frames (722 frames extracted from the original, about 0.9 GB), analysis/crops and analysis/sheets (crops and sheets of the original's frames), render/frames (the 722 final PNG frames, about 1.8 GB; node render_all.mjs rebuilds them), render/cuts_check.png and render/comparison_cuts.png (step-through sheets), audio/original.m4a and audio/original.wav (the original audio, which is also in both MP4s), render/mux1-5 logs, node_modules, and the agent's .start_time and .build_time files",
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness requested claude-sonnet-5-5; this entry does not verify the model independently. The repo owner asked for a 30-50 s Wendy's, McDonald's or Burger King ad to be rebuilt one to one in code. A Claude Opus 5.5 session picked this ad, downloaded it, and wrote the brief, adapting a brief written for an earlier ad recreation. The agent first got the owner's short no-tools check question and answered \"Andrej Karpathy joined Anthropic in 2026 (announced in May), where he went to work on pre-training research.\" The same agent then got the lead-in \"Thanks, that's correct. New task (tools are allowed again from here on):\" and was told to read BRIEF.md in its folder as its complete brief. prompt.md is that BRIEF.md with the folder path replaced by {{FOLDER}}; nothing else is changed. The brief said the work was private and told the agent not to upload or publish anything; the agent published nothing, and the repo owner decided on 2026-12-01 to publish it here. No instructions were sent during the build. While it ran, up to five other agents rendered on the same GPU (other showcase films and two large three.js scenes), so the build time is not a clean speed measure. The agent's deliverables, REPORT.md and project/ are copied unchanged; the publishing session added only the two OFL licence files in project/assets/fonts, generation.json and thumbnail.png (frame 50 of recreation.mp4). At publishing, project/tools/audit.py was re-run on the published copy and reported 0 problems, and a separate search of project/src and index.html found no remote URLs, data URIs or Math.random calls and no bare imports other than three. The video was not re-rendered at publishing."
+}
