@@ -1,0 +1,32 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-12-01",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 415,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.180.0 (from jsdelivr, through an import map)",
+  "renderer": "three.js WebGL2 with the agent's own deferred pipeline: sixteen shader-painted PBR material layers, sun shadow cascades, instanced torch and candle lights with cube shadows, screen-space ambient occlusion and reflections, a ray-marched cloud sea and shadowed volumetric fog, analytic stained-glass light, depth of field, bloom, ACES, per-preset grading and grain; film frames drawn through window.renderAt(t) at 1.5x supersampling with two jittered sub-frames, read back with playwright-core 1.65.1 driving headless Edge on the GPU and encoded with ffmpeg",
+  "film_title": "Vaelmorrow, the Ashen Bastion",
+  "video": {
+    "file": "castle_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 18 capped at 12.5 Mbit/s (about 11.6 Mbit/s of video), faststart",
+    "audio": "AAC 320k setting (about 302 kbit/s), 48 kHz stereo, stream-copied bit for bit from the agent's master; -16.1 LUFS integrated, true peak -1.5 dBTP",
+    "size_bytes": 89669260,
+    "share_copy_against_master": "SSIM 0.980, average PSNR 43.6 dB",
+    "not_in_repo": "castle.mp4 (the agent's CRF 17 master, 142466779 bytes at about 18.7 Mbit/s, over GitHub's 100 MB limit; node tools/render.mjs all rebuilds it), node_modules, and tests/mp4_contact_sheet.png (contact_sheet.jpg takes its place). The agent removed its own scratch folder before finishing."
+  },
+  "changed_for_the_repo": "The images in tests/screenshots/ and tests/mp4_frames/ were converted from PNG to JPEG to keep the repo small. NOTES.md is unchanged, so its file sizes and bit rate describe the master, not castle_share.mp4. Everything else the agent delivered is copied unchanged.",
+  "results_reported_by_agent": {
+    "feature_tests": "74 of 74 passed on the final build, the same castle.html the delivered film was rendered from",
+    "walk_mode_fps_1080p_high": "52 to 55 fps live on the causeway, in the ward and in the cathedral across all six weathers. Headless Edge on this PC delivers at most about 55 Hz (a blank page measured 18.0 ms a frame). Uncapped, a frame cost 6.0 to 17.6 ms across the measured views, with only the cathedral in rain over the 16.7 ms budget for 60 fps. Measured with no other GPU jobs, on the build just before the last two collision fixes. An earlier build measured while other jobs used the card fell as low as 19 to 21 fps in the ward and cathedral.",
+    "audio": "castle.wav -16.0 LUFS integrated, true peak -1.6 dBTP; no full-scale samples, click candidates or silent 100 ms windows; each of the 7 thunderclaps found at distance / 343 m/s after its flash by waveform match"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness requested claude-sonnet-5-5, and the session's records show claude-sonnet-5-5 at xhigh on every assistant turn; this entry does not verify the model independently. The repo owner supplied a shorter dark-fantasy castle brief, and a Claude Opus 5.5 session rewrote it as prompt.md, then started the agent at the owner's request. First the agent got the owner's short no-tools check question and answered \"In May 2026, Andrej Karpathy joined **Anthropic**, where he went to work on the pre-training team to do frontier LLM research and development.\" The owner's memory index was loaded into the session and had a line naming the question as a routing check, without the answer; the agent's reply did not mention it. The same agent then got the lead-in \"Thanks, that's correct. New task (tools are allowed again from here on):\" and was told to read PROMPT.md as its complete brief, replace {{FOLDER}} with its output folder and carry it out. No further instructions were sent during the build; its later turns started automatically when background jobs finished, apart from the harness's own reminders. It used no subagents. At the start it read one of the owner's saved memory notes, a rule that demo builds must be pure code and be audited before reporting. Its context was summarized once partway through. Other agents were rendering on the same PC and GPU during parts of the build, so the build time is not a clean speed measure. After the build, the owner asked the same session to publish it, and that session wrote this record and the README. Before publishing, a clean copy of the uploaded files was checked on the same PC: npm ci and node tools/build.mjs reproduced castle.html byte for byte (SHA-256 0c43a6754757370b1c6b7ce5863f4c38b2f8fc3ae54c3c6b6f3321d65623cdcf); node tools/render.mjs audio reproduced castle.wav byte for byte (SHA-256 a4d487cd9ef2cc1430e9317625c64183253e130a1f5577847af1760393b3bced); node tools/audit.mjs reported clean; and filtered test runs passed the two startup checks, both walking-route tests, both repeat-render tests (the four renderAt frame hashes matched the build's final run) and the console health check. The title-screen test fails under most --only filters, because a filtered run clicks past the title screen first; it passed with --only=boot. The full test suite and the video were not re-run for this check."
+}

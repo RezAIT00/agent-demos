@@ -1,0 +1,56 @@
+file: castle.wav
+ebur128: integrated -16 LUFS, loudness range 11.6 LU, true peak -1.6 dBTP
+samples per channel: 2880000 (60.0000 s)
+sample peak -1.60 dBFS; samples at full scale: 0
+DC offset: left -3.01e-5, right 9.30e-6
+isolated sample jumps (click candidates): 0
+100 ms windows below -55 dBFS: none
+
+section            RMS dBFS   peak dBFS   L/R balance dB   spectrogram
+1_sun_and_mist        -21.5        -8.4             -0.0   tests/audio/spectrogram_1_sun_and_mist.png
+2_causeway            -18.3        -2.7             -0.7   tests/audio/spectrogram_2_causeway.png
+3_ward                -19.7        -2.0             -0.4   tests/audio/spectrogram_3_ward.png
+4_cathedral           -18.2        -2.2             -0.1   tests/audio/spectrogram_4_cathedral.png
+5_storm               -13.4        -1.6              0.3   tests/audio/spectrogram_5_storm.png
+6_beacon              -12.9        -1.6             -0.0   tests/audio/spectrogram_6_beacon.png
+
+event timing, measured on a render of the effects bus alone
+event                                      expected   heard    error    level
+drawbridge chains start                      13.30s   13.31s +10 ms  -29 dB (before -40)
+drawbridge lands                             17.45s   17.46s +10 ms  -13 dB (before -28)
+portcullis starts                            15.70s   15.77s +70 ms  -25 dB (before -32)
+portcullis stops                             19.32s   19.32s +0 ms  -8 dB (before -22)
+first crows burst                            21.28s   21.33s +49 ms  -29 dB (before -38)
+second crows burst                           25.24s   25.25s +14 ms  -29 dB (before -127)
+cathedral bell                               27.15s   27.15s +0 ms  -16 dB (before -41)
+first candelabrum                            31.30s   not separable from what is already sounding (picture: first flame appears)
+crypt stone starts                           36.15s   36.16s +10 ms  -22 dB (before -32)
+crypt stone stops                            39.69s   not separable from what is already sounding (picture: the altar stops)
+beacon catches                               51.45s   51.51s +60 ms  -8 dB (before -16)
+thunder 1 (474 m, flash 39.25s)              40.63s   not separable from what is already sounding (distance / 343 m/s = 1.38 s after the flash)
+thunder 2 (383 m, flash 41.70s)              42.82s   42.96s +143 ms  -10 dB (before -18)
+thunder 3 (243 m, flash 44.15s)              44.86s   45.15s +292 ms  -11 dB (before -18)
+thunder 4 (274 m, flash 46.55s)              47.35s   47.47s +121 ms  -12 dB (before -20)
+thunder 5 (388 m, flash 48.70s)              49.83s   50.03s +200 ms  -12 dB (before -18)
+thunder 6 (380 m, flash 52.90s)              54.01s   not separable from what is already sounding (distance / 343 m/s = 1.11 s after the flash)
+thunder 7 (369 m, flash 54.55s)              55.63s   55.99s +363 ms  -12 dB (before -19)
+onsets found 14; later than 80 ms by this energy measure: 5 (it lags where an earlier sound's tail holds the level up; see the waveform match below)
+
+waveform match: each key sound searched for within 0.4 s of its cue in the effects render
+sound                         picture      cue    found   found-picture   match
+drawbridge pawl                13.300   13.300   13.306       +6.4 ms    r=0.76
+portcullis stop clank          19.320   19.320   19.326       +6.4 ms    r=0.81
+drawbridge landing             17.450   17.450        -   masked or soft attack: no reliable match (r=0.20)
+candle 1 catching              31.300   31.300        -   masked or soft attack: no reliable match (r=0.19)
+crypt stone                    36.150   36.150   36.156       +6.2 ms    r=0.44
+beacon boom                    51.500   51.500        -   masked or soft attack: no reliable match (r=0.30)
+thunder 1 arrival              40.632   40.632   40.632       +0.0 ms    r=0.52
+thunder 2 arrival              42.817   42.817   42.817       +0.0 ms    r=0.75
+thunder 3 arrival              44.858   44.858   44.858       +0.0 ms    r=0.80
+thunder 4 arrival              47.349   47.349   47.349       +0.0 ms    r=0.77
+thunder 5 arrival              49.830   49.830   49.830       +0.0 ms    r=0.78
+thunder 6 arrival              54.007   54.007   54.007       +0.0 ms    r=0.46
+thunder 7 arrival              55.627   55.627   55.627       +0.0 ms    r=0.78
+
+picture side: flash first visible at 39.26, 41.71, 44.16, 46.56, 48.71, 52.91, 54.56
+scheduled sounds by name: fire 22, water 1, clank 4, chain 2, ratchet 2, creak 2, boom 4, grind 1, caw 18, flap 10, bell 4, whoosh 8, thunder 14, drum 26

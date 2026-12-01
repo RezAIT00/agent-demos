@@ -1,0 +1,81 @@
+Vaelmorrow feature tests  ·  2026-12-01T13:24:33.337Z
+browser: C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe
+WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)
+quality: high   boot: 13.3 s
+
+  PASS  boot · runs on the real GPU, not a software rasteriser  —  NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0
+  PASS  boot · title screen is shown with its menu  —  Enter the Bastion / Watch the Cinematic Tour / Guided Walks / Settings / Controls
+  PASS  sound · is silent until the first click, then starts  —  AudioContext running at 48000 Hz
+  PASS  sound · beds are audible: analyser sees signal on the master bus  —  rms 0.050
+  PASS  sound · wind rises with height, rain and fires are heard, the score follows the district  —  wind 0.17 on the road, 0.49 at 215 m; 6 fires in the gate; themes bridge, cathedral, spire
+  PASS  walk · gravity drops the pilgrim onto the road  —  fell 3.5 m to y=0
+  PASS  walk · W walks and Shift runs faster  —  walk 6.5 m, run 12.9 m in 1.5 s
+  PASS  walk · Space jumps and gravity brings you back  —  rose to 0.82 m
+  PASS  walk · head bob moves the eye and can be switched off with B  —  amplitude on 0.049 m, off 0.000 m
+  PASS  walk · walking on from the starting point crosses onto the causeway (real keys, no running)  —  from z=534.5 to z=511.7, feet at y=0.00
+  PASS  walk · the whole route is walkable on foot, in order, from the start to the summit  —  11 legs, 2004 m, 7.8 min of walking with only W held, no teleport after the start: Vigil Gate 399 m, Sootmarket Ward 59 m, Keepers' Rest 73 m, cathedral nave 88 m, Cloister 57 m, Drowned Cistern 90 m, Weeping Aqueduct 156 m, Great Keep 158 m, throne hall 92 m, West Gallery 31 m, summit of Vael's Needle 801 m
+  PASS  collision · the causeway parapet holds  —  stopped at x=6.03 (parapet inner face 6.37)
+  PASS  collision · the curtain wall stops you  —  halted at z=104.873
+  PASS  collision · cathedral piers and aisle walls are solid  —  never nearer than 1.27 m to the pier axis (collider 0.93 + body 0.34); wall stop x=15.21
+  PASS  collision · stepping off the road falls into the clouds and recovers  —  raised drawbridge leaves the pit open; woke at z=140
+  PASS  walk · stairs: climb to the wall walk  —  y=13 on the curtain wall
+  PASS  walk · the keep's spiral stair climbs 22 m to the throne hall  —  arrived at y=22
+  PASS  walk · the High Spire's outer stair winds upward  —  climbed from 22 m to 41.749 m
+  PASS  modes · V toggles free flight; Space and C move vertically; wheel sets speed  —  speed 16 -> 19 m/s
+  PASS  mechanism · the lever lowers the drawbridge, and its collision follows  —  "Pull the lever — lower the drawbridge"; walked across to z=116.842
+  PASS  sound · footsteps follow the surface: wood, stone, gravel and water  —  drawbridge:wood causeway:stone graveyard:gravel cistern:water, 240 step sounds
+  PASS  mechanism · the lever raises the drawbridge again  —  down -> up -> down
+  PASS  mechanism · the closed portcullis blocks; the winch raises it  —  blocked at z=114.14, then walked under
+  PASS  mechanism · the great gate doors swing shut and block, then open  —  shut gate stopped at z=98.47
+  PASS  doors · guard-door opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · chapel-door opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · cathedral-doors opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · cathedral-side-door opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · cloister-door opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · keep-doors opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · house-door-a opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · house-door-b opens and closes on its hinges  —  shut -> open -> back
+  PASS  doors · house-door-c opens and closes on its hinges  —  shut -> open -> back
+  PASS  mechanism · the counterweight lift carries you up while the weight sinks  —  pilgrim 0 -> 9.5 -> 22 m; weight 20.6 -> 1.7 m
+  PASS  mechanism · the call lever brings the lift down again and you can ride back  —  called down from below and up from above
+  PASS  mechanism · the bell tolls when its rope is pulled  —  swinging 21.0 degrees
+  PASS  mechanism · a torch can be snuffed and lit again  —  torch-3
+  PASS  mechanism · a cold brazier can be lit  —  brazier-2
+  PASS  mechanism · the beacon on the High Spire ignites  —  beacon burning at 212 m
+  PASS  story · something knocks behind the barricaded door  —  knock and a pair of eyes between the boards
+  PASS  hidden · the keeper statue swivels to reveal a stair, which can be walked  —  walked down to y=-4.1
+  PASS  hidden · the illusory wall is solid until struck, then dissolves  —  solid at x=-90.44; after the strike reached x=-86.992
+  PASS  hidden · lighting all seven candelabra opens the crypt beneath the altar  —  7 of 7 lit; walked down to y=-5.6
+  PASS  life · crows take off when you come near  —  5 crows in the air
+  PASS  life · lanterns, chains and chandeliers sway  —  24 of 24 hanging things moving
+  PASS  life · bats fly only after dark; ash, leaves and waterfalls are present  —  bats 0 by day, 90 by night; 146 light sources, 381 flames drawn here
+  PASS  weather · overcast transitions smoothly from the settings panel  —  cover 0.74 rain 0.00 ash 0.00 fog x1.5 wet 0.08
+  PASS  weather · rain transitions smoothly from the settings panel  —  cover 0.80 rain 0.70 ash 0.00 fog x2.1 wet 1.00
+  PASS  weather · storm transitions smoothly from the settings panel  —  cover 0.85 rain 1.00 ash 0.00 fog x2.2 wet 1.00, lightning struck
+  PASS  weather · ashfall transitions smoothly from the settings panel  —  cover 0.70 rain 0.00 ash 1.00 fog x2.5 wet 0.61
+  PASS  weather · fog transitions smoothly from the settings panel  —  cover 0.50 rain 0.00 ash 0.00 fog x6.2 wet 0.22
+  PASS  weather · clear transitions smoothly from the settings panel  —  cover 0.46 rain 0.00 ash 0.00 fog x1.0 wet 0.00
+  PASS  sound · thunder is delayed by the distance of the strike at 343 m/s  —  305 m -> 0.89 s, 984 m -> 2.87 s
+  PASS  sound · reverb follows the space: open air, cathedral, cistern  —  open (1.3 s tail) -> cathedral (6.8 s) -> cistern
+  PASS  presets · dyingsun applies a complete look  —  hour 17.6, clear, mean RGB 124/85/69
+  PASS  presets · ashendusk applies a complete look  —  hour 18.25, ashfall, mean RGB 56/33/34
+  PASS  presets · bloodmoon applies a complete look  —  hour 23.2, clear, mean RGB 61/14/22
+  PASS  presets · greydawn applies a complete look  —  hour 6.7, overcast, mean RGB 72/75/82
+  PASS  presets · thunderstorm applies a complete look  —  hour 17.1, storm, mean RGB 40/42/54
+  PASS  presets · moonlitmist applies a complete look  —  hour 22, fog, mean RGB 50/65/91
+  PASS  presets · the six looks are visibly different from one another  —  closest pair ashendusk / bloodmoon, distance 31.8
+  PASS  time · the slider moves sun, sky, fog and shadows continuously  —  97 samples, largest step 0.034; frames at 06:30/13:00/17:36/22:00 mean 88/86/96 117/120/125 123/84/68 15/23/44
+  PASS  ui · fast travel: every district is reached on solid footing  —  12 destinations
+  PASS  ui · compass turns with the pilgrim and names districts  —  Vigil Gate, Drowned Cistern
+  PASS  ui · minimap is drawn from the real layout and follows you  —  70 colours in the ward view; large map opens with M
+  PASS  ui · settings panel: tabs, quality tiers, audio mix and head bob  —  internal sizes 1200x675 1440x810 1600x900 1600x900
+  PASS  modes · photo mode hides the UI, frees the camera, focuses and captures  —  DoF changed pixels by 3.3/255; captured 1600x900 PNG, 2.4 MB (download fired)
+  PASS  tours · guided walk "siege" plays with captions and restores the world  —  44 s, captions "The Pale Causeway" … "What the Besiegers Left"
+  PASS  tours · guided walk "flame" plays with captions and restores the world  —  58 s, captions "Cathedral of the Last Flame" … "Beneath the Altar"
+  PASS  tours · guided walk "ascent" plays with captions and restores the world  —  56 s, captions "The Great Keep" … "The Hall of the Empty Seat"
+  PASS  tours · the cinematic tour plays live with its soundtrack  —  film clock 2.6 s -> 4.6 s with audio
+  PASS  film · renderAudio(): 60 s of 48 kHz stereo, identical on every call, at about -16 LUFS  —  sha256 ebbb437a2ee8a9a3… twice; -16.04 LUFS, -1.60 dBTP
+  PASS  film · renderAt(t) is deterministic, even after other frames and live play  —  t=12.5:4f7fc9a1  t=37:f0f6b1f2  t=46.6:2ee38aa3  t=58:86d02b8c
+  PASS  health · no page errors or console errors during the whole run  —  clean console
+
+74 of 74 tests passed   (9.7 min)

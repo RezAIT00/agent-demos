@@ -1,0 +1,526 @@
+{
+  "date": "2026-12-01T13:34:13.652Z",
+  "quality": "high",
+  "passed": 74,
+  "total": 74,
+  "results": [
+    {
+      "group": "boot",
+      "name": "runs on the real GPU, not a software rasteriser",
+      "pass": true,
+      "note": "NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0",
+      "ms": 1
+    },
+    {
+      "group": "boot",
+      "name": "title screen is shown with its menu",
+      "pass": true,
+      "note": "Enter the Bastion / Watch the Cinematic Tour / Guided Walks / Settings / Controls",
+      "ms": 1565
+    },
+    {
+      "group": "sound",
+      "name": "is silent until the first click, then starts",
+      "pass": true,
+      "note": "AudioContext running at 48000 Hz",
+      "ms": 1151
+    },
+    {
+      "group": "sound",
+      "name": "beds are audible: analyser sees signal on the master bus",
+      "pass": true,
+      "note": "rms 0.050",
+      "ms": 3412
+    },
+    {
+      "group": "sound",
+      "name": "wind rises with height, rain and fires are heard, the score follows the district",
+      "pass": true,
+      "note": "wind 0.17 on the road, 0.49 at 215 m; 6 fires in the gate; themes bridge, cathedral, spire",
+      "ms": 13169
+    },
+    {
+      "group": "walk",
+      "name": "gravity drops the pilgrim onto the road",
+      "pass": true,
+      "note": "fell 3.5 m to y=0",
+      "ms": 1311
+    },
+    {
+      "group": "walk",
+      "name": "W walks and Shift runs faster",
+      "pass": true,
+      "note": "walk 6.5 m, run 12.9 m in 1.5 s",
+      "ms": 4478
+    },
+    {
+      "group": "walk",
+      "name": "Space jumps and gravity brings you back",
+      "pass": true,
+      "note": "rose to 0.82 m",
+      "ms": 1850
+    },
+    {
+      "group": "walk",
+      "name": "head bob moves the eye and can be switched off with B",
+      "pass": true,
+      "note": "amplitude on 0.049 m, off 0.000 m",
+      "ms": 3650
+    },
+    {
+      "group": "walk",
+      "name": "walking on from the starting point crosses onto the causeway (real keys, no running)",
+      "pass": true,
+      "note": "from z=534.5 to z=511.7, feet at y=0.00",
+      "ms": 6340
+    },
+    {
+      "group": "walk",
+      "name": "the whole route is walkable on foot, in order, from the start to the summit",
+      "pass": true,
+      "note": "11 legs, 2004 m, 7.8 min of walking with only W held, no teleport after the start: Vigil Gate 399 m, Sootmarket Ward 59 m, Keepers' Rest 73 m, cathedral nave 88 m, Cloister 57 m, Drowned Cistern 90 m, Weeping Aqueduct 156 m, Great Keep 158 m, throne hall 92 m, West Gallery 31 m, summit of Vael's Needle 801 m",
+      "ms": 103586
+    },
+    {
+      "group": "collision",
+      "name": "the causeway parapet holds",
+      "pass": true,
+      "note": "stopped at x=6.03 (parapet inner face 6.37)",
+      "ms": 3369
+    },
+    {
+      "group": "collision",
+      "name": "the curtain wall stops you",
+      "pass": true,
+      "note": "halted at z=104.873",
+      "ms": 3946
+    },
+    {
+      "group": "collision",
+      "name": "cathedral piers and aisle walls are solid",
+      "pass": true,
+      "note": "never nearer than 1.27 m to the pier axis (collider 0.93 + body 0.34); wall stop x=15.21",
+      "ms": 5120
+    },
+    {
+      "group": "collision",
+      "name": "stepping off the road falls into the clouds and recovers",
+      "pass": true,
+      "note": "raised drawbridge leaves the pit open; woke at z=140",
+      "ms": 5024
+    },
+    {
+      "group": "walk",
+      "name": "stairs: climb to the wall walk",
+      "pass": true,
+      "note": "y=13 on the curtain wall",
+      "ms": 6555
+    },
+    {
+      "group": "walk",
+      "name": "the keep's spiral stair climbs 22 m to the throne hall",
+      "pass": true,
+      "note": "arrived at y=22",
+      "ms": 12137
+    },
+    {
+      "group": "walk",
+      "name": "the High Spire's outer stair winds upward",
+      "pass": true,
+      "note": "climbed from 22 m to 41.749 m",
+      "ms": 13700
+    },
+    {
+      "group": "modes",
+      "name": "V toggles free flight; Space and C move vertically; wheel sets speed",
+      "pass": true,
+      "note": "speed 16 -> 19 m/s",
+      "ms": 4454
+    },
+    {
+      "group": "mechanism",
+      "name": "the lever lowers the drawbridge, and its collision follows",
+      "pass": true,
+      "note": "\"Pull the lever — lower the drawbridge\"; walked across to z=116.842",
+      "ms": 12860
+    },
+    {
+      "group": "sound",
+      "name": "footsteps follow the surface: wood, stone, gravel and water",
+      "pass": true,
+      "note": "drawbridge:wood causeway:stone graveyard:gravel cistern:water, 240 step sounds",
+      "ms": 4648
+    },
+    {
+      "group": "mechanism",
+      "name": "the lever raises the drawbridge again",
+      "pass": true,
+      "note": "down -> up -> down",
+      "ms": 16067
+    },
+    {
+      "group": "mechanism",
+      "name": "the closed portcullis blocks; the winch raises it",
+      "pass": true,
+      "note": "blocked at z=114.14, then walked under",
+      "ms": 12143
+    },
+    {
+      "group": "mechanism",
+      "name": "the great gate doors swing shut and block, then open",
+      "pass": true,
+      "note": "shut gate stopped at z=98.47",
+      "ms": 12451
+    },
+    {
+      "group": "doors",
+      "name": "guard-door opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 5178
+    },
+    {
+      "group": "doors",
+      "name": "chapel-door opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 5167
+    },
+    {
+      "group": "doors",
+      "name": "cathedral-doors opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 8570
+    },
+    {
+      "group": "doors",
+      "name": "cathedral-side-door opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 5194
+    },
+    {
+      "group": "doors",
+      "name": "cloister-door opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 5030
+    },
+    {
+      "group": "doors",
+      "name": "keep-doors opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 8222
+    },
+    {
+      "group": "doors",
+      "name": "house-door-a opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 5153
+    },
+    {
+      "group": "doors",
+      "name": "house-door-b opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 5229
+    },
+    {
+      "group": "doors",
+      "name": "house-door-c opens and closes on its hinges",
+      "pass": true,
+      "note": "shut -> open -> back",
+      "ms": 5156
+    },
+    {
+      "group": "mechanism",
+      "name": "the counterweight lift carries you up while the weight sinks",
+      "pass": true,
+      "note": "pilgrim 0 -> 9.5 -> 22 m; weight 20.6 -> 1.7 m",
+      "ms": 13824
+    },
+    {
+      "group": "mechanism",
+      "name": "the call lever brings the lift down again and you can ride back",
+      "pass": true,
+      "note": "called down from below and up from above",
+      "ms": 22485
+    },
+    {
+      "group": "mechanism",
+      "name": "the bell tolls when its rope is pulled",
+      "pass": true,
+      "note": "swinging 21.0 degrees",
+      "ms": 2112
+    },
+    {
+      "group": "mechanism",
+      "name": "a torch can be snuffed and lit again",
+      "pass": true,
+      "note": "torch-3",
+      "ms": 3755
+    },
+    {
+      "group": "mechanism",
+      "name": "a cold brazier can be lit",
+      "pass": true,
+      "note": "brazier-2",
+      "ms": 2251
+    },
+    {
+      "group": "mechanism",
+      "name": "the beacon on the High Spire ignites",
+      "pass": true,
+      "note": "beacon burning at 212 m",
+      "ms": 4339
+    },
+    {
+      "group": "story",
+      "name": "something knocks behind the barricaded door",
+      "pass": true,
+      "note": "knock and a pair of eyes between the boards",
+      "ms": 2828
+    },
+    {
+      "group": "hidden",
+      "name": "the keeper statue swivels to reveal a stair, which can be walked",
+      "pass": true,
+      "note": "walked down to y=-4.1",
+      "ms": 10003
+    },
+    {
+      "group": "hidden",
+      "name": "the illusory wall is solid until struck, then dissolves",
+      "pass": true,
+      "note": "solid at x=-90.44; after the strike reached x=-86.992",
+      "ms": 8575
+    },
+    {
+      "group": "hidden",
+      "name": "lighting all seven candelabra opens the crypt beneath the altar",
+      "pass": true,
+      "note": "7 of 7 lit; walked down to y=-5.6",
+      "ms": 17006
+    },
+    {
+      "group": "life",
+      "name": "crows take off when you come near",
+      "pass": true,
+      "note": "5 crows in the air",
+      "ms": 5681
+    },
+    {
+      "group": "life",
+      "name": "lanterns, chains and chandeliers sway",
+      "pass": true,
+      "note": "24 of 24 hanging things moving",
+      "ms": 921
+    },
+    {
+      "group": "life",
+      "name": "bats fly only after dark; ash, leaves and waterfalls are present",
+      "pass": true,
+      "note": "bats 0 by day, 90 by night; 146 light sources, 381 flames drawn here",
+      "ms": 1509
+    },
+    {
+      "group": "weather",
+      "name": "overcast transitions smoothly from the settings panel",
+      "pass": true,
+      "note": "cover 0.74 rain 0.00 ash 0.00 fog x1.5 wet 0.08",
+      "ms": 2397
+    },
+    {
+      "group": "weather",
+      "name": "rain transitions smoothly from the settings panel",
+      "pass": true,
+      "note": "cover 0.80 rain 0.70 ash 0.00 fog x2.1 wet 1.00",
+      "ms": 2365
+    },
+    {
+      "group": "weather",
+      "name": "storm transitions smoothly from the settings panel",
+      "pass": true,
+      "note": "cover 0.85 rain 1.00 ash 0.00 fog x2.2 wet 1.00, lightning struck",
+      "ms": 6244
+    },
+    {
+      "group": "weather",
+      "name": "ashfall transitions smoothly from the settings panel",
+      "pass": true,
+      "note": "cover 0.70 rain 0.00 ash 1.00 fog x2.5 wet 0.61",
+      "ms": 2365
+    },
+    {
+      "group": "weather",
+      "name": "fog transitions smoothly from the settings panel",
+      "pass": true,
+      "note": "cover 0.50 rain 0.00 ash 0.00 fog x6.2 wet 0.22",
+      "ms": 2385
+    },
+    {
+      "group": "weather",
+      "name": "clear transitions smoothly from the settings panel",
+      "pass": true,
+      "note": "cover 0.46 rain 0.00 ash 0.00 fog x1.0 wet 0.00",
+      "ms": 2391
+    },
+    {
+      "group": "sound",
+      "name": "thunder is delayed by the distance of the strike at 343 m/s",
+      "pass": true,
+      "note": "305 m -> 0.89 s, 984 m -> 2.87 s",
+      "ms": 1086
+    },
+    {
+      "group": "sound",
+      "name": "reverb follows the space: open air, cathedral, cistern",
+      "pass": true,
+      "note": "open (1.3 s tail) -> cathedral (6.8 s) -> cistern",
+      "ms": 2339
+    },
+    {
+      "group": "presets",
+      "name": "dyingsun applies a complete look",
+      "pass": true,
+      "note": "hour 17.6, clear, mean RGB 124/85/69",
+      "ms": 1953
+    },
+    {
+      "group": "presets",
+      "name": "ashendusk applies a complete look",
+      "pass": true,
+      "note": "hour 18.25, ashfall, mean RGB 56/33/34",
+      "ms": 1988
+    },
+    {
+      "group": "presets",
+      "name": "bloodmoon applies a complete look",
+      "pass": true,
+      "note": "hour 23.2, clear, mean RGB 61/14/22",
+      "ms": 1988
+    },
+    {
+      "group": "presets",
+      "name": "greydawn applies a complete look",
+      "pass": true,
+      "note": "hour 6.7, overcast, mean RGB 72/75/82",
+      "ms": 1967
+    },
+    {
+      "group": "presets",
+      "name": "thunderstorm applies a complete look",
+      "pass": true,
+      "note": "hour 17.1, storm, mean RGB 40/42/54",
+      "ms": 1959
+    },
+    {
+      "group": "presets",
+      "name": "moonlitmist applies a complete look",
+      "pass": true,
+      "note": "hour 22, fog, mean RGB 50/65/91",
+      "ms": 1960
+    },
+    {
+      "group": "presets",
+      "name": "the six looks are visibly different from one another",
+      "pass": true,
+      "note": "closest pair ashendusk / bloodmoon, distance 31.8",
+      "ms": 0
+    },
+    {
+      "group": "time",
+      "name": "the slider moves sun, sky, fog and shadows continuously",
+      "pass": true,
+      "note": "97 samples, largest step 0.034; frames at 06:30/13:00/17:36/22:00 mean 88/86/96 117/120/125 123/84/68 15/23/44",
+      "ms": 6278
+    },
+    {
+      "group": "ui",
+      "name": "fast travel: every district is reached on solid footing",
+      "pass": true,
+      "note": "12 destinations",
+      "ms": 24043
+    },
+    {
+      "group": "ui",
+      "name": "compass turns with the pilgrim and names districts",
+      "pass": true,
+      "note": "Vigil Gate, Drowned Cistern",
+      "ms": 925
+    },
+    {
+      "group": "ui",
+      "name": "minimap is drawn from the real layout and follows you",
+      "pass": true,
+      "note": "70 colours in the ward view; large map opens with M",
+      "ms": 2414
+    },
+    {
+      "group": "ui",
+      "name": "settings panel: tabs, quality tiers, audio mix and head bob",
+      "pass": true,
+      "note": "internal sizes 1200x675 1440x810 1600x900 1600x900",
+      "ms": 4636
+    },
+    {
+      "group": "modes",
+      "name": "photo mode hides the UI, frees the camera, focuses and captures",
+      "pass": true,
+      "note": "DoF changed pixels by 3.3/255; captured 1600x900 PNG, 2.4 MB (download fired)",
+      "ms": 6398
+    },
+    {
+      "group": "tours",
+      "name": "guided walk \"siege\" plays with captions and restores the world",
+      "pass": true,
+      "note": "44 s, captions \"The Pale Causeway\" … \"What the Besiegers Left\"",
+      "ms": 4096
+    },
+    {
+      "group": "tours",
+      "name": "guided walk \"flame\" plays with captions and restores the world",
+      "pass": true,
+      "note": "58 s, captions \"Cathedral of the Last Flame\" … \"Beneath the Altar\"",
+      "ms": 4172
+    },
+    {
+      "group": "tours",
+      "name": "guided walk \"ascent\" plays with captions and restores the world",
+      "pass": true,
+      "note": "56 s, captions \"The Great Keep\" … \"The Hall of the Empty Seat\"",
+      "ms": 4060
+    },
+    {
+      "group": "tours",
+      "name": "the cinematic tour plays live with its soundtrack",
+      "pass": true,
+      "note": "film clock 2.6 s -> 4.6 s with audio",
+      "ms": 28250
+    },
+    {
+      "group": "film",
+      "name": "renderAudio(): 60 s of 48 kHz stereo, identical on every call, at about -16 LUFS",
+      "pass": true,
+      "note": "sha256 ebbb437a2ee8a9a3… twice; -16.04 LUFS, -1.60 dBTP",
+      "ms": 45067
+    },
+    {
+      "group": "film",
+      "name": "renderAt(t) is deterministic, even after other frames and live play",
+      "pass": true,
+      "note": "t=12.5:4f7fc9a1  t=37:f0f6b1f2  t=46.6:2ee38aa3  t=58:86d02b8c",
+      "ms": 2046
+    },
+    {
+      "group": "health",
+      "name": "no page errors or console errors during the whole run",
+      "pass": true,
+      "note": "clean console",
+      "ms": 0
+    }
+  ]
+}
