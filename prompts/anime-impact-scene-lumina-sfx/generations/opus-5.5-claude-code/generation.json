@@ -1,0 +1,28 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "date": "2026-12-02",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-opus-5-5",
+  "model_executed": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 119,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": null,
+  "renderer": "custom Python renderer written by the agent: skia-python vector drawing (cel shading, ink lines, rim light) over a posable 3D rig with cached cloth simulation, numpy/OpenCV compositing and grading, multiprocess frame rendering with a per-frame watchdog, encoded with ffmpeg",
+  "sound": "sound effects from Lumina SFX v1.5.0 (github.com/LuminaBench/lumina-sfx, commit 81939e5): 38 renders of 37 catalog sounds, placed as 66 cues (see lumina_cue_sheet.txt), over a score and sub-bass synthesized in Python with numpy/scipy",
+  "film_title": null,
+  "video": {
+    "file": "impact_scene_v2_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 840,
+    "duration_seconds": 35.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 20 capped at 18 Mbit/s (about 12.2 Mbit/s), faststart",
+    "audio": "AAC 320k (Windows Media Foundation encoder), 48 kHz stereo, -13.9 LUFS integrated, true peak -2.5 dBTP",
+    "size_bytes": 54769289,
+    "not_in_repo": "impact_scene_v2.mp4 (the CRF 14 master, 170921864 bytes, too large for GitHub; same cut and the same audio stream), audio_final.wav and the 38 Lumina renders in sfx/ (src/lumina_render.sh and src/audio2.py rebuild them)"
+  },
+  "flashes": "peak 3 general flashes per second at 13.7 s, red flashes peak 2 per second (agent's BT.1702-style script, src/flashes.py); a rougher whole-frame luma check at publishing time counted about 4 per second near 24 s. Not a certified photosensitivity test.",
+  "notes": "This run was staged, and prompt.md consolidates it into one prompt for future runs. Before the task, the same session answered one short no-tools question the repo owner uses to check which model is answering, and it answered \"Anthropic\"; every response in the run reported claude-opus-5-5 as the executed model. The first message gave the open Anime Impact Scene brief word for word plus the owner's request for something even more detailed and at least 30 seconds long, with setup notes (empty folder, from scratch, no subagents, no publishing, loudness and flash checks). It pointed the agent to an earlier 19.4-second Opus 5.5 attempt at the plain brief (not in this repo) as the bar to beat, listed that attempt's weak spots, and told it not to reuse that code. About 1 hr 45 min in, the owner asked for the sound effects to come from Lumina SFX, and the orchestrating session passed that on, lifting the code-only rule for sound effects only; the picture stayed entirely code. The agent's first final render had deadlocked at frame 24 of 840; the orchestrating session killed it after about 43 minutes with no progress, and the agent added a per-frame watchdog and rendered all 840 frames. Build time is wall-clock time from the first message to the final reply, including that stall. The agent started no subagents. The source, sfx_specs and cue sheet are copied from the agent's folder unchanged, except that src/lumina_render.sh had its three local paths replaced by a LUMINA variable and paths relative to this folder. The share video, stills, thumbnail and contact sheet were made at publishing time from the delivered master. A clean copy of these files rebuilt the soundtrack sample for sample and two test frames pixel for pixel."
+}

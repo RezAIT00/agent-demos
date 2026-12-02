@@ -32,6 +32,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Photoreal Ship](prompts/photoreal-ship/) | Storm Petrel, a photorealistic three-masted sailing ship with a full walk-through interior on an ocean that changes from calm to fog to gale and from day to night, in one three.js HTML file, with a 60-second film and a soundtrack synthesized in code | 1 |
 | [Prismhold: Realms](prompts/prismhold-realms/) | A voxel survival-sandbox game in one three.js HTML file whose world is divided into realms, each drawn in one of twelve art styles that change pixel by pixel across a border, with a 90-second trailer and a soundtrack synthesized in code | 1 |
 | [Every Note Is a Collision](prompts/collision-orchestra/) | A 45-second three.js film of a brass machine orchestra where steel balls strike tuned instruments and every sound is synthesized from the physics simulation's own collision events | 1 |
+| [Anime Impact Scene (Lumina SFX)](prompts/anime-impact-scene-lumina-sfx/) | A longer, more detailed take on the Anime Impact Scene brief: an anime fight of at least 30 seconds, with the picture all in code, two heavy impacts that change the colour, and sound effects from Lumina SFX over a synthesized score | 1 |
 
 ## Layout
 

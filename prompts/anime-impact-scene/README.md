@@ -10,6 +10,8 @@
 
 Everything else is up to the agent: the characters, story, length, resolution, sound, tools and deliverables. There is no `{{FOLDER}}` placeholder, so run it in an empty working folder.
 
+A longer version of this brief, at least 30 seconds and with sound effects from Lumina SFX, is [Anime Impact Scene (Lumina SFX)](../anime-impact-scene-lumina-sfx/).
+
 > **Flashing:** the Sonnet 5.6 (next) film switches the whole screen between black, white and red during its impact. A rough whole-frame check counted up to 5.5 flashes in one second, over the guideline limit of 3. Don't watch it if you are sensitive to flashing light, and add a photosensitivity warning if you repost it. The same check counted none in the GPT-6.2 Astra film. It is not a full photosensitivity test.
 
 ## Generations
