@@ -1,0 +1,19 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-30",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 135,
+  "three_js": "0.170.0 (from jsdelivr, through an import map)",
+  "video": {
+    "file": "orchestra.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "duration_seconds": 45.0,
+    "audio": "synthesized in code from the simulation's collision events, AAC",
+    "size_bytes": 78205965
+  },
+  "notes": "Built entirely by the Sonnet agent from prompt.md, working alone with no subagents and with no instructions during the build. The agent was told to read prompt.md, with {{FOLDER}} as its output folder. Labeled \"Sonnet 5.6 (next)\" by the repo owner; the harness requested claude-sonnet-5-5. Three other films were rendering on the same GPU at the same time, so the build time is not a clean speed measure. The agent's video, source, tools, NOTES.md, stills, score_vs_collisions.png and the text and JSON files of its qa/ folder are copied unchanged; the qa/ images are left out."
+}

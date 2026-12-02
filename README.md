@@ -31,6 +31,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Taj Mahal](prompts/taj-mahal/) | A voxel diorama of Agra in 1653, the year the Taj Mahal was finished, on a floating island in early-morning light, with Agra Fort, the city, the Yamuna and an elephant procession: one three.js HTML file and a 14-second video | 4 |
 | [Photoreal Ship](prompts/photoreal-ship/) | Storm Petrel, a photorealistic three-masted sailing ship with a full walk-through interior on an ocean that changes from calm to fog to gale and from day to night, in one three.js HTML file, with a 60-second film and a soundtrack synthesized in code | 1 |
 | [Prismhold: Realms](prompts/prismhold-realms/) | A voxel survival-sandbox game in one three.js HTML file whose world is divided into realms, each drawn in one of twelve art styles that change pixel by pixel across a border, with a 90-second trailer and a soundtrack synthesized in code | 1 |
+| [Every Note Is a Collision](prompts/collision-orchestra/) | A 45-second three.js film of a brass machine orchestra where steel balls strike tuned instruments and every sound is synthesized from the physics simulation's own collision events | 1 |
 
 ## Layout
 
