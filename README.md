@@ -33,6 +33,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Prismhold: Realms](prompts/prismhold-realms/) | A voxel survival-sandbox game in one three.js HTML file whose world is divided into realms, each drawn in one of twelve art styles that change pixel by pixel across a border, with a 90-second trailer and a soundtrack synthesized in code | 1 |
 | [Every Note Is a Collision](prompts/collision-orchestra/) | A 45-second three.js film of a brass machine orchestra where steel balls strike tuned instruments and every sound is synthesized from the physics simulation's own collision events | 1 |
 | [Anime Impact Scene (Lumina SFX)](prompts/anime-impact-scene-lumina-sfx/) | A longer, more detailed take on the Anime Impact Scene brief: an anime fight of at least 30 seconds, with the picture all in code, two heavy impacts that change the colour, and sound effects from Lumina SFX over a synthesized score | 1 |
+| [The Impossible House](prompts/impossible-house/) | A 40-second, seamlessly looping three.js glide through a sunlit villa with impossible architecture: a never-ending staircase, a room that contains itself, a corridor bigger on the inside and a gravity-turning courtyard, scored with a Shepard-Risset glissando synthesized in code | 1 |
 
 ## Layout
 

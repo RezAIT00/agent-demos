@@ -1,0 +1,26 @@
+ready (bake + score) after 36.0 s
+hint before click: block / Click or press any key for sound
+after click: audio {"state":"running","playing":true,"hint":"none"}
+live frame rate (headless, 1280x720): 55 fps
+plays: tau 5.49 -> 6.5
+space pauses: tau 6.5 -> 6.5
+wheel and arrows scrub: 6.5 -> wheel 7.14 -> right 7.54 -> left x2 6.74
+walk start {"cell":"patio","p":[0.66,1.55,1.97],"up":[0,1,0],"active":true}
+passage mouth: rooms patio > gallery; ended at gallery [0.08,1.55,-0.09] up [0,1,0]
+gallery to far end: rooms gallery > patio; ended at patio [-2.9,1.55,-3.8] up [0,1,0]
+to the gravity door: rooms patio > gravity; ended at gravity [-5.06,1.55,-0.07] up [0,1,0]
+walk into the east wall: rooms gravity; ended at gravity [4,1.6,0] up [-1,0,0]
+up the wall and through the ceiling door: rooms gravity > roof; ended at roof [-25.16,18.55,-19.36] up [0,1,0]
+stair start {"cell":"roof","p":[-1.37,7.75,-2.84],"up":[0,1,0],"active":true}
+stair lap 1, climbing: rooms roof; ended at roof [-5.1,10.1,-4.04] up [0,1,0]
+  through the join: [-5.1,10.1,-4.04] -> [-3,7.55,-2.44]
+  back on the first landing: rooms roof; ended at roof [-3,7.55,-2.73] up [0,1,0]
+stair lap 2, climbing: rooms roof; ended at roof [-5.1,10.09,-3.92] up [0,1,0]
+  through the join: [-5.1,10.09,-3.92] -> [-3,7.55,-2.4]
+  back on the first landing: rooms roof; ended at roof [-3,7.55,-2.82] up [0,1,0]
+stair joins taken: 2 of 2
+through the arched window: rooms library; ended at library [0.1,1.55,-0.64] up [0,1,0]
+into the tabletop model: rooms library > patio; ended at patio [1.1,3.9,5.86] up [0,1,0]
+after the model: {"cell":"patio","p":[1.1,1.55,5.86],"up":[0,1,0],"active":true}
+R returns to tour: walker active = false
+page errors: none

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Impossible House</title>
+<style>
+  html,body{margin:0;height:100%;background:#140f0c;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}
+  canvas:active{cursor:grabbing}
+  .ui{position:fixed;font:13px/1.45 Georgia,'Times New Roman',serif;color:#f6ead8;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.65)}
+  #hint{left:50%;bottom:28px;transform:translateX(-50%);padding:8px 16px;background:rgba(40,24,14,.55);border:1px solid rgba(255,230,200,.25);border-radius:20px;transition:opacity .8s;white-space:nowrap}
+  #keys{left:18px;top:14px;opacity:.72;transition:opacity 1.2s;font-size:12px}
+  #load{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;transition:opacity .6s}
+  #bar{width:260px;height:3px;background:rgba(255,230,200,.18);margin-top:10px;border-radius:2px;overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:#e9a66a}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}
+</script>
+</head>
+<body>
+<div id="load" class="ui"><div id="loadmsg">Building the house&hellip;</div><div id="bar"><i></i></div></div>
+<div id="hint" class="ui" style="display:none">Click or press any key for sound</div>
+<div id="keys" class="ui" style="display:none">Space pause &middot; wheel / &larr; &rarr; scrub &middot; drag to look &middot; WASD walk (Shift run) &middot; R back to the tour &middot; M mute</div>
+<script type="module">
+import * as THREE from 'three';

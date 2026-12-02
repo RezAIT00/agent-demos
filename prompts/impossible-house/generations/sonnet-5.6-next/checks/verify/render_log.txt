@@ -1,0 +1,82 @@
+{"gpu":"ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)","w":1920,"h":1080,"film":{"ss":3,"samples":0}}
+frame 300/2400  97 ms/frame
+frame 600/2400  93 ms/frame
+frame 900/2400  92 ms/frame
+frame 1200/2400  91 ms/frame
+frame 1500/2400  91 ms/frame
+frame 1800/2400  91 ms/frame
+frame 2100/2400  93 ms/frame
+frame 2400/2400  95 ms/frame
+{
+ "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "canvas": [
+  1920,
+  1080
+ ],
+ "supersampling": 3,
+ "msaa": 0,
+ "frames": 2400,
+ "bytesDifferingBetweenRenderAt40AndRenderAt0": 0,
+ "loopStep": {
+  "lastToFirst": 6.09,
+  "firstToSecond": 5.598,
+  "secondLastToLast": 6.508,
+  "medianStepAnywhere": 11.937
+ },
+ "largestStepsRelativeToNeighbours": [
+  {
+   "f": 540,
+   "t": 9,
+   "step": 20.746,
+   "ratio": 1.32
+  },
+  {
+   "f": 504,
+   "t": 8.4,
+   "step": 18.937,
+   "ratio": 1.266
+  },
+  {
+   "f": 1129,
+   "t": 18.817,
+   "step": 21.37,
+   "ratio": 1.234
+  },
+  {
+   "f": 318,
+   "t": 5.3,
+   "step": 16.498,
+   "ratio": 1.224
+  },
+  {
+   "f": 539,
+   "t": 8.983,
+   "step": 19.239,
+   "ratio": 1.224
+  },
+  {
+   "f": 503,
+   "t": 8.383,
+   "step": 18.115,
+   "ratio": 1.211
+  },
+  {
+   "f": 356,
+   "t": 5.933,
+   "step": 19.157,
+   "ratio": 1.209
+  },
+  {
+   "f": 317,
+   "t": 5.283,
+   "step": 16.292,
+   "ratio": 1.208
+  }
+ ],
+ "captureSeconds": 230,
+ "loadSeconds": 37,
+ "ffmpeg": "ffmpeg -y -v error -f rawvideo -pix_fmt rgba -s 1920x1080 -r 60 -i - -vf vflip,scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p -c:v libx264 -profile:v high -preset slow -crf 16 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an C:\\Users\\Ryner\\demos\\impossible-house\\2026-11-30-sonnet-5.5\\checks\\video_only.mp4"
+}
+page errors: none
+muxed: ffmpeg -y -v error -i C:\Users\Ryner\demos\impossible-house\2026-11-30-sonnet-5.5\checks\video_only.mp4 -i C:\Users\Ryner\demos\impossible-house\2026-11-30-sonnet-5.5\house.wav -map 0:v:0 -map 1:a:0 -c:v copy -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0 -c:a aac -b:a 320k -ar 48000 -ac 2 -movflags +faststart C:\Users\Ryner\demos\impossible-house\2026-11-30-sonnet-5.5\house.mp4
+size 104.9 MiB
