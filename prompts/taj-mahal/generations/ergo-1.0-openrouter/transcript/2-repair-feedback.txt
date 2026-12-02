@@ -1,0 +1,17 @@
+Your files were saved into the folder and the capture was run (`npm install`, then `node capture.cjs`). It failed:
+
+```
+PAGE ERROR: Invalid or unexpected token
+page.waitForFunction: Timeout 120000ms exceeded.
+    at <this folder>\capture.cjs:85:16
+```
+
+`node --check` on the module script inside taj.html reports (taj.html line 40):
+
+```
+let seed = 0x1653a6ra >>> 0;
+           ^^^^^^^^
+SyntaxError: Invalid or unexpected token
+```
+
+Reply with the complete corrected taj.html in one fenced code block, with the file name on the line just before it.

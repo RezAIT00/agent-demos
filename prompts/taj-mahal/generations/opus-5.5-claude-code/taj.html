@@ -1,0 +1,2938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agra, 1653</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0b0a; overflow: hidden; }
+  canvas { position: absolute; display: block; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<script type="module">
+
+// ---- 01_core.js
+// ============================================================================
+//  Agra, 1653 — a floating voxel diorama.  Everything is generated in code.
+// ============================================================================
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+const CAPTURE = new URLSearchParams(location.search).has('capture');
+const DURATION = 14.0;
+const scene = new THREE.Scene();
+const UPDATERS = [];          // functions (t) -> pose dynamic things for time t
+const REFL_HIDE = [];         // objects hidden while rendering reflections
+
+// ---------------------------------------------------------------- utilities
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let rng = mulberry32(1653);
+const R = (a = 0, b = 1) => a + (b - a) * rng();
+const RI = (a, b) => Math.floor(R(a, b + 1));
+const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+function hash3(x, y, z) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+const hash2 = (x, z) => hash3(x, 7919, z);
+function vnoise(x, z) {
+  const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  const a = hash2(xi, zi), b = hash2(xi + 1, zi), c = hash2(xi, zi + 1), d = hash2(xi + 1, zi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, z, oct = 4) {
+  let s = 0, a = 0.5, f = 1, n = 0;
+  for (let i = 0; i < oct; i++) { s += a * vnoise(x * f + i * 17.3, z * f - i * 9.1); n += a; f *= 2.03; a *= 0.5; }
+  return s / n;
+}
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const fract = (x) => x - Math.floor(x);
+const TAU = Math.PI * 2;
+
+// ---------------------------------------------------------------- palette
+// index 0 = air.  Each entry: sRGB colour, per-voxel variation, roughness, metalness, glow
+const PAL = [null];
+const PALN = {};
+function mat(name, hex, v = 0.05, r = 0.85, m = 0, e = 0) {
+  const c = new THREE.Color(hex);
+  PAL.push({ r: c.r, g: c.g, b: c.b, v, rough: r, metal: m, glow: e });
+  PALN[name] = PAL.length - 1;
+  return PAL.length - 1;
+}
+const C = {
+  marble: mat('marble', '#f5f1ec', 0.022, 0.32),
+  marble2: mat('marble2', '#ebe5dc', 0.03, 0.36),
+  marbleLine: mat('marbleLine', '#a8a29a', 0.03, 0.4),
+  inlay: mat('inlay', '#3b3431', 0.06, 0.35),
+  pietraR: mat('pietraR', '#b0412f', 0.08, 0.35),
+  pietraG: mat('pietraG', '#4a7a42', 0.08, 0.35),
+  gold: mat('gold', '#f0c060', 0.03, 0.32, 0.65),
+  goldDull: mat('goldDull', '#d6a040', 0.05, 0.4, 0.5),
+  sand: mat('sand', '#a8624a', 0.06, 0.88),
+  sand2: mat('sand2', '#934f3c', 0.06, 0.88),
+  sand3: mat('sand3', '#bb7358', 0.06, 0.88),
+  sandWhite: mat('sandWhite', '#ece3d3', 0.03, 0.5),
+  buff: mat('buff', '#cfb08a', 0.06, 0.9),
+  buff2: mat('buff2', '#bd9c76', 0.06, 0.9),
+  earth: mat('earth', '#b49871', 0.07, 0.95),
+  lane: mat('lane', '#c7ac84', 0.05, 0.95),
+  mud: mat('mud', '#8c7458', 0.07, 0.95),
+  sandbank: mat('sandbank', '#d2bb93', 0.05, 0.95),
+  grass: mat('grass', '#6f8f3c', 0.09, 0.95),
+  grass2: mat('grass2', '#5f8233', 0.09, 0.95),
+  hedge: mat('hedge', '#3f6a2c', 0.08, 0.95),
+  cypress: mat('cypress', '#2d4d2a', 0.08, 0.95),
+  neem: mat('neem', '#4d7330', 0.1, 0.95),
+  neem2: mat('neem2', '#5d8436', 0.1, 0.95),
+  banyan: mat('banyan', '#3d6228', 0.1, 0.95),
+  trunk: mat('trunk', '#5b4330', 0.08, 0.95),
+  flowerO: mat('flowerO', '#ee8c16', 0.08, 0.9),
+  flowerR: mat('flowerR', '#d3304a', 0.08, 0.9),
+  flowerP: mat('flowerP', '#f0b8c8', 0.06, 0.9),
+  flowerY: mat('flowerY', '#f4d84e', 0.06, 0.9),
+  rock1: mat('rock1', '#8d4b33', 0.08, 0.95),
+  rock2: mat('rock2', '#a96a44', 0.08, 0.95),
+  rock3: mat('rock3', '#6c4a36', 0.08, 0.95),
+  rock4: mat('rock4', '#d0a77c', 0.07, 0.95),
+  rock5: mat('rock5', '#8a7d72', 0.07, 0.95),
+  rock6: mat('rock6', '#b65a3d', 0.08, 0.95),
+  rock7: mat('rock7', '#c9a060', 0.07, 0.95),
+  soil: mat('soil', '#7a5a3e', 0.08, 0.95),
+  ochre: mat('ochre', '#d6a24f', 0.05, 0.9),
+  pink: mat('pink', '#dc9c8a', 0.05, 0.9),
+  rose: mat('rose', '#c9806e', 0.05, 0.9),
+  sandH: mat('sandH', '#c58a5c', 0.05, 0.9),
+  white: mat('white', '#e9dfc9', 0.04, 0.85),
+  saffronW: mat('saffronW', '#dfa864', 0.05, 0.9),
+  terracotta: mat('terracotta', '#b8694a', 0.06, 0.9),
+  yellowW: mat('yellowW', '#e3c27a', 0.05, 0.9),
+  trim: mat('trim', '#efe6d2', 0.03, 0.85),
+  wood: mat('wood', '#6e4a2c', 0.08, 0.85),
+  woodD: mat('woodD', '#4d3320', 0.08, 0.85),
+  bamboo: mat('bamboo', '#c7a764', 0.08, 0.8),
+  window: mat('window', '#2b211b', 0.04, 0.7),
+  door: mat('door', '#5a3a22', 0.06, 0.8),
+  clothR: mat('clothR', '#c8302c', 0.04, 0.9),
+  clothS: mat('clothS', '#eba424', 0.04, 0.9),
+  clothB: mat('clothB', '#2e4f9e', 0.04, 0.9),
+  clothG: mat('clothG', '#2f8a58', 0.04, 0.9),
+  clothP: mat('clothP', '#d64f8c', 0.04, 0.9),
+  clothY: mat('clothY', '#f0d040', 0.04, 0.9),
+  clothV: mat('clothV', '#7a3a9a', 0.04, 0.9),
+  clothW: mat('clothW', '#f1ece2', 0.03, 0.9),
+  stripe: mat('stripe', '#f2ece0', 0.03, 0.6),
+  coal: mat('coal', '#3a2a22', 0.05, 0.9),
+  fire: mat('fire', '#ff9a3a', 0.05, 0.9, 0, 1.4),
+  ghat: mat('ghat', '#d4b994', 0.05, 0.85),
+  ghat2: mat('ghat2', '#c2a37c', 0.05, 0.85),
+  wetstone: mat('wetstone', '#8f7a62', 0.05, 0.6),
+  elephant: mat('elephant', '#a39a93', 0.05, 0.9),
+  elephantD: mat('elephantD', '#8c837d', 0.05, 0.9),
+  ivory: mat('ivory', '#f2ead8', 0.02, 0.5),
+  camel: mat('camel', '#c49a62', 0.05, 0.95),
+  bullock: mat('bullock', '#e2dcd0', 0.04, 0.9),
+  horse: mat('horse', '#5a3a26', 0.05, 0.85),
+  horseW: mat('horseW', '#e6e0d6', 0.04, 0.85),
+  copper: mat('copper', '#b06a3a', 0.05, 0.5, 0.7),
+  hayB: mat('hayB', '#d8be72', 0.08, 0.95),
+};
+
+// ---------------------------------------------------------------- voxel grid
+class Grid {
+  constructor(nx, ny, nz, ox, oy, oz, s = 1, solidBelow = false) {
+    Object.assign(this, { nx, ny, nz, ox, oy, oz, s, solidBelow });
+    this.d = new Uint8Array(nx * ny * nz);
+  }
+  get(i, j, k) {
+    if (j < 0) return this.solidBelow ? 255 : 0;
+    if (i < 0 || k < 0 || i >= this.nx || j >= this.ny || k >= this.nz) return 0;
+    return this.d[(j * this.nz + k) * this.nx + i];
+  }
+  set(i, j, k, v) {
+    if (i < 0 || j < 0 || k < 0 || i >= this.nx || j >= this.ny || k >= this.nz) return;
+    this.d[(j * this.nz + k) * this.nx + i] = v;
+  }
+  setIfEmpty(i, j, k, v) { if (this.get(i, j, k) === 0) this.set(i, j, k, v); }
+  box(i0, j0, k0, i1, j1, k1, v) { // inclusive-exclusive cell ranges
+    for (let j = j0; j < j1; j++) for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) this.set(i, j, k, v);
+  }
+  // world <-> cell helpers
+  ci(x) { return Math.floor((x - this.ox) / this.s + 1e-6); }
+  cj(y) { return Math.floor((y - this.oy) / this.s + 1e-6); }
+  ck(z) { return Math.floor((z - this.oz) / this.s + 1e-6); }
+  wx(i) { return this.ox + (i + 0.5) * this.s; }
+  wy(j) { return this.oy + (j + 0.5) * this.s; }
+  wz(k) { return this.oz + (k + 0.5) * this.s; }
+  // world-space box [x0,x1)x[y0,y1)x[z0,z1)
+  wbox(x0, y0, z0, x1, y1, z1, v) {
+    this.box(this.ci(x0), this.cj(y0), this.ck(z0), this.ci(x1), this.cj(y1), this.ck(z1), v);
+  }
+  wset(x, y, z, v) { this.set(this.ci(x), this.cj(y), this.ck(z), v); }
+  wget(x, y, z) { return this.get(this.ci(x), this.cj(y), this.ck(z)); }
+}
+
+// ---------------------------------------------------------------- mesher
+// Face-culled voxel mesh with per-vertex ambient occlusion and per-voxel colour jitter.
+const FACEDEF = [
+  // normal, U, V, origin offset
+  { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1], o: [1, 0, 0] },
+  { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], o: [0, 0, 0] },
+  { n: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0], o: [0, 1, 0] },
+  { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], o: [0, 0, 0] },
+  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], o: [0, 0, 1] },
+  { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0], o: [0, 0, 0] },
+];
+const AOV = [0.38, 0.6, 0.8, 1.0];
+
+function meshGrid(g, opts = {}) {
+  const { nx, ny, nz } = g;
+  const d = g.d;
+  let cap = 1 << 16, nv = 0, ni = 0;
+  let pos = new Int16Array(cap * 3), nor = new Int8Array(cap * 3), col = new Uint8Array(cap * 4), mt = new Uint8Array(cap * 4);
+  let idx = new Uint32Array(cap * 1.5);
+  const grow = () => {
+    cap *= 2;
+    const p2 = new Int16Array(cap * 3); p2.set(pos); pos = p2;
+    const n2 = new Int8Array(cap * 3); n2.set(nor); nor = n2;
+    const c2 = new Uint8Array(cap * 4); c2.set(col); col = c2;
+    const m2 = new Uint8Array(cap * 4); m2.set(mt); mt = m2;
+    const i2 = new Uint32Array(cap * 1.5); i2.set(idx); idx = i2;
+  };
+  const sx = 1, sz = nx, sy = nx * nz;
+  const solid = (i, j, k) => {
+    if (j < 0) return g.solidBelow ? 1 : 0;
+    if (i < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return 0;
+    return d[j * sy + k * sz + i] !== 0 ? 1 : 0;
+  };
+  const jit = opts.jitter ?? 1;
+  const lowF = opts.lowFreq ?? 0.12;
+  const ao = [0, 0, 0, 0];
+  for (let j = 0; j < ny; j++) {
+    for (let k = 0; k < nz; k++) {
+      let base = j * sy + k * sz;
+      for (let i = 0; i < nx; i++) {
+        const m = d[base + i];
+        if (m === 0 || m === 255) continue;
+        const P = PAL[m];
+        const h = hash3(i + (opts.seed || 0), j, k);
+        const lf = vnoise(i * lowF + 3.1, (k + j * 0.7) * lowF);
+        const f = 1 + jit * P.v * ((h - 0.5) * 2 + (lf - 0.5) * 1.2);
+        const cr = Math.round(clamp(P.r * f, 0, 1) * 255);
+        const cg = Math.round(clamp(P.g * f, 0, 1) * 255);
+        const cb = Math.round(clamp(P.b * f, 0, 1) * 255);
+        for (let fi = 0; fi < 6; fi++) {
+          const F = FACEDEF[fi];
+          const ni_ = i + F.n[0], nj = j + F.n[1], nk = k + F.n[2];
+          if (solid(ni_, nj, nk)) continue;
+          if (opts.skipDown && fi === 3) continue;
+          if (nv + 4 > cap) grow();
+          // AO
+          for (let c = 0; c < 4; c++) {
+            const cu = (c === 1 || c === 2) ? 1 : 0, cv = (c >= 2) ? 1 : 0;
+            const du = cu ? 1 : -1, dv = cv ? 1 : -1;
+            const s1 = solid(ni_ + F.u[0] * du, nj + F.u[1] * du, nk + F.u[2] * du);
+            const s2 = solid(ni_ + F.v[0] * dv, nj + F.v[1] * dv, nk + F.v[2] * dv);
+            const cc = solid(ni_ + F.u[0] * du + F.v[0] * dv, nj + F.u[1] * du + F.v[1] * dv, nk + F.u[2] * du + F.v[2] * dv);
+            ao[c] = (s1 && s2) ? 0 : 3 - (s1 + s2 + cc);
+            const vx = i + F.o[0] + F.u[0] * cu + F.v[0] * cv;
+            const vy = j + F.o[1] + F.u[1] * cu + F.v[1] * cv;
+            const vz = k + F.o[2] + F.u[2] * cu + F.v[2] * cv;
+            const p = (nv + c) * 3;
+            pos[p] = vx; pos[p + 1] = vy; pos[p + 2] = vz;
+            nor[p] = F.n[0] * 127; nor[p + 1] = F.n[1] * 127; nor[p + 2] = F.n[2] * 127;
+            const q = (nv + c) * 4;
+            col[q] = cr; col[q + 1] = cg; col[q + 2] = cb; col[q + 3] = Math.round(AOV[ao[c]] * 255);
+            mt[q] = Math.round(P.rough * 255); mt[q + 1] = Math.round(P.metal * 255); mt[q + 2] = Math.round(Math.min(P.glow, 1) * 255); mt[q + 3] = 0;
+          }
+          if (ao[0] + ao[2] < ao[1] + ao[3]) {
+            idx[ni++] = nv + 1; idx[ni++] = nv + 2; idx[ni++] = nv + 3;
+            idx[ni++] = nv + 1; idx[ni++] = nv + 3; idx[ni++] = nv;
+          } else {
+            idx[ni++] = nv; idx[ni++] = nv + 1; idx[ni++] = nv + 2;
+            idx[ni++] = nv; idx[ni++] = nv + 2; idx[ni++] = nv + 3;
+          }
+          nv += 4;
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, nv * 3), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, nv * 3), 3, true));
+  geo.setAttribute('vcol', new THREE.BufferAttribute(col.slice(0, nv * 4), 4, true));
+  geo.setAttribute('vmat', new THREE.BufferAttribute(mt.slice(0, nv * 4), 4, true));
+  geo.setIndex(new THREE.BufferAttribute(idx.slice(0, ni), 1));
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  geo.userData.faces = nv / 4;
+  return geo;
+}
+
+// ---------------------------------------------------------------- voxel material (rounded bevel + AO)
+function voxelMaterial(mode, o = {}) {
+  const m = new THREE.MeshStandardMaterial({ roughness: o.rough ?? 0.85, metalness: 0, vertexColors: false });
+  const merged = mode === 'merged';
+  const bevW = (o.bevelW ?? 0.16).toFixed(3), bevK = (o.bevelK ?? 0.9).toFixed(3);
+  const pixA = (o.pixA ?? 0.12).toFixed(3), pixB = (o.pixB ?? 0.42).toFixed(3), edgeD = (o.edge ?? 0.13).toFixed(3);
+  const center = merged ? '' : ' + 0.5';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+${merged ? 'attribute vec4 vcol; attribute vec4 vmat;' : ''}
+varying vec3 vVC; varying float vAO; varying vec3 vMT; varying vec3 vGP; varying vec3 vON;
+varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vGP = position; vON = normal;
+${merged ? 'vVC = pow(vcol.rgb, vec3(2.2)); vAO = vcol.a; vMT = vmat.rgb;' : `vVC = vec3(1.0); vAO = 1.0; vMT = vec3(${(o.rough ?? 0.85).toFixed(3)}, ${(o.metal ?? 0).toFixed(3)}, ${(o.glow ?? 0).toFixed(3)});`}
+mat3 bm_ = normalMatrix;
+#ifdef USE_INSTANCING
+  bm_ = normalMatrix * mat3(instanceMatrix);
+#endif
+vAX = bm_ * vec3(1.0, 0.0, 0.0); vAY = bm_ * vec3(0.0, 1.0, 0.0); vAZ = bm_ * vec3(0.0, 0.0, 1.0);`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vVC; varying float vAO; varying vec3 vMT; varying vec3 vGP; varying vec3 vON;
+varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb *= vVC;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = vMT.r;`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+metalnessFactor = vMT.g;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  vec3 an = abs(normalize(vON));
+  vec3 f = fract(vGP${center}) - 0.5;
+  vec3 fw = fwidth(vGP);
+  float pix = max(max(fw.x, fw.y), fw.z);
+  float fade = 1.0 - smoothstep(${pixA}, ${pixB}, pix);
+  vec3 e = smoothstep(vec3(0.5 - ${bevW}), vec3(0.5), abs(f)) * sign(f) * (vec3(1.0) - an);
+  vec3 bv = (normalize(vAX) * e.x + normalize(vAY) * e.y + normalize(vAZ) * e.z) * fade;
+  normal = normalize(normal + bv * ${bevK});
+  float edg = max(max(abs(e.x), abs(e.y)), abs(e.z));
+  diffuseColor.rgb *= 1.0 - ${edgeD} * edg * fade;
+}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * vMT.b * 3.0;`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+reflectedLight.indirectDiffuse *= vAO;
+reflectedLight.indirectSpecular *= vAO;
+reflectedLight.directDiffuse *= mix(1.0, vAO, 0.45);
+reflectedLight.directSpecular *= mix(1.0, vAO, 0.45);`);
+  };
+  m.customProgramCacheKey = () => 'vox-' + mode + bevW + bevK + pixA + pixB + edgeD + (o.rough ?? 0.85) + (o.metal ?? 0) + (o.glow ?? 0);
+  return m;
+}
+
+// small helper to mesh a tiny model grid built by a callback
+function buildModel(nx, ny, nz, fn, opts = {}) {
+  const g = new Grid(nx, ny, nz, 0, 0, 0, 1);
+  fn(g);
+  return meshGrid(g, opts);
+}
+
+// ---- 02_terrain.js
+// ============================================================================
+//  Island, strata, the Yamuna
+// ============================================================================
+const WATER_Y = -3.8;          // river surface
+const GROUND = 0;              // city ground top
+const G = new Grid(440, 225, 364, -220, -175, -182, 1);   // main 1-unit grid
+const GJ0 = G.cj(-1);          // top ground layer index
+
+// island footprint: noisy superellipse
+const ISL_A = 214, ISL_B = 174, ISL_P = 2.6;
+function islandQ(x, z) {
+  const q = Math.pow(Math.pow(Math.abs(x / ISL_A), ISL_P) + Math.pow(Math.abs(z / ISL_B), ISL_P), 1 / ISL_P);
+  const ang = Math.atan2(z, x);
+  const wob = 0.025 * (fbm(Math.cos(ang) * 3 + 10, Math.sin(ang) * 3 + 10, 3) - 0.5) * 2 + 0.012 * Math.sin(ang * 7.0);
+  return q * (1 - wob);
+}
+const inIsland = (x, z) => islandQ(x, z) < 1;
+
+// ---- river centreline
+const RIVER_PTS = [[-236, -150], [-196, -146], [-150, -141], [-100, -141], [-40, -142], [30, -142], [96, -140], [138, -128],
+  [164, -96], [174, -46], [172, 10], [164, 62], [142, 104], [104, 132], [50, 145], [-20, 148], [-90, 146], [-150, 142], [-196, 140], [-238, 138]];
+const riverCurve = new THREE.CatmullRomCurve3(RIVER_PTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+const RIV_LEN = riverCurve.getLength();
+const RIV_N = Math.ceil(RIV_LEN / 0.5);
+const RIV = [];  // samples {x,z,tx,tz,s,hw}
+{
+  const pts = riverCurve.getSpacedPoints(RIV_N);
+  for (let i = 0; i <= RIV_N; i++) {
+    const p = pts[i], q = pts[Math.min(i + 1, RIV_N)], o = pts[Math.max(i - 1, 0)];
+    let tx = q.x - o.x, tz = q.z - o.z; const l = Math.hypot(tx, tz); tx /= l; tz /= l;
+    const s = i / RIV_N * RIV_LEN;
+    const hw = 13 + 2.2 * Math.sin(s * 0.011 + 1.3) + 1.2 * Math.sin(s * 0.031);
+    RIV.push({ x: p.x, z: p.z, tx, tz, s, hw });
+  }
+}
+function riverAt(s) { // sample by arc length (clamped)
+  const f = clamp(s / RIV_LEN, 0, 1) * RIV_N; const i = Math.min(Math.floor(f), RIV_N - 1); const t = f - i;
+  const a = RIV[i], b = RIV[i + 1];
+  return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), tx: lerp(a.tx, b.tx, t), tz: lerp(a.tz, b.tz, t), hw: lerp(a.hw, b.hw, t), s };
+}
+// distance field over main-grid columns
+const NCOL = G.nx * G.nz;
+const rDist = new Float32Array(NCOL).fill(1e9);
+const rSide = new Float32Array(NCOL);   // signed lateral offset (+ = inner/city side)
+const rIdx = new Int32Array(NCOL).fill(-1);
+for (let n = 0; n < RIV.length; n++) {
+  const r = RIV[n];
+  const rad = r.hw + 14;
+  const i0 = G.ci(r.x - rad), i1 = G.ci(r.x + rad), k0 = G.ck(r.z - rad), k1 = G.ck(r.z + rad);
+  for (let k = Math.max(0, k0); k <= Math.min(G.nz - 1, k1); k++) for (let i = Math.max(0, i0); i <= Math.min(G.nx - 1, i1); i++) {
+    const x = G.wx(i), z = G.wz(k);
+    const dx = x - r.x, dz = z - r.z;
+    const d = Math.hypot(dx, dz);
+    const c = k * G.nx + i;
+    if (d < rDist[c]) { rDist[c] = d; rIdx[c] = n; rSide[c] = dx * -r.tz + dz * r.tx; }
+  }
+}
+const colOf = (x, z) => G.ck(z) * G.nx + G.ci(x);
+function riverInfo(x, z) {
+  const c = colOf(x, z); if (c < 0 || c >= NCOL || rIdx[c] < 0) return null;
+  const r = RIV[rIdx[c]]; return { d: rDist[c], side: rSide[c], hw: r.hw, s: r.s, r };
+}
+const isWater = (x, z) => { const c = colOf(x, z); return rIdx[c] >= 0 && rDist[c] < RIV[rIdx[c]].hw && inIsland(x, z); };
+
+// zones of stepped ghats on the city bank (and the near bank) — by river arc length
+function ghatZone(s, side, x, z) {
+  // front river, city side: long ghats between x -120..120
+  if (side > 0 && z > 115 && x > -130 && x < 125 && !(x > 82 && x < 96)) return 1;
+  // front river, near (outer) bank: a few short ghats
+  if (side < 0 && z > 130 && ((x > -60 && x < -20) || (x > 30 && x < 70))) return 2;
+  // east bank, city side
+  if (side > 0 && x > 140 && ((z > -40 && z < 20) || (z > 50 && z < 90))) return 1;
+  // back river, opposite (north) bank near the Taj
+  if (side < 0 && z < -140 && x > -30 && x < 30) return 2;
+  return 0;
+}
+// stone embankments (vertical walls into the water): fort and Taj terrace
+function embankZone(x, z, side) {
+  if (side > 0 && z < -110 && x > -200 && x < 92) return true;
+  return false;
+}
+
+// ---- strata palette for the underside
+const STRATA = [C.rock4, C.rock1, C.rock2, C.rock5, C.rock6, C.rock3, C.rock7, C.rock1, C.rock5, C.rock2, C.rock4, C.rock6, C.rock3, C.rock7];
+function strataAt(x, y, z) {
+  const w = y + 5.5 * (fbm(x * 0.018 + 4, z * 0.018 - 2, 3) - 0.5) * 2 + 1.6 * Math.sin(x * 0.045 + z * 0.03);
+  const li = Math.floor(-w / 4.2);
+  const m = STRATA[((li % STRATA.length) + STRATA.length) % STRATA.length];
+  // occasional speckles
+  if (hash3(x, y, z) < 0.04) return C.rock3;
+  return m;
+}
+
+// ---- build the island body
+const islandBottom = new Float32Array(NCOL).fill(0);
+function buildIsland() {
+  for (let k = 0; k < G.nz; k++) for (let i = 0; i < G.nx; i++) {
+    const x = G.wx(i), z = G.wz(k);
+    const q = islandQ(x, z);
+    if (q >= 1) continue;
+    const c = k * G.nx + i;
+    const e = 1 - q;
+    const n1 = fbm(x * 0.03, z * 0.03, 4), n2 = vnoise(x * 0.11, z * 0.11);
+    const lump = fbm(x * 0.012 + 7, z * 0.012 - 3, 3);
+    let bot = -10 - 22 * Math.pow(e, 0.3) * (0.8 + 0.4 * n2) - 150 * Math.pow(e, 0.85) * (0.72 + 0.56 * lump) - 9 * n1;
+    // hanging spurs
+    const hs = hash2(Math.floor(x / 13), Math.floor(z / 13));
+    if (hs > 0.74 && e > 0.04) bot -= 26 * (hs - 0.74) / 0.26 * Math.pow(Math.max(0, 1 - Math.hypot(fract(x / 13) - 0.5, fract(z / 13) - 0.5) * 2.0), 1.3) * (1 + e);
+    if (rIdx[c] >= 0 && rDist[c] < RIV[rIdx[c]].hw + 4) bot = Math.min(bot, -14 - 5 * n2);
+    bot = Math.max(bot, -172);
+    islandBottom[c] = bot;
+    const jb = G.cj(bot);
+    // surface rim: the outermost ring drops a little for a softer silhouette
+    let top = GROUND;
+    if (q > 0.985) top = GROUND - 1;
+    const jt = G.cj(top - 1);
+    for (let j = jb; j <= jt; j++) {
+      const y = G.wy(j);
+      let m;
+      if (j === jt) m = C.earth;
+      else if (y > top - 3.2) m = C.soil;
+      else m = strataAt(x, y, z);
+      G.set(i, j, k, m);
+    }
+  }
+}
+
+// ---- carve the river, banks and ghats
+const WATER_COLS = [];
+function carveRiver() {
+  for (let k = 0; k < G.nz; k++) for (let i = 0; i < G.nx; i++) {
+    const c = k * G.nx + i;
+    if (rIdx[c] < 0) continue;
+    const x = G.wx(i), z = G.wz(k);
+    if (!inIsland(x, z)) continue;
+    const r = RIV[rIdx[c]], d = rDist[c], side = rSide[c], hw = r.hw;
+    const gz = ghatZone(r.s, side, x, z);
+    const emb = embankZone(x, z, side);
+    let top = null, mtop = C.earth, sub = C.mud;
+    if (d < hw) {
+      // river bed
+      const bed = -5.5 - 4.5 * Math.pow(1 - d / hw, 0.7);
+      top = bed; mtop = C.mud;
+      if (emb && d > hw - 1.0) { top = GROUND; mtop = C.sand2; sub = C.sand2; }
+      else if (gz && d > hw - 5) { // submerged steps
+        const st = Math.floor((d - (hw - 5)) / 1.3);
+        top = Math.max(bed, -8 + st); mtop = C.wetstone; sub = C.ghat2;
+      }
+      WATER_COLS.push(c);
+    } else if (d < hw + 7) {
+      if (emb) continue;
+      if (gz) {
+        const st = Math.floor((d - (hw - 5)) / 1.3);
+        top = Math.min(GROUND, -8 + st);
+        mtop = top <= WATER_Y + 0.5 ? C.wetstone : (st % 2 ? C.ghat : C.ghat2); sub = C.ghat2;
+      } else {
+        // natural sloping bank
+        const t = (d - hw) / 7;
+        top = Math.round(lerp(WATER_Y - 0.6, GROUND, Math.pow(t, 0.8)) + (hash2(i, k) - 0.5) * 0.6);
+        top = Math.min(top, GROUND);
+        mtop = top < WATER_Y + 0.6 ? C.mud : (t < 0.55 ? C.sandbank : (hash2(i * 3, k) < 0.5 ? C.grass2 : C.sandbank));
+        sub = C.mud;
+      }
+    } else continue;
+    if (top === null) continue;
+    // clear above top, set top & a few sub layers
+    const jt = G.cj(top - 1);
+    for (let j = jt + 1; j <= GJ0 + 2; j++) G.set(i, j, k, 0);
+    if (G.get(i, jt, k) === 0 && islandBottom[c] > top - 1) continue;
+    G.set(i, jt, k, mtop);
+    for (let j = jt - 1; j >= jt - 2; j--) if (G.get(i, j, k)) G.set(i, j, k, sub);
+  }
+}
+
+// ---- 03_taj.js
+// ============================================================================
+//  The Taj Mahal complex — built on a finer half-unit voxel grid
+// ============================================================================
+const F = new Grid(344, 156, 442, -86, 0, -128, 0.5, true);
+const TCX = 172, TCZ = 88;           // tomb centre sits on this cell boundary  -> world (0, -84)
+const TAJ_Z = -84;
+const J_TERR = 10, J_PLINTH = 21;     // terrace top, plinth top (fine units)
+const FOUNTAINS = [];                 // world positions of fountain jets
+const SCAFFOLD_DECKS = [];            // world positions on the gate scaffolding
+const toWX = (lx) => lx * 0.5, toWZ = (lz) => TAJ_Z + lz * 0.5, toWY = (j) => j * 0.5;
+
+function each(lx0, lx1, j0, j1, lz0, lz1, fn) {
+  const i0 = Math.max(0, Math.floor(lx0 + TCX)), i1 = Math.min(F.nx, Math.ceil(lx1 + TCX));
+  const k0 = Math.max(0, Math.floor(lz0 + TCZ)), k1 = Math.min(F.nz, Math.ceil(lz1 + TCZ));
+  j0 = Math.max(0, j0); j1 = Math.min(F.ny, j1);
+  for (let j = j0; j < j1; j++) for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) {
+    const m = fn(i + 0.5 - TCX, j, k + 0.5 - TCZ);
+    if (m > 0) F.set(i, j, k, m); else if (m < 0) F.set(i, j, k, 0);
+  }
+}
+function archY(u, spring, a) {
+  const Rr = 1.5 * a, xc = a - Rr, t = Rr * Rr - (Math.abs(u) - xc) ** 2;
+  return t > 0 ? spring + Math.sqrt(t) : spring;
+}
+const callig = (a, b) => (hash3(Math.floor(a), Math.floor(b), 991) < 0.3 ? C.inlay : C.marble);
+const pietra = (a, b) => { const h = hash3(Math.floor(a), Math.floor(b), 313); return h < 0.035 ? C.pietraR : h < 0.06 ? C.pietraG : C.marble; };
+function profile(tab, h) { // smooth interpolation through [h, r] pairs
+  if (h <= tab[0][0]) return tab[0][1];
+  for (let n = 0; n < tab.length - 1; n++) {
+    const a = tab[n], b = tab[n + 1];
+    if (h <= b[0]) { const t = (h - a[0]) / (b[0] - a[0]); const s = t * t * (3 - 2 * t); return lerp(a[1], b[1], lerp(t, s, 0.5)); }
+  }
+  return -1;
+}
+const DOME = [[0, 19.6], [3, 21.7], [7, 23.3], [11, 23.9], [15, 23.4], [19, 21.9], [23, 19.4], [27, 16.2], [31, 12.4], [34.5, 8.6], [37.5, 5.6], [40.5, 3.3], [43.5, 1.7], [44.5, 1.2]];
+const FINIAL = [[0, 2.1], [1, 1.3], [2, 2.7], [4, 2.8], [5, 1.3], [6, 2.3], [7.5, 2.2], [8.5, 1.0], [9.5, 1.7], [10.5, 1.0], [14, 0.9]];
+const CH_DOME = [[0, 5.6], [2, 6.7], [4, 6.4], [6, 4.8], [8, 2.4], [9, 1.2]];
+const MIN_DOME = [[0, 4.7], [2, 5.3], [4, 4.5], [6, 2.7], [7.5, 1.1]];
+
+// -------- an octagonal chhatri (open domed kiosk) — dx,dz relative to its centre, y relative to its base
+function chhatri(dx, y, dz, s, domeMat = C.marble, baseMat = C.marble, pillarMat = C.marble) {
+  const ax = Math.abs(dx), az = Math.abs(dz), r = Math.hypot(dx, dz);
+  const oct = (rad) => ax < rad && az < rad && ax + az < rad * 1.414;
+  if (y < 2 * s) return oct(7 * s) ? baseMat : 0;
+  if (y < 11 * s) {   // pillars on an octagon
+    for (let p = 0; p < 8; p++) {
+      const a = (p + 0.5) * TAU / 8, px = Math.cos(a) * 5.3 * s, pz = Math.sin(a) * 5.3 * s;
+      if (Math.hypot(dx - px, dz - pz) < 0.95 * Math.max(1, s)) return pillarMat;
+    }
+    if (y >= 9 * s && oct(6 * s) && r > 4.2 * s) return pillarMat;  // little cusped lintel
+    return 0;
+  }
+  if (y < 12.5 * s) return oct(8.2 * s) ? (y < 11.5 * s ? baseMat : domeMat) : 0;
+  if (y < 14 * s) return oct(6.3 * s) ? domeMat : 0;
+  const h = (y - 14 * s) / s;
+  const dr = profile(CH_DOME, h);
+  if (dr > 0) return r < dr * s ? domeMat : 0;
+  if (h < 13) return r < (h < 11 ? 1.0 : 1.4) * Math.max(1, s * 0.8) ? C.gold : 0;
+  return 0;
+}
+
+// -------- the mausoleum (y relative to plinth top)
+function tomb(lx, y, lz) {
+  const ax = Math.abs(lx), az = Math.abs(lz), r = Math.hypot(lx, lz);
+  const w = Math.max(ax, az), u = Math.min(ax, az), ch = ax + az;
+  // chhatris on the roof corners
+  if (y >= 50 && y < 78) {
+    const dx = ax - 28, dz = az - 28;
+    if (Math.abs(dx) < 9 && Math.abs(dz) < 9) { const m = chhatri(dx, y - 50, dz, 1); if (m) return m; }
+  }
+  // guldasta pinnacles at pishtaq edges and corner junctions
+  if (y < 73) {
+    const pin = (pu, pw, top) => {
+      if (Math.hypot(u - pu, w - pw) < 1.2 && y < top) return C.marble;
+      if (Math.hypot(u - pu, w - pw) < 1.8 && y >= top && y < top + 2) return C.marble;
+      if (Math.hypot(u - pu, w - pw) < 0.8 && y >= top + 2 && y < top + 3) return C.gold;
+      return 0;
+    };
+    let m = pin(18, 51, 68); if (m) return m;
+    m = pin(35, 49.5, 56); if (m) return m;
+  }
+  // drum, dome, lotus, finial
+  if (y >= 50) {
+    if (y < 66) {
+      if (y >= 63 && r < 20.6) return y === 63 ? C.marbleLine : C.marble;
+      if (r < 19.6) {
+        if (r > 18.4 && y >= 52 && y < 60) {
+          const ph = fract(Math.atan2(lz, lx) / TAU * 16 + 0.5);
+          if (Math.abs(ph - 0.5) < 0.3 && y < 58 + 2 * Math.cos((ph - 0.5) * 9)) return C.marble2;
+        }
+        if (y === 60 || y === 61) return r > 18.4 ? callig(Math.atan2(lz, lx) * 30, y) : C.marble;
+        return C.marble;
+      }
+    } else if (y < 111) {
+      const h = y - 66 + 0.5;
+      let dr = profile(DOME, h);
+      if (h > 37 && h < 44) {
+        const th = Math.atan2(lz, lx);
+        const pet = Math.max(0, Math.cos(th * 8)) * 1.4 * Math.sin((h - 37) / 7 * Math.PI);
+        if (r < dr + pet) return (h > 38 && r > dr - 0.6) ? C.marble2 : C.marble;
+      }
+      if (r < dr) return h > 36.5 && h < 37.5 ? C.marbleLine : C.marble;
+      return 0;
+    } else if (y < 132) {
+      const h = y - 111 + 0.5;
+      if (h < 14) { const fr = profile(FINIAL, h); return r < fr ? C.gold : 0; }
+      // crescent finial top
+      if (h < 20) {
+        if (az < 1 && Math.abs(Math.hypot(lx, h - 17.5) - 2.2) < 0.75 && h > 15) return C.gold;
+        if (r < 0.8 && h < 16) return C.gold;
+      }
+      return 0;
+    }
+  }
+  // ---------- main block
+  const body = (w < 50 && ch < 85 && y < 50);
+  const pish = (u < 18 && w >= 38 && w < 52 && y < 62);
+  // parapets
+  if (y >= 50 && y < 52 && w < 50 && ch < 85 && (w >= 48 || ch >= 83) && !(u < 18 && w >= 38)) {
+    const along = ch >= 83 ? (ax - az) : u;
+    return (Math.floor(Math.abs(along) / 2) % 2 === 0) ? C.marble : 0;
+  }
+  if (y >= 62 && y < 64 && u < 18 && w >= 49 && w < 52) return (Math.floor(u / 2) % 2 === 0) ? C.marble : 0;
+  if (!body && !pish) return 0;
+  // iwan (central arched recess)
+  if (u < 12 && w >= 44) {
+    const ay = archY(u, 34, 12);
+    if (y < ay) {
+      if (w >= 45) return -1;
+      // back wall of the iwan
+      if (u < 5 && y < archY(u, 10, 5)) return C.window;
+      if (u < 6 && y >= 17 && y < 27) return ((Math.floor(u) + y) % 2) ? C.marble2 : C.marbleLine;
+      if (u < 5 && y >= 29 && y < archY(u, 35, 5)) return C.window;
+      if (u < 9 && y >= 14 && y < 15) return C.marbleLine;
+      return C.marble;
+    }
+    if (w >= 50) {
+      if (y < ay + 1.3) return C.marbleLine;
+      if (y < 51) return pietra(u, y);
+    }
+  }
+  // pishtaq frame bands (outer surface)
+  if (u < 18 && w >= 50) {
+    if ((u >= 13 && u < 15 && y >= 2 && y < 55) || (u < 15 && y >= 52 && y < 55)) return callig(u, y);
+    if ((u >= 16 && u < 17 && y < 57) || (u < 17 && y >= 56 && y < 57)) return C.marbleLine;
+    if (y < 1) return C.marble2;
+    return C.marble;
+  }
+  // side bays: two stacked arched niches
+  if (u >= 18 && u < 35 && w >= 47) {
+    const du = Math.abs(u - 26.5);
+    const lo = y >= 1 && y < archY(du, 12, 6), hi = y >= 25 && y < archY(du, 36, 6);
+    if (du < 6 && (lo || hi)) {
+      if (w >= 48) return -1;
+      if (du < 3 && ((lo && y < archY(du, 6, 3)) || (hi && y < archY(du, 30, 3)))) return C.window;
+      return C.marble2;
+    }
+    if (w >= 49) {
+      if (du >= 6 && du < 7 && ((y >= 1 && y < 23) || (y >= 25 && y < 46))) return C.marbleLine;
+      if (du < 7 && (y === 22 || y === 45)) return C.marbleLine;
+      if (du < 6 && ((y >= 22 && y < 23) || (y >= 45 && y < 46))) return C.marbleLine;
+      if (du < 6 && y > 12 && y < 22 && y >= archY(du, 12, 6) + 0.5) return pietra(du + 40, y);
+      if (y === 47 || y < 1) return y < 1 ? C.marble2 : C.marbleLine;
+    }
+  }
+  // chamfered corners: stacked niches on the diagonal faces
+  if (ch >= 81 && w < 50) {
+    const s = Math.abs(ax - az);
+    const lo = y >= 1 && y < archY(s * 0.75, 12, 6), hi = y >= 25 && y < archY(s * 0.75, 36, 6);
+    if (s < 8 && (lo || hi)) {
+      if (ch >= 82) return -1;
+      if (s < 4 && ((lo && y < archY(s * 0.75, 6, 3)) || (hi && y < archY(s * 0.75, 30, 3)))) return C.window;
+      return C.marble2;
+    }
+    if (ch >= 83) {
+      if (s >= 8 && s < 9.4 && ((y >= 1 && y < 23) || (y >= 25 && y < 46))) return C.marbleLine;
+      if (s < 9.4 && (y === 22 || y === 45 || y === 47)) return C.marbleLine;
+    }
+  }
+  if (w >= 49 && y === 47) return C.marbleLine;
+  return C.marble;
+}
+
+// -------- minaret (dx,dz relative to its axis, y relative to plinth top)
+function minaret(dx, y, dz) {
+  const r = Math.hypot(dx, dz), ax = Math.abs(dx), az = Math.abs(dz);
+  if (y < 0) return 0;
+  if (y < 4) return (ax < 7.5 && az < 7.5 && ax + az < 10.8) ? (y === 3 ? C.marbleLine : C.marble) : 0;
+  if (y < 66) {
+    const rr = 6.3 - 1.5 * (y / 66);
+    for (const b of [20, 40, 60]) {
+      if (y >= b - 2 && y < b) { if (r < rr + 1.2 + (y - b + 2) * 0.7) return C.marble2; }
+      if (y === b) { if (r < rr + 2.7) return C.marble; }
+      if (y === b + 1 || y === b + 2) { if (r < rr + 2.7 && r > rr + 1.7) return (Math.floor(Math.atan2(dz, dx) / TAU * 32 + 64) % 2 === 0 || y === b + 2) ? C.marble : 0; }
+    }
+    if (r < rr) {
+      if (r > rr - 1.2) {
+        if (y % 7 === 0) return C.marbleLine;
+        const ph = fract(Math.atan2(dz, dx) / TAU * 8 + 0.5);
+        if (Math.abs(ph - 0.5) < 0.05) return C.marbleLine;
+      }
+      return C.marble;
+    }
+    return 0;
+  }
+  if (y < 68) return r < 6.6 ? C.marble : 0;
+  if (y < 76) {
+    for (let p = 0; p < 8; p++) {
+      const a = (p + 0.5) * TAU / 8;
+      if (Math.hypot(dx - Math.cos(a) * 4.4, dz - Math.sin(a) * 4.4) < 0.9) return C.marble;
+    }
+    if (y >= 74 && r < 5.4 && r > 3.4) return C.marble;
+    return 0;
+  }
+  if (y < 77) return r < 6.4 ? C.marble : 0;
+  const h = y - 77 + 0.5;
+  const dr = profile(MIN_DOME, h);
+  if (dr > 0) return r < dr ? C.marble : 0;
+  if (h < 12) return r < (h < 10 ? 0.8 : 1.2) ? C.gold : 0;
+  return 0;
+}
+
+// -------- plinth (ty relative to terrace top)
+function plinth(lx, ty, lz) {
+  const ax = Math.abs(lx), az = Math.abs(lz), w = Math.max(ax, az), u = Math.min(ax, az);
+  const H = J_PLINTH - J_TERR;
+  // stair cut into the south face
+  if (lz > 63 && ax < 5) { const top = (75 - lz) + 0.5; if (ty >= top) return -1; return (Math.floor(lz) % 2) ? C.marble2 : C.marble; }
+  if (w >= 75 && w < 76 && (ty === H - 1 || ty === 0)) return C.marble2;     // cornice / base lip
+  if (w >= 75) return 0;
+  if (w >= 73.5 && ty >= 1 && ty < H - 1) {
+    const du = Math.abs(u - 10 * Math.round(u / 10));
+    if (du < 3.5 && ty < archY(du, 5, 3.5)) return w >= 74.2 ? -1 : C.marble2;
+    if (du < 4.3 && ty < archY(du, 5, 3.5) + 1) return C.marbleLine;
+  }
+  if (ty === H - 1) { // floor pattern on top
+    if (w > 72) return C.marbleLine;
+    return ((Math.floor(ax / 5) + Math.floor(az / 5)) % 2) ? C.marble : C.marble2;
+  }
+  return C.marble;
+}
+
+// -------- mosque / jawab (mx>0 faces the tomb; y relative to terrace top)
+function mosque(mx, y, mz) {
+  const az = Math.abs(mz), ax = Math.abs(mx);
+  // corner towers with chhatris
+  {
+    const dx = ax - 19, dz = az - 35;
+    if (Math.abs(dx) < 9 && Math.abs(dz) < 9) {
+      if (y < 34 && Math.abs(dx) < 3.6 && Math.abs(dz) < 3.6 && Math.abs(dx) + Math.abs(dz) < 5.2) return (y % 8 === 0) ? C.sandWhite : C.sand2;
+      if (y >= 34) { const m = chhatri(dx, y - 34, dz, 0.62, C.marble, C.sand2, C.sand); if (m) return m; }
+    }
+  }
+  // domes
+  if (y >= 28) {
+    const dc = (cx, cz, R0, tab, sc) => {
+      const r = Math.hypot(mx - cx, mz - cz);
+      if (y < 28 + 4 * sc) return r < R0 ? (y === 28 ? C.sandWhite : C.marble) : 0;
+      const h = (y - 28 - 4 * sc + 0.5) / sc; const dr = profile(tab, h);
+      if (dr > 0) return r < dr * sc ? C.marble : 0;
+      if (h < 21) return r < (h < 18 ? 0.8 : 1.3) ? C.gold : 0;
+      return 0;
+    };
+    let m = dc(-2, 0, 8.6, DOME, 0.38); if (m) return m;
+    m = dc(-2, 22, 6.2, DOME, 0.27); if (m) return m;
+    m = dc(-2, -22, 6.2, DOME, 0.27); if (m) return m;
+  }
+  const body = ax < 20 && az < 36 && y < 28;
+  const pish = mx >= 12 && mx < 22 && az < 9 && y < 34;
+  if (y >= 28 && y < 30 && ax < 20 && az < 36 && (ax >= 19 || az >= 35) && !pish) return (Math.floor((ax >= 19 ? az : ax) / 2) % 2) ? 0 : C.sand;
+  if (y >= 34 && y < 36 && pish && mx >= 21) return (Math.floor(az / 2) % 2) ? 0 : C.sand;
+  if (!body && !pish) return 0;
+  if (az < 6 && y < archY(az, 16, 6) && mx >= 15) {
+    if (mx >= 16) return -1;
+    if (az < 2.5 && y < archY(az, 7, 2.5)) return C.window;
+    return C.sand3;
+  }
+  if (mx >= 17 && mx < 19) {
+    for (const c of [16, 27.5]) { const du = Math.abs(az - c); if (du < 4 && y < archY(du, 10, 4)) return C.sand3; }
+  }
+  if (mx >= 19) {
+    if (az < 6.8 && y < archY(az, 16, 6) + 1.2 && mx >= 20) return C.sandWhite;
+    if (mx >= 20 && ((az >= 7 && az < 8 && y < 31) || (az < 8 && y >= 30 && y < 31))) return C.sandWhite;
+    // side arches
+    for (const c of [16, 27.5]) {
+      const du = Math.abs(az - c);
+      if (du < 4 && y < archY(du, 10, 4)) return mx >= 19 && mx < 20 && y < 3 ? C.sand2 : -1;
+      if (du < 4.8 && y < archY(du, 10, 4) + 1 && y < 17) return C.sandWhite;
+      if (du < 5 && (y === 17 || y === 18) && mx >= 19) return C.sandWhite;
+    }
+    if (y === 26 || y === 0) return C.sandWhite;
+    if (Math.abs(az - 9.5) < 0.6 || Math.abs(az - 21.5) < 0.6 || Math.abs(az - 33) < 0.6) return C.sandWhite;
+  } else if (mx >= 16.5 && mx < 19 && az < 6 && y < archY(az, 16, 6)) {
+    if (az < 2.5 && y < archY(az, 7, 2.5)) return C.window;
+    return C.sand3;
+  } else if (mx >= 16.5 && mx < 19) {
+    for (const c of [16, 27.5]) { const du = Math.abs(az - c); if (du < 4 && y < archY(du, 10, 4)) return C.sand3; }
+  }
+  if ((ax >= 19 || az >= 35) && (y === 26 || y % 9 === 0)) return C.sandWhite;
+  if (az >= 35 && (Math.abs(ax - 7) < 0.6 || Math.abs(ax - 14) < 0.6)) return C.sandWhite;
+  return y < 1 ? C.sand2 : C.sand;
+}
+
+// ---- 04_complex.js
+// ============================================================================
+//  Terrace, gardens (charbagh), great gate, forecourt — and assembling the complex
+// ============================================================================
+const GATE_LZ = 294;                 // gate centre (fine local z) -> world z 63
+function gate(lx, y, gz) {
+  const ax = Math.abs(lx), az = Math.abs(gz);
+  // corner towers
+  {
+    const dx = ax - 40, dz = az - 12;
+    if (Math.abs(dx) < 8 && Math.abs(dz) < 8) {
+      const oct = Math.abs(dx) < 6.2 && Math.abs(dz) < 6.2 && Math.abs(dx) + Math.abs(dz) < 8.8;
+      if (y < 54 && oct) return (y % 12 === 0 || y === 53) ? C.sandWhite : C.sand;
+      if (y >= 54) { const m = chhatri(dx, y - 54, dz, 0.78, C.marble, C.sandWhite, C.sand); if (m) return m; }
+    }
+  }
+  // row of small domed kiosks along both facades
+  if (y >= 50 && y < 60 && ax < 33 && az > 7.5 && az < 14.5) {
+    const dxc = lx - 6 * Math.round(lx / 6), dzc = az - 11, yr = y - 50;
+    const adx = Math.abs(dxc), adz = Math.abs(dzc), r = Math.hypot(dxc, dzc);
+    if (yr < 4 && adx >= 1 && adx < 2 && adz >= 1 && adz < 2) return C.sand;
+    if (yr === 4 && adx < 2.6 && adz < 2.6) return C.sandWhite;
+    if (yr === 5 && r < 2.3) return C.marble;
+    if (yr === 6 && r < 1.9) return C.marble;
+    if (yr === 7 && r < 1.2) return C.marble;
+    if ((yr === 8 || yr === 9) && r < 0.75) return C.gold;
+    if (yr < 4 && adx < 2.6 && adz < 2.6) return 0;
+  }
+  const body = ax < 36 && az < 14 && y < 50;
+  const pish = ax < 18 && az < 16 && y < 50;
+  if (y >= 50 && y < 52 && ax < 36 && az < 16 && (az >= 13 || ax >= 34) && !(ax < 33 && az > 7.5 && az < 14.5 && y < 52 && Math.abs(lx - 6 * Math.round(lx / 6)) < 2.6)) {
+    return (Math.floor((az >= 13 ? ax : az) / 2) % 2) ? 0 : C.sand;
+  }
+  if (!body && !pish) return 0;
+  // passage
+  if (ax < 7 && y < archY(ax, 14, 7)) return -1;
+  // great arch recess
+  if (ax < 11 && y < archY(ax, 26, 11)) {
+    if (az >= 8) return -1;
+    if (ax < 7.8 && y < archY(ax, 14, 7) + 1.2) return C.marble;
+    if (y >= 17 && y < 24 && ax < 6) return ((Math.floor(ax) + y) % 2) ? C.sand3 : C.window;
+    return C.sand3;
+  }
+  if (az >= 15) {   // pishtaq face
+    if (ax < 11.9 && y < archY(ax, 26, 11) + 1.3) return C.marble;
+    if ((ax >= 12.5 && ax < 14.5 && y < 46) || (ax < 14.5 && y >= 43 && y < 46)) return callig(ax, y);
+    if ((ax >= 15.5 && ax < 16.5 && y < 48) || (ax < 16.5 && y >= 47 && y < 48)) return C.sandWhite;
+    if (ax < 11 && y < 43) { const h = hash3(Math.floor(ax), y, 77); return h < 0.08 ? C.sandWhite : C.sand3; }
+    if (y === 0) return C.sandWhite;
+    return C.sand;
+  }
+  // side bays with stacked niches (both facades)
+  if (ax >= 18 && ax < 34 && az >= 11) {
+    const du = Math.abs(ax - 26);
+    const lo = y >= 2 && y < archY(du, 12, 5), hi = y >= 26 && y < archY(du, 36, 5);
+    if (du < 5 && (lo || hi)) return az >= 12 ? -1 : (du < 2 && ((lo && y < archY(du, 6, 2)) || (hi && y < archY(du, 30, 2))) ? C.window : C.sand3);
+    if (az >= 13) {
+      if (du < 5.9 && ((lo || hi) || (y < archY(du, 12, 5) + 1 && y >= 2) || (y >= 26 && y < archY(du, 36, 5) + 1))) return C.sandWhite;
+      if ((du >= 6.6 && du < 7.4 && y < 48) || y === 24 || y === 48 || y === 0) return C.sandWhite;
+    }
+  }
+  if ((ax >= 35 || az >= 13.5) && (y % 12 === 0 || y === 48)) return C.sandWhite;
+  if (ax >= 35 && Math.abs(az - 6) < 0.6) return C.sandWhite;
+  return C.sand;
+}
+
+function buildTajComplex() {
+  // ---------------- terrace (red sandstone, on the river)
+  each(-168, 168, 0, J_TERR, -88, 80, (lx, j, lz) => {
+    const ax = Math.abs(lx);
+    if (j === J_TERR - 1) {
+      if (ax > 165 || lz < -85 || lz > 77) return C.sand2;
+      { const a = Math.floor(ax) % 14 === 0, b = Math.floor(lz + 88) % 14 === 0; return (a && b) ? C.sandWhite : (a || b) ? C.sand3 : C.sand; }
+    }
+    // blind arcades on the river and garden faces
+    if (lz < -87 || lz >= 79 || ax >= 167) {
+      const along = (ax >= 167) ? lz : lx;
+      const du = Math.abs(along - 12 * Math.round(along / 12));
+      if (j >= 1 && du < 4 && j < archY(du, 3, 4)) return (lz >= 79 && ax < 15) ? C.sand : C.sand3;
+      if (j >= 1 && du < 4.8 && j < archY(du, 3, 4) + 1) return C.sandWhite;
+      if (j === 0) return C.sand2;
+    }
+    return C.sand;
+  });
+  // terrace river corner towers
+  for (const sx of [-1, 1]) each(sx * 166 - 12, sx * 166 + 12, 0, 50, -98, -74, (lx, j, lz) => {
+    const dx = Math.abs(lx - sx * 166), dz = Math.abs(lz + 86);
+    if (j < 30) return (dx < 8 && dz < 8 && dx + dz < 11.3) ? (j % 9 === 0 ? C.sandWhite : C.sand) : 0;
+    return chhatri(lx - sx * 166, j - 30, lz + 86, 0.9, C.marble, C.sandWhite, C.sand);
+  });
+  // steps from the garden up to the terrace
+  each(-14, 14, 0, J_TERR, 80, 96, (lx, j, lz) => {
+    const top = J_TERR - Math.floor((lz - 80) / 2);
+    if (Math.abs(lx) > 13) return j < top + 1 ? C.sandWhite : 0;
+    return j < top ? ((Math.floor(lz) % 2) ? C.buff : C.buff2) : 0;
+  });
+  // ---------------- plinth, tomb, minarets
+  each(-76, 76, J_TERR, J_PLINTH, -76, 76, (lx, j, lz) => plinth(lx, j - J_TERR, lz));
+  each(-53, 53, J_PLINTH, F.ny, -53, 53, (lx, j, lz) => tomb(lx, j - J_PLINTH, lz));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    each(sx * 68 - 9, sx * 68 + 9, J_PLINTH, J_PLINTH + 92, sz * 68 - 9, sz * 68 + 9, (lx, j, lz) => minaret(lx - sx * 68, j - J_PLINTH, lz - sz * 68));
+  }
+  // ---------------- mosque (west) and its twin, the jawab (east)
+  each(-168, -104, J_TERR, J_TERR + 60, -46, 46, (lx, j, lz) => mosque(lx + 136, j - J_TERR, lz));
+  each(104, 168, J_TERR, J_TERR + 60, -46, 46, (lx, j, lz) => mosque(136 - lx, j - J_TERR, lz));
+  // prayer-mat outlines on the terrace in front of each
+  each(-168, 168, J_TERR - 1, J_TERR, -36, 36, (lx, j, lz) => {
+    const mx = 136 - Math.abs(lx);
+    if (mx < -22 || mx > -14) return 0;
+    return (Math.floor(Math.abs(lz)) % 6 === 0 || Math.floor(mx + 22) % 4 === 0) ? C.sandWhite : C.sand3;
+  });
+
+  // ---------------- charbagh garden
+  const gardenTrees = [];
+  each(-166, 166, 0, 4, 80, 280, (lx, j, lz) => {
+    const ax = Math.abs(lx), gz = lz - 180, agz = Math.abs(gz);
+    const pool = ax < 14 && agz < 14;
+    const chNS = ax < 6 && lz >= 96 && lz < 264 && !pool;
+    const chEW = agz < 4 && ax >= 14 && ax < 156;
+    if (pool) {
+      if (ax >= 11 || agz >= 11) return j < 4 ? (j === 3 ? C.marble : C.marble2) : 0;
+      return j === 0 ? C.marble2 : 0;
+    }
+    if (chNS || chEW) return j === 0 ? C.marble2 : 0;
+    const walk = ax >= 156 || lz < 96 || lz >= 264 || ax < 16 || agz < 14 || Math.abs(ax - 86) < 3 || Math.abs(agz - 49) < 3;
+    if (walk) {
+      if (j > 2) return 0;
+      if (j < 2) return C.sand2;
+      const edgeNS = (ax >= 6 && ax < 7) || (agz >= 4 && agz < 5 && ax >= 14);
+      if (edgeNS) return C.marble;
+      if (ax < 16 && ax >= 14.5) return C.sandWhite;
+      if (agz < 14 && agz >= 12.5 && ax >= 14) return C.sandWhite;
+      return ((Math.floor(ax) + Math.floor(lz)) % 7 === 0) ? C.sand3 : C.sand;
+    }
+    // beds
+    if (j > 1) return 0;
+    if (j === 0) return C.soil;
+    const nearWalk = (ax < 18) || (ax > 154) || (lz < 98) || (lz > 262) || (agz < 16) || Math.abs(ax - 86) < 5 || Math.abs(agz - 49) < 5;
+    if (nearWalk) { const seg = Math.floor((ax + lz) / 3); return [C.flowerO, C.flowerR, C.flowerO, C.flowerY, C.flowerP][seg % 5]; }
+    if ((Math.floor(ax / 7) + Math.floor(lz / 7)) % 2) return C.grass;
+    return C.grass2;
+  });
+  // flower patches around fruit trees
+  for (const tx of [35.5, 63.5, 108.5, 136.5]) for (const sx of [-1, 1]) for (const gz of [-64.5, -33.5, 33.5, 64.5]) {
+    gardenTrees.push([sx * tx, 180 + gz]);
+  }
+  for (const [tx, tz] of gardenTrees) {
+    each(tx - 6, tx + 6, 1, 2, tz - 6, tz + 6, (lx, j, lz) => {
+      const d = Math.hypot(lx - tx, lz - tz);
+      if (d < 5.6 && d > 3.5) return (Math.floor(Math.atan2(lz - tz, lx - tx) * 3) % 2) ? C.flowerR : C.flowerY;
+      return 0;
+    });
+  }
+  // fountains (world positions)
+  for (let lz = 100; lz < 264; lz += 8) if (Math.abs(lz - 180) > 16) FOUNTAINS.push([toWX(0), 0.95, toWZ(lz), 1]);
+  FOUNTAINS.push([toWX(0), 0.95, toWZ(180), 1.6]);
+  for (const [dx, dz] of [[6, 6], [-6, 6], [6, -6], [-6, -6]]) FOUNTAINS.push([toWX(dx), 0.95, toWZ(180 + dz), 0.9]);
+
+  // ---------------- trees in the garden
+  const cypress = (cx, cz) => each(cx - 4, cx + 4, 1, 30, cz - 4, cz + 4, (lx, j, lz) => {
+    const d = Math.hypot(lx - cx, lz - cz), h = j - 1;
+    if (h < 2) return d < 0.8 ? C.trunk : 0;
+    const rr = h < 5 ? 1.6 + (h - 2) * 0.5 : 3.1 - Math.pow((h - 5) / 21, 1.6) * 3.0;
+    if (h < 27 && d < rr) return hash3(Math.floor(lx * 2), j, Math.floor(lz * 2)) < 0.12 ? C.hedge : C.cypress;
+    return 0;
+  });
+  for (let lz = 102; lz < 262; lz += 11) if (Math.abs(lz - 180) > 20) { cypress(-21.5, lz); cypress(21.5, lz); }
+  for (let lx = 30; lx < 152; lx += 12) { cypress(lx + 0.5, 180 - 18.5); cypress(lx + 0.5, 180 + 18.5); cypress(-lx - 0.5, 180 - 18.5); cypress(-lx - 0.5, 180 + 18.5); }
+  for (const [tx, tz] of gardenTrees) {
+    const seed = hash2(tx * 7, tz * 3);
+    each(tx - 8, tx + 8, 1, 22, tz - 8, tz + 8, (lx, j, lz) => {
+      const dx = lx - tx, dz = lz - tz, h = j - 1, d = Math.hypot(dx, dz);
+      if (h < 7 && d < 0.8) return C.trunk;
+      const cy = 11 + seed * 2;
+      const e = Math.hypot(dx / 6.5, (h - cy) / 5.2, dz / 6.5) + (vnoise(lx * 0.5 + seed * 40, lz * 0.5 + h * 0.4) - 0.5) * 0.45;
+      if (e < 1) return hash3(Math.floor(lx), j, Math.floor(lz)) < 0.08 ? C.flowerO : (seed > 0.5 ? C.neem2 : C.neem);
+      return 0;
+    });
+  }
+
+  // ---------------- garden walls, towers, side pavilions
+  each(-170, 170, 0, 12, 76, 284, (lx, j, lz) => {
+    const ax = Math.abs(lx);
+    if (ax < 166 && lz < 280) return 0;
+    if (ax >= 170) return 0;
+    if (lz >= 280 && ax < 44) return 0;
+    if (j < 9) return (j === 8 || j === 0) ? C.sandWhite : C.sand;
+    const along = lz >= 280 ? ax : lz;
+    return j < 11 && Math.floor(along / 2) % 2 === 0 ? C.sand : 0;
+  });
+  for (const sx of [-1, 1]) {
+    each(sx * 168 - 12, sx * 168 + 12, 0, 46, 270, 294, (lx, j, lz) => {
+      const dx = Math.abs(lx - sx * 168), dz = Math.abs(lz - 282);
+      if (j < 24) return (dx < 7 && dz < 7 && dx + dz < 9.9) ? (j % 8 === 0 ? C.sandWhite : C.sand) : 0;
+      return chhatri(lx - sx * 168, j - 24, lz - 282, 0.85, C.marble, C.sandWhite, C.sand);
+    });
+    // naubat-khana style pavilion in the middle of each side wall
+    each(sx * 168 - 12, sx * 168 + 12, 0, 40, 156, 204, (lx, j, lz) => {
+      const dx = Math.abs(lx - sx * 168), gz = Math.abs(lz - 180), inward = sx * (lx - sx * 168) < 0;
+      if (j >= 20) {
+        if (dx < 6 && gz < 6) return chhatri(lx - sx * 168, j - 20, lz - 180, 0.75, C.marble, C.sandWhite, C.sand);
+        if (j < 22 && dx < 8 && gz < 22 && (dx >= 7 || gz >= 21) && Math.floor((dx >= 7 ? gz : dx) / 2) % 2 === 0) return C.sand;
+        return 0;
+      }
+      if (dx >= 8 || gz >= 22) return 0;
+      if (inward && dx >= 6) {
+        const du = Math.abs(gz - 12 * Math.round(gz / 12));
+        if (du < 4 && j >= 2 && j < archY(du, 9, 4)) return dx >= 7 ? -1 : C.sand3;
+        if (du < 4.8 && j >= 2 && j < archY(du, 9, 4) + 1) return C.sandWhite;
+      }
+      return (j === 19 || j === 0 || j === 10) ? C.sandWhite : C.sand;
+    });
+  }
+
+  // ---------------- great gate (darwaza-i-rauza)
+  each(-50, 50, 0, 2, GATE_LZ - 16, GATE_LZ + 16, (lx, j, lz) => (Math.abs(lx) < 44 ? C.sand2 : 0));
+  each(-50, 50, 2, 80, GATE_LZ - 22, GATE_LZ + 22, (lx, j, lz) => gate(lx, j - 2, lz - GATE_LZ));
+  // bamboo scaffolding on the front-left bay, with plank decks
+  each(-40, -16, 2, 50, GATE_LZ + 14, GATE_LZ + 23, (lx, j, lz) => {
+    const y = j - 2, gz = lz - GATE_LZ;
+    const pole = (Math.abs(lx + 37.5) < 0.6 || Math.abs(lx + 28.5) < 0.6 || Math.abs(lx + 19.5) < 0.6) && (Math.abs(gz - 16.5) < 0.6 || Math.abs(gz - 21.5) < 0.6);
+    if (pole && y < 46) return C.bamboo;
+    const deck = y > 0 && y % 10 === 0 && y < 46;
+    if (deck && gz > 16 && gz < 22 && lx > -38 && lx < -19) return (Math.floor(lx) % 3 === 0) ? C.woodD : C.wood;
+    if ((y % 10 === 5) && (Math.abs(gz - 16.5) < 0.6 || Math.abs(gz - 21.5) < 0.6) && lx > -38 && lx < -19) return C.bamboo;
+    if (Math.abs(lx + 37.5 - (y % 10) * 1.8) < 0.6 && Math.abs(gz - 21.5) < 0.6 && y < 40) return C.bamboo;
+    return 0;
+  });
+  for (let y = 10; y < 46; y += 10) for (const x of [-35, -30, -24]) SCAFFOLD_DECKS.push([toWX(x), toWY(y + 2), toWZ(GATE_LZ + 19)]);
+
+  // ---------------- forecourt (jilaukhana) with side gates
+  each(-170, 170, 0, 2, 308, 352, (lx, j, lz) => {
+    if (Math.abs(lx) >= 166) return 0;
+    if (j === 0) return C.sand2;
+    { const a = Math.floor(Math.abs(lx)) % 16 === 0, b = Math.floor(lz) % 16 === 0; return (a && b) ? C.sandWhite : (a || b) ? C.sand2 : C.sand3; }
+  });
+  each(-170, 170, 0, 12, 284, 352, (lx, j, lz) => {
+    const ax = Math.abs(lx);
+    const wallE = ax >= 166 && ax < 170, wallS = lz >= 348 && ax < 170;
+    if (!wallE && !wallS) return 0;
+    if (wallE && Math.abs(lz - 330) < 9) return 0;
+    if (wallS && !wallE && ax < 10) return 0;
+    if (j < 9) return (j === 8 || j === 0) ? C.sandWhite : C.sand;
+    const along = wallS ? ax : lz;
+    return j < 11 && Math.floor(along / 2) % 2 === 0 ? C.sand : 0;
+  });
+  // flanking towers of the forecourt gates
+  const towerPts = [[168, 319], [168, 341], [-168, 319], [-168, 341], [12, 350], [-12, 350]];
+  for (const [tx, tz] of towerPts) {
+    each(tx - 7, tx + 7, 0, 36, tz - 7, tz + 7, (lx, j, lz) => {
+      const dx = Math.abs(lx - tx), dz = Math.abs(lz - tz);
+      if (j < 20) return (dx < 3.6 && dz < 3.6 && dx + dz < 5.2) ? (j % 6 === 0 ? C.sandWhite : C.sand) : 0;
+      return chhatri(lx - tx, j - 20, lz - tz, 0.5, C.marble, C.sandWhite, C.sand);
+    });
+  }
+  // lintels over the side gates
+  each(-172, 172, 14, 18, 320, 340, (lx, j, lz) => (Math.abs(lx) >= 166 && Math.abs(lx) < 170 ? (j === 14 ? C.sandWhite : C.sand) : 0));
+  each(-12, 12, 14, 18, 348, 352, (lx, j, lz) => (j === 14 ? C.sandWhite : C.sand));
+}
+
+// ---- 05_fort.js
+// ============================================================================
+//  Agra Fort — curving red sandstone walls upriver, bastions, gate, palaces
+// ============================================================================
+const FORT_C = [-146, -150], FORT_R = 86;
+const FLAGS = [];          // [x, y, z, colourIndex]  flag poles (top position)
+const fortDist = (x, z) => Math.hypot(x - FORT_C[0], z - FORT_C[1]);
+// fill a world-space box evaluating fn at cell centres; fn returns material, -1 to clear, 0 to leave
+function fillW(x0, y0, z0, x1, y1, z1, fn) {
+  const i0 = Math.max(0, G.ci(x0)), i1 = Math.min(G.nx, G.ci(x1) + 1), j0 = Math.max(0, G.cj(y0)), j1 = Math.min(G.ny, G.cj(y1) + 1);
+  const k0 = Math.max(0, G.ck(z0)), k1 = Math.min(G.nz, G.ck(z1) + 1);
+  for (let j = j0; j < j1; j++) for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) {
+    const m = fn(G.wx(i), G.wy(j), G.wz(k));
+    if (m > 0) G.set(i, j, k, m); else if (m < 0) G.set(i, j, k, 0);
+  }
+}
+// onion dome (main grid) — cy = base height
+function domeW(cx, cy, cz, r, mat, tipMat = C.gold, stripes = false) {
+  const tab = [[0, 0.82], [0.25, 0.98], [0.5, 1.0], [0.75, 0.93], [1.0, 0.8], [1.3, 0.55], [1.55, 0.3], [1.75, 0.12]];
+  fillW(cx - r - 1, cy, cz - r - 1, cx + r + 1, cy + r * 1.9 + 3, cz + r + 1, (x, y, z) => {
+    const h = (y - cy) / r, d = Math.hypot(x - cx, z - cz);
+    const pr = profile(tab, h);
+    if (pr > 0) {
+      if (d < pr * r) {
+        if (!stripes) return mat;
+        const ang = Math.atan2(z - cz, x - cx);
+        const zig = Math.abs(fract(ang * 6 / TAU * 2) - 0.5) * 2.0;
+        return (Math.floor((y - cy) / 1.6 + zig * 0.9) % 2) ? C.stripe : C.sand;
+      }
+      return 0;
+    }
+    if (y < cy + r * 1.75 + 2.5 && d < 0.8) return tipMat;
+    return 0;
+  });
+}
+function chhatriW(cx, y0, cz, s, dome = C.marble, base = C.sandWhite, pillar = C.sand) {
+  fillW(cx - 9 * s, y0, cz - 9 * s, cx + 9 * s, y0 + 30 * s, cz + 9 * s, (x, y, z) => chhatri(x - cx, (y - y0), z - cz, s, dome, base, pillar));
+}
+function flagPole(x, yBase, z, h, col) {
+  fillW(x - 0.4, yBase, z - 0.4, x + 0.4, yBase + h, z + 0.4, () => C.woodD);
+  FLAGS.push([x + 0.5, yBase + h, z + 0.5, col]);
+}
+
+function buildFort() {
+  const [cx, cz] = FORT_C;
+  const inFortRegion = (x, z) => fortDist(x, z) < FORT_R + 2 && !isWater(x, z) && inIsland(x, z);
+  // --- moat (dry, grassy) and the land wall with merlons
+  fillW(-215, -6, -182, -60, 22, -30, (x, y, z) => {
+    if (!inIsland(x, z) || islandQ(x, z) > 0.975) return 0;
+    const d = fortDist(x, z);
+    const ri = riverInfo(x, z);
+    const nearRiver = ri && ri.d < ri.hw + 1.5;
+    if (nearRiver) return 0;
+    // moat
+    if (d >= FORT_R + 2 && d < FORT_R + 9) {
+      if (y >= -3) return -1;
+      return y > -4 ? (hash2(Math.floor(x), Math.floor(z)) < 0.5 ? C.grass2 : C.grass) : 0;
+    }
+    if (d >= FORT_R - 4 && d < FORT_R + 2) {
+      if (y < 0) return 0;
+      const batter = (FORT_R + 2 - d) > (y < 5 ? 0 : (y - 5) * 0.08);
+      if (y < 15 && batter) return (y === 7 || y === 14) ? C.sand2 : (hash3(Math.floor(x), Math.floor(y), Math.floor(z)) < 0.08 ? C.sand3 : C.sand);
+      if (y < 17 && d >= FORT_R + 0.5) {
+        const a = Math.atan2(z - cz, x - cx) * FORT_R;
+        return Math.floor(a / 1.6) % 2 === 0 ? C.sand : 0;
+      }
+      if (y < 16 && d < FORT_R - 3) return C.sand2;
+    }
+    return 0;
+  });
+  // --- the river wall following the bank
+  fillW(-215, -1, -182, -60, 18, -60, (x, y, z) => {
+    if (!inIsland(x, z) || fortDist(x, z) > FORT_R + 1) return 0;
+    const ri = riverInfo(x, z); if (!ri) return 0;
+    const e = ri.d - ri.hw;
+    if (e < 0 || e > 5) return 0;
+    if (y < 13) return (y === 6 || y === 12) ? C.sand2 : C.sand;
+    if (y < 15 && e < 1.2) return Math.floor((x + z) / 1.6) % 2 === 0 ? C.sand : 0;
+    return 0;
+  });
+  // --- round bastions along the land wall
+  const bastions = [];
+  for (let a = 168; a >= 12; a -= 19) {
+    const th = a * Math.PI / 180;
+    const bx = cx + Math.cos(th) * (FORT_R + 1), bz = cz + Math.sin(th) * (FORT_R + 1);
+    if (!inIsland(bx, bz) || islandQ(bx, bz) > 0.95) continue;
+    const ri = riverInfo(bx, bz); if (ri && ri.d < ri.hw + 3) continue;
+    if (Math.abs(a - 75) < 8) continue;  // gate goes here
+    bastions.push([bx, bz]);
+  }
+  for (const [bx, bz] of bastions) {
+    fillW(bx - 8, -3, bz - 8, bx + 8, 20, bz + 8, (x, y, z) => {
+      const d = Math.hypot(x - bx, z - bz);
+      if (y < 17 && d < 6.6 - (y > 4 ? 0 : (4 - y) * -0.2)) return (y === 8 || y === 16) ? C.sand2 : C.sand;
+      if (y < 19 && y >= 17 && d < 6.6 && d > 5.4) return (Math.floor(Math.atan2(z - bz, x - bx) * 5) % 2 === 0) ? C.sand : 0;
+      return 0;
+    });
+  }
+  for (let n = 0; n < bastions.length; n += 2) flagPole(Math.round(bastions[n][0]), 17, Math.round(bastions[n][1]), 6, n % 3);
+  // --- gateway (Amar Singh style): twin octagonal towers, arch, kiosks
+  const gth = 75 * Math.PI / 180;
+  const gx = cx + Math.cos(gth) * (FORT_R - 1), gz = cz + Math.sin(gth) * (FORT_R - 1);
+  const ox = Math.cos(gth), oz = Math.sin(gth), px = -oz, pz = ox;   // outward & lateral
+  fillW(gx - 20, -4, gz - 20, gx + 20, 34, gz + 20, (x, y, z) => {
+    const dx = x - gx, dz = z - gz;
+    const a = dx * ox + dz * oz, l = dx * px + dz * pz, al = Math.abs(l);
+    if (Math.abs(a) > 9 || al > 15) return 0;
+    // towers
+    const tl = al - 10.5;
+    if (Math.abs(tl) < 4.5 && Math.abs(a) < 4.5 && Math.abs(tl) + Math.abs(a) < 6.3 && y >= 0 && y < 22) return (y % 7 === 0) ? C.sandWhite : C.sand;
+    // central block
+    if (al < 7 && Math.abs(a) < 6 && y >= 0 && y < 19) {
+      if (al < 3 && y < archY(al, 6, 3)) return -1;
+      if (al < 5 && a > 4 && y < archY(al, 9, 5)) return -1;
+      if (al < 5.8 && a > 5 && y < archY(al, 9, 5) + 1.2) return C.sandWhite;
+      if (a > 5 && (y === 17 || y === 0 || (al > 6 && al < 7))) return C.sandWhite;
+      if (y >= 17 && Math.floor(l / 1.6 + 10) % 2) return 0;
+      return C.sand;
+    }
+    // causeway over the moat
+    if (al < 3.5 && a >= 6 && a < 9 && y < 0 && y >= -4) return C.buff2;
+    return 0;
+  });
+  for (const s of [-1, 1]) chhatriW(Math.round(gx + px * 10.5 * s), 22, Math.round(gz + pz * 10.5 * s), 0.55, C.marble, C.sandWhite, C.sand);
+  flagPole(Math.round(gx + px * 10.5), 31, Math.round(gz + pz * 10.5), 6, 0);
+  flagPole(Math.round(gx - px * 10.5), 31, Math.round(gz - pz * 10.5), 6, 1);
+  // causeway beyond the gate
+  fillW(gx - 12, -4, gz - 12, gx + 14, 0, gz + 14, (x, y, z) => {
+    const dx = x - gx, dz = z - gz, a = dx * ox + dz * oz, l = dx * px + dz * pz;
+    if (a > 8 && a < 16 && Math.abs(l) < 3.5) return C.buff2;
+    return 0;
+  });
+  FORT_GATE.push(gx + ox * 14, gz + oz * 14, gx - ox * 8, gz - oz * 8);
+
+  // --- interior: courtyards, Diwan-i-Am, Khas Mahal, Musamman Burj, Moti Masjid, Jahangiri Mahal
+  // ground paving of the inner courts
+  fillW(-200, -1, -140, -90, 0, -60, (x, y, z) => {
+    if (!inFortRegion(x, z) || fortDist(x, z) > FORT_R - 4) return 0;
+    const ri = riverInfo(x, z); if (ri && ri.d < ri.hw + 5) return 0;
+    return (Math.floor(x) % 9 === 0 || Math.floor(z) % 9 === 0) ? C.buff2 : C.buff;
+  });
+  // Diwan-i-Am: colonnaded hall
+  fillW(-168, 0, -112, -132, 12, -96, (x, y, z) => {
+    const lx = x + 150, lz = z + 104, ax = Math.abs(lx);
+    if (ax > 17 || Math.abs(lz) > 7) return 0;
+    if (y < 1) return C.sand2;
+    if (y >= 9) { if (y < 10) return C.sand; if (y < 11 && (ax > 16 || Math.abs(lz) > 6) && Math.floor(ax / 1.5) % 2 === 0) return C.sand; return 0; }
+    if (lz > -5) { // open colonnade
+      const col = (Math.abs(lx - 3 * Math.round(lx / 3)) < 0.6) && (Math.abs(lz - 2.5 * Math.round(lz / 2.5)) < 0.7 || lz > 6);
+      if (col) return C.trim;
+      if (y >= 7) return (Math.abs(lx - 3 * Math.round(lx / 3)) < 1.4) ? C.trim : C.white;
+      return 0;
+    }
+    return C.sand;
+  });
+  // Khas Mahal (white marble) on the river wall with two golden bangla pavilions
+  fillW(-136, 0, -132, -104, 14, -110, (x, y, z) => {
+    const lx = x + 120, ax = Math.abs(lx), ri = riverInfo(x, z);
+    if (ax > 13 || !ri || ri.d < ri.hw + 1) return 0;
+    if (z > -113) return 0;
+    if (y < 1) return C.marble2;
+    if (y < 9) {
+      if (z > -116 && y < archY(Math.abs(lx - 4 * Math.round(lx / 4)), 4, 1.6) && Math.abs(lx) < 11) return -1;
+      return C.marble;
+    }
+    if (y < 10) return C.marbleLine;
+    return 0;
+  });
+  for (const bx of [-131, -109]) fillW(bx - 4, 9, -128, bx + 4, 16, -114, (x, y, z) => {
+    const lx = x - bx, ri = riverInfo(x, z);
+    if (Math.abs(lx) > 3 || !ri || ri.d < ri.hw + 1 || z > -116) return 0;
+    const dz = Math.abs(z + 121);
+    if (dz > 6) return 0;
+    if (y < 13) return (Math.abs(lx) > 2 && dz > 5) ? C.marble : (y < 10 ? C.marble : 0);
+    const roofH = 13 + 2.2 * Math.cos(lx / 3.5 * Math.PI / 2);
+    return y < roofH ? C.gold : 0;
+  });
+  // Anguri Bagh — geometric garden before the Khas Mahal
+  fillW(-136, -1, -112, -104, 1, -96, (x, y, z) => {
+    if (y >= 0) { const lx = Math.abs(x + 120), lz = Math.abs(z + 104); return (lx < 1 || lz < 1) && y < 0.5 ? C.marble : 0; }
+    const lx = Math.abs(x + 120), lz = Math.abs(z + 104);
+    if (lx < 1 || lz < 1 || lx > 14 || lz > 6) return C.buff;
+    return (Math.floor(lx + lz) % 4 === 0) ? C.flowerR : C.grass;
+  });
+  // Musamman Burj: octagonal marble tower with a gilded dome
+  {
+    const tx = -100, tz = -116;
+    fillW(tx - 7, 0, tz - 7, tx + 7, 18, tz + 7, (x, y, z) => {
+      const dx = Math.abs(x - tx), dz = Math.abs(z - tz);
+      const oct = dx < 5.5 && dz < 5.5 && dx + dz < 7.8;
+      if (!oct) return 0;
+      if (y < 16) { if (y > 3 && (dx > 4.3 || dz > 4.3 || dx + dz > 6.6) && (y % 5) < 3 && Math.min(dx, dz) < 1.5) return C.window; return y === 15 ? C.marbleLine : C.marble; }
+      return 0;
+    });
+    domeW(tx, 16, tz, 4.2, C.gold);
+  }
+  // Moti Masjid: white mosque with three domes
+  fillW(-190, 0, -112, -160, 13, -94, (x, y, z) => {
+    const lx = x + 175, lz = z + 103, ax = Math.abs(lx);
+    if (ax > 13 || Math.abs(lz) > 7) return 0;
+    if (y < 1) return C.marble2;
+    if (y < 10) {
+      if (lz > 5 && y < archY(Math.abs(lx - 5 * Math.round(lx / 5)), 4, 2)) return -1;
+      return C.marble;
+    }
+    if (y < 11) return Math.floor(ax / 1.4) % 2 === 0 || Math.abs(lz) < 6 ? C.marble : 0;
+    return 0;
+  });
+  domeW(-175, 10, -105, 4.4, C.marble); domeW(-183, 10, -105, 3.0, C.marble); domeW(-167, 10, -105, 3.0, C.marble);
+  // Jahangiri Mahal: red sandstone palace with corner chhatris
+  fillW(-176, 0, -134, -146, 14, -114, (x, y, z) => {
+    const ri = riverInfo(x, z); if (!ri || ri.d < ri.hw + 1) return 0;
+    const lx = x + 161, ax = Math.abs(lx);
+    if (ax > 13 || z > -116) return 0;
+    if (y < 12) {
+      if (z > -118 && y > 0 && y < 9 && Math.abs(lx) < 4 && y < archY(Math.abs(lx), 5, 3)) return -1;
+      if (y === 11 || y === 0 || y === 6) return C.sandWhite;
+      if (z > -118 && (y % 6 === 3) && Math.floor(lx + 20) % 3 === 0) return C.window;
+      return C.sand;
+    }
+    if (y < 13 && (ax > 12 || z > -117) && Math.floor((ax + z) / 1.5) % 2 === 0) return C.sand;
+    return 0;
+  });
+  chhatriW(-173, 12, -118, 0.4); chhatriW(-149, 12, -118, 0.4);
+  // barracks / storehouses lining the land wall
+  for (let a = 160; a >= 30; a -= 13) {
+    if (Math.abs(a - 75) < 12) continue;
+    const th = a * Math.PI / 180, bx = cx + Math.cos(th) * (FORT_R - 10), bz = cz + Math.sin(th) * (FORT_R - 10);
+    if (!inIsland(bx, bz) || islandQ(bx, bz) > 0.93) continue;
+    if (bz < -98 && bx < -140 && bx > -190) continue;
+    const ox2 = Math.cos(th), oz2 = Math.sin(th);
+    fillW(bx - 8, 0, bz - 8, bx + 8, 9, bz + 8, (x, y, z) => {
+      const dx = x - bx, dz = z - bz, a2 = dx * ox2 + dz * oz2, l2 = -dx * oz2 + dz * ox2;
+      if (Math.abs(a2) > 3.5 || Math.abs(l2) > 6.5) return 0;
+      if (G.wget(x, y, z)) return 0;
+      if (y < 6) return (a2 < -2.5 && y > 0 && y < 4 && Math.floor(l2 + 20) % 3 === 0) ? C.window : (y === 5 ? C.sandWhite : C.sand3);
+      if (y < 7 && (Math.abs(a2) > 2.5 || Math.abs(l2) > 5.5)) return C.sand3;
+      return 0;
+    });
+  }
+}
+const FORT_GATE = [];
+
+// ---- 06_city.js
+// ============================================================================
+//  The Mughal city: havelis, lanes, bazaar, Jama Masjid, trees, ghats life spots
+// ============================================================================
+const USE = new Uint8Array(NCOL);   // 0 buildable, 1 road, 2 lane, 3 reserved
+const LANES = [];                   // walkable segments [[x,z],[x,z]]
+const ROOF_SPOTS = [];              // [x, y, z]
+const SMOKE_SRC = [];               // [x, y, z]
+const STALLS = [];                  // bazaar stall fronts [x, z, facing]
+const TREES = [];
+const GHAT_SPOTS = [];              // [x, z, nx, nz] washing stones at the water's edge
+const BAZAAR_Z0 = 97, BAZAAR_Z1 = 105;
+const ROADS = [
+  // [x0, z0, x1, z1]
+  [-200, BAZAAR_Z0, 168, BAZAAR_Z1],     // bazaar avenue in front of the forecourt
+  [-4, 92, 4, 132],                      // axis road down to the ghats
+  [-96, -44, -89, 100],                  // along the west garden wall
+  [92, -124, 100, 105],                  // east road (procession route)
+  [84, 76, 100, 86],                     // to the forecourt east gate
+  [-200, -26, -96, -20],                 // west city E-W
+  [-200, 40, -96, 45],
+  [-150, 34, -145, 97],
+  [100, 9, 166, 14],
+  [56, 105, 63, 134],                    // to the boat bridge
+  [-60, 105, -55, 132],
+];
+function inRect(x, z, r) { return x >= r[0] && x < r[2] && z >= r[1] && z < r[3]; }
+
+function buildUseMap() {
+  for (let k = 0; k < G.nz; k++) for (let i = 0; i < G.nx; i++) {
+    const c = k * G.nx + i, x = G.wx(i), z = G.wz(k);
+    let u = 0;
+    if (!inIsland(x, z) || islandQ(x, z) > 0.955) u = 3;
+    else if (rIdx[c] >= 0 && rDist[c] < RIV[rIdx[c]].hw + 7.5) u = 3;
+    else if (x > -90 && x < 89 && z > -131 && z < 94) u = 3;
+    else if (fortDist(x, z) < FORT_R + 11) u = 3;
+    for (const r of ROADS) if (u !== 3 && inRect(x, z, r)) u = 1;
+    // fort gate approach
+    if (FORT_GATE.length && u !== 3) {
+      const [ax, az] = FORT_GATE;
+      const t = clamp(((x - ax) * (-92 - ax) + (z - az) * (-40 - az)) / ((-92 - ax) ** 2 + (-40 - az) ** 2), 0, 1);
+      const px = ax + (-92 - ax) * t, pz = az + (-40 - az) * t;
+      if (Math.hypot(x - px, z - pz) < 3.2) u = 1;
+    }
+    USE[c] = u;
+  }
+}
+const useAt = (x, z) => { const i = G.ci(x), k = G.ck(z); if (i < 0 || k < 0 || i >= G.nx || k >= G.nz) return 3; return USE[k * G.nx + i]; };
+function rectFree(x0, z0, x1, z1) {
+  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (useAt(x + 0.5, z + 0.5) !== 0) return false;
+  return true;
+}
+function markRect(x0, z0, x1, z1, v) { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = G.ci(x + 0.5), k = G.ck(z + 0.5); USE[k * G.nx + i] = v; } }
+
+const WALLS = [C.ochre, C.ochre, C.pink, C.rose, C.sandH, C.sandH, C.white, C.saffronW, C.terracotta, C.yellowW, C.buff];
+function haveli(x0, z0, x1, z1, opt = {}) {
+  const w = x1 - x0, d = z1 - z0;
+  const h1 = hash2(x0 * 13, z0 * 7);
+  const floors = opt.floors ?? (h1 < 0.25 ? 2 : h1 < 0.8 ? 3 : 4);
+  const H = floors * 4;
+  const wall = opt.wall ?? WALLS[Math.floor(hash2(x0, z0 * 3) * WALLS.length)];
+  const trim = (wall === C.white || wall === C.yellowW) ? C.sandH : C.trim;
+  const court = w >= 13 && d >= 13;
+  const cx0 = x0 + 4, cx1 = x1 - 4, cz0 = z0 + 4, cz1 = z1 - 4;
+  // which sides face a road (jharokhas)
+  const roadSide = [useAt(x0 - 1.5, (z0 + z1) / 2) === 1, useAt(x1 + 1.5, (z0 + z1) / 2) === 1, useAt((x0 + x1) / 2, z0 - 1.5) === 1, useAt((x0 + x1) / 2, z1 + 1.5) === 1];
+  for (let y = 0; y < H + 1; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+    const inCourt = court && x >= cx0 && x < cx1 && z >= cz0 && z < cz1;
+    if (inCourt) continue;
+    const edge = x === x0 || x === x1 - 1 || z === z0 || z === z1 - 1;
+    if (y === H) {   // parapet
+      if (!edge && !(court && (x === cx0 - 1 || x === cx1 || z === cz0 - 1 || z === cz1) && x >= cx0 - 1 && x <= cx1 && z >= cz0 - 1 && z <= cz1)) continue;
+      const along = (x === x0 || x === x1 - 1) ? z : x;
+      if (((along + 64) % 3) === 1) continue;
+      G.set(G.ci(x + 0.5), G.cj(y + 0.5), G.ck(z + 0.5), trim);
+      continue;
+    }
+    let m = wall;
+    if (edge) {
+      const fy = y % 4;
+      const along = (x === x0 || x === x1 - 1) ? z - z0 : x - x0;
+      const len = (x === x0 || x === x1 - 1) ? d : w;
+      if (y > 0 && fy === 0) m = trim;
+      else if (y >= 4 && (fy === 1 || fy === 2) && along % 3 === 1 && along > 0 && along < len - 1) m = C.window;
+      else if (y >= 4 && fy === 3 && along % 3 === 1 && along > 0 && along < len - 1) m = trim;
+      else if (y < 3 && along === Math.floor(len / 2) && hash2(x0 + along, z0) < 0.9) m = y < 2 ? C.door : trim;
+    }
+    G.set(G.ci(x + 0.5), G.cj(y + 0.5), G.ck(z + 0.5), m);
+  }
+  // jharokha balconies onto roads
+  const jh = (bx, bz, nx, nz, fl) => {
+    const yb = fl * 4 + 1;
+    for (let a = -1; a <= 1; a++) for (let y = yb; y < yb + 3; y++) {
+      const px = bx + nz * a + nx, pz = bz + nx * a + nz;
+      const mm = y === yb ? trim : y === yb + 2 ? trim : (a === 0 ? C.window : wall);
+      G.set(G.ci(px + 0.5), G.cj(y + 0.5), G.ck(pz + 0.5), mm);
+    }
+    for (let a = -2; a <= 2; a++) { const px = bx + nz * a + nx, pz = bz + nx * a + nz; G.set(G.ci(px + 0.5), G.cj(yb + 3.5), G.ck(pz + 0.5), trim); }
+  };
+  if (floors >= 2) {
+    for (let fl = 1; fl < floors; fl++) {
+      if (roadSide[0]) for (let z = z0 + 3; z < z1 - 2; z += 6) jh(x0, z, -1, 0, fl);
+      if (roadSide[1]) for (let z = z0 + 3; z < z1 - 2; z += 6) jh(x1 - 1, z, 1, 0, fl);
+      if (roadSide[2]) for (let x = x0 + 3; x < x1 - 2; x += 6) jh(x, z0, 0, -1, fl);
+      if (roadSide[3]) for (let x = x0 + 3; x < x1 - 2; x += 6) jh(x, z1 - 1, 0, 1, fl);
+    }
+  }
+  // rooftop life
+  const r2 = hash2(x1 * 5, z1 * 11), r3 = hash2(x0 * 17, z1 * 3);
+  if (!opt.noRoof) {
+    if (r2 < 0.3 && w >= 8 && d >= 8) {   // barsati (rooftop room)
+      const bx = x0 + 1, bz = z0 + 1;
+      for (let y = H; y < H + 4; y++) for (let z = bz; z < bz + 4; z++) for (let x = bx; x < bx + 4; x++) {
+        const e = x === bx || x === bx + 3 || z === bz || z === bz + 3;
+        if (y === H + 3) { G.set(G.ci(x + 0.5), G.cj(y + 0.5), G.ck(z + 0.5), trim); continue; }
+        if (e) G.set(G.ci(x + 0.5), G.cj(y + 0.5), G.ck(z + 0.5), (x === bx + 2 && z === bz + 3 && y < H + 2) ? C.door : wall);
+      }
+    } else if (r2 < 0.42 && w >= 8 && d >= 8) {
+      chhatriW(x1 - 3, H, z0 + 3, 0.32, C.white, trim, wall);
+    }
+    if (r3 < 0.32) {   // cooking fire on the roof
+      const fx = x0 + 2 + Math.floor(hash2(x0, z1) * (w - 4)), fz = z1 - 2;
+      if (!court || fz < cz0 - 1 || fz > cz1) {
+        G.set(G.ci(fx + 0.5), G.cj(H + 0.5), G.ck(fz + 0.5), C.terracotta);
+        G.set(G.ci(fx + 1.5), G.cj(H + 0.5), G.ck(fz + 0.5), C.coal);
+        G.set(G.ci(fx + 1.5), G.cj(H + 1.5), G.ck(fz + 0.5), C.fire);
+        SMOKE_SRC.push([fx + 2, H + 2, fz + 0.5]);
+      }
+    }
+    if (r3 > 0.55 && w >= 7) {   // washing on a line
+      const lz = z0 + 2, cols = [C.clothR, C.clothS, C.clothB, C.clothY, C.clothW, C.clothP, C.clothG];
+      for (let x = x0 + 2; x < x1 - 2; x++) {
+        if (hash2(x, lz) < 0.3) continue;
+        const cm = cols[Math.floor(hash2(x * 3, lz) * cols.length)];
+        G.set(G.ci(x + 0.5), G.cj(H + 2.5), G.ck(lz + 0.5), cm);
+        if (hash2(x, lz * 5) < 0.5) G.set(G.ci(x + 0.5), G.cj(H + 1.5), G.ck(lz + 0.5), cm);
+      }
+      G.set(G.ci(x0 + 1.5), G.cj(H + 0.5), G.ck(lz + 0.5), C.woodD); G.set(G.ci(x0 + 1.5), G.cj(H + 1.5), G.ck(lz + 0.5), C.woodD); G.set(G.ci(x0 + 1.5), G.cj(H + 2.5), G.ck(lz + 0.5), C.woodD);
+    }
+    // spots for people on roofs
+    ROOF_SPOTS.push([x0 + w * (court ? 0.65 : 0.3), H, z0 + d * (court ? 0.15 : 0.72)]);
+  }
+  if (court) {
+    if (hash2(cx0, cz0) < 0.6) TREES.push([(cx0 + cx1) / 2, (cz0 + cz1) / 2, 'neemS']);
+    else { for (let z = cz0 + 1; z < cz1 - 1; z++) for (let x = cx0 + 1; x < cx1 - 1; x++) G.set(G.ci(x + 0.5), GJ0, G.ck(z + 0.5), (x + z) % 2 ? C.buff : C.buff2); }
+  }
+}
+
+// Agra's Jama Masjid: courtyard mosque with zig-zag striped domes
+function jamaMasjid(x0, z0) {
+  const W = 46, D = 42;
+  const cx = x0 + W / 2, cz = z0 + D / 2;
+  markRect(x0 - 2, z0 - 2, x0 + W + 2, z0 + D + 2, 3);
+  fillW(x0, 0, z0, x0 + W, 3, z0 + D, (x, y, z) => (y < 2 ? ((Math.floor(x - x0) % 8 === 0 || Math.floor(z - z0) % 8 === 0) ? C.sand3 : C.buff) : 0));
+  // courtyard cloister walls
+  fillW(x0, 2, z0, x0 + W, 10, z0 + D, (x, y, z) => {
+    const lx = x - x0, lz = z - z0;
+    const ring = lx < 3 || lx > W - 3 || lz < 3 || lz > D - 3;
+    if (!ring) return 0;
+    const outer = lx < 1 || lx > W - 1 || lz < 1 || lz > D - 1;
+    if (y >= 8) return (y < 9 || (outer && Math.floor((lx + lz) / 1.5) % 2 === 0)) ? C.sand : 0;
+    if (!outer) { const al = (lx < 3 || lx > W - 3) ? lz : lx; if (y < archY(Math.abs(al - 3 * Math.round(al / 3)), 4, 1.2)) return -1; }
+    return (y === 7 || y === 2) ? C.sandWhite : C.sand;
+  });
+  // prayer hall on the west side
+  fillW(x0 + 2, 2, z0 + 3, x0 + 15, 16, z0 + D - 3, (x, y, z) => {
+    const lx = x - x0, lz = z - cz, alz = Math.abs(lz);
+    if (lx > 14 || alz > 18) return 0;
+    if (y < 14) {
+      if (lx > 12) {
+        const pish = alz < 5;
+        if (pish && y < archY(alz, 7, 3.6)) return -1;
+        if (!pish && y < archY(Math.abs(alz - 4 * Math.round(alz / 4)), 4, 1.5)) return -1;
+        if (pish && y < archY(alz, 7, 3.6) + 1.2) return C.sandWhite;
+        if (y === 13 || (alz > 4.5 && alz < 5.5)) return C.sandWhite;
+      }
+      if (alz <= 5 && y >= 12) return C.sand;
+      return y >= 12 && alz > 5 ? 0 : C.sand;
+    }
+    if (y < 16 && alz < 5 && lx > 12) return Math.floor(alz / 1.5) % 2 ? 0 : C.sand;
+    return 0;
+  });
+  domeW(x0 + 7, 12, cz, 6.2, C.sand, C.gold, true);
+  domeW(x0 + 7, 12, cz - 12, 4.4, C.sand, C.gold, true);
+  domeW(x0 + 7, 12, cz + 12, 4.4, C.sand, C.gold, true);
+  // corner kiosks and east gateway
+  for (const [kx, kz] of [[x0 + 2, z0 + 2], [x0 + W - 2, z0 + 2], [x0 + 2, z0 + D - 2], [x0 + W - 2, z0 + D - 2]]) {
+    fillW(kx - 2, 2, kz - 2, kx + 2, 13, kz + 2, () => C.sand);
+    chhatriW(kx, 13, kz, 0.38, C.marble, C.sandWhite, C.sand);
+  }
+  fillW(x0 + W - 3, 0, cz - 7, x0 + W + 6, 18, cz + 7, (x, y, z) => {
+    const lx = x - (x0 + W), alz = Math.abs(z - cz);
+    if (lx > 1) { // stairs down to the plaza
+      const top = 2 - Math.floor((lx - 1) / 1.6);
+      return (y < top && alz < 6) ? C.buff : 0;
+    }
+    if (alz > 6.5) return 0;
+    if (y < 16) {
+      if (alz < 3 && y < archY(alz, 7, 3)) return -1;
+      if (alz < 3.8 && y < archY(alz, 7, 3) + 1.2) return C.sandWhite;
+      return (y === 15 || y === 2) ? C.sandWhite : C.sand;
+    }
+    return (Math.floor(alz / 1.5) % 2 === 0) ? C.sand : 0;
+  });
+  chhatriW(x0 + W - 1, 16, cz - 5, 0.32, C.marble, C.sandWhite, C.sand);
+  chhatriW(x0 + W - 1, 16, cz + 5, 0.32, C.marble, C.sandWhite, C.sand);
+  flagPole(x0 + W - 1, 18, cz, 5, 1);
+}
+
+function tree(x, z, kind) {
+  const y0 = 0;
+  const s = hash2(Math.floor(x * 3), Math.floor(z * 7));
+  if (kind === 'banyan') {
+    const R0 = 7 + s * 3, H0 = 7 + s * 2;
+    fillW(x - R0 - 2, y0, z - R0 - 2, x + R0 + 2, y0 + H0 + 6, z + R0 + 2, (px, py, pz) => {
+      const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz), h = py - y0;
+      if (d < 1.6 && h < H0) return C.trunk;
+      // aerial roots
+      if (h < H0 && d > 2.5 && d < R0 - 1 && hash2(Math.floor(px), Math.floor(pz)) < 0.035) return C.trunk;
+      const e = Math.hypot(dx / R0, (h - H0 - 1.5) / 3.6, dz / R0) + (vnoise(px * 0.35, pz * 0.35 + h * 0.3) - 0.5) * 0.5;
+      if (e < 1 && h >= H0 - 2) return hash3(Math.floor(px), Math.floor(py), Math.floor(pz)) < 0.3 ? C.neem : C.banyan;
+      return 0;
+    });
+    return;
+  }
+  const small = kind === 'neemS';
+  const R0 = small ? 2.6 + s : 3.4 + s * 1.8, H0 = small ? 3 : 4 + Math.floor(s * 2);
+  fillW(x - R0 - 1, y0, z - R0 - 1, x + R0 + 1, y0 + H0 + R0 * 2 + 1, z + R0 + 1, (px, py, pz) => {
+    const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz), h = py - y0;
+    if (d < 0.75 && h < H0 + 1) return C.trunk;
+    const e = Math.hypot(dx / R0, (h - H0 - R0 * 0.8) / (R0 * 0.85), dz / R0) + (vnoise(px * 0.45 + 9, pz * 0.45 + h * 0.4) - 0.5) * 0.55;
+    if (e < 1) return hash3(Math.floor(px), Math.floor(py), Math.floor(pz)) < 0.35 ? C.neem2 : C.neem;
+    return 0;
+  });
+}
+
+function bazaarStall(x0, z0, x1, z1, facing) {
+  // awning on poles in front of shops, goods below; facing = +1 (awning extends to +z) or -1
+  const cols = [C.clothR, C.clothS, C.clothB, C.clothG, C.clothP, C.clothY, C.clothV];
+  const c1 = cols[Math.floor(hash2(x0, z0) * cols.length)], c2 = hash2(x0, z0 * 3) < 0.5 ? C.clothW : cols[Math.floor(hash2(x0 * 5, z0) * cols.length)];
+  for (let x = x0; x < x1; x++) for (let a = 0; a < 3; a++) {
+    const z = facing > 0 ? z0 + a : z0 - a;
+    const y = 5 - Math.floor(a * 0.7);
+    G.set(G.ci(x + 0.5), G.cj(y + 0.5), G.ck(z + 0.5), ((x - x0) % 2 === 0) ? c1 : c2);
+    if (a === 2 && (x === x0 || x === x1 - 1)) for (let py = 0; py < y; py++) G.set(G.ci(x + 0.5), G.cj(py + 0.5), G.ck(z + 0.5), C.woodD);
+  }
+  // goods: heaps of spice / cloth / pots on a low counter
+  const goods = [[C.clothS, C.flowerO, C.clothR], [C.clothB, C.clothP, C.clothW], [C.terracotta, C.terracotta, C.rose], [C.clothY, C.flowerO, C.grass]][Math.floor(hash2(x1, z0) * 4)];
+  for (let x = x0 + 1; x < x1 - 1; x++) {
+    const z = facing > 0 ? z0 : z0;
+    G.set(G.ci(x + 0.5), G.cj(0.5), G.ck(z + 0.5), C.woodD);
+    if (hash2(x, z0 * 3) < 0.8) G.set(G.ci(x + 0.5), G.cj(1.5), G.ck(z + 0.5), goods[(x - x0) % 3]);
+  }
+  STALLS.push([(x0 + x1) / 2, z0 + facing * 2.2, facing]);
+}
+
+function buildCity() {
+  buildUseMap();
+  jamaMasjid(-190, -12);
+  // plaza in front of the Jama Masjid
+  markRect(-142, -14, -120, 34, 1);
+  // ------------- havelis on a jittered lot grid
+  const xs = [], zs = [];
+  for (let x = -212; x < 212;) { const w = RI(8, 14); xs.push([x, x + w]); x += w + 2; }
+  for (let z = -178; z < 178;) { const d = RI(8, 14); zs.push([z, z + d]); z += d + 2; }
+  for (const [x0, x1] of xs) for (const [z0, z1] of zs) {
+    let r = [x0, z0, x1, z1];
+    let ok = rectFree(...r);
+    for (let it = 0; it < 14 && !ok; it++) {
+      // move in the edge with the most blocked cells
+      const cnt = [0, 0, 0, 0];
+      for (let z = r[1]; z < r[3]; z++) { if (useAt(r[0] + 0.5, z + 0.5)) cnt[0]++; if (useAt(r[2] - 0.5, z + 0.5)) cnt[2]++; }
+      for (let x = r[0]; x < r[2]; x++) { if (useAt(x + 0.5, r[1] + 0.5)) cnt[1]++; if (useAt(x + 0.5, r[3] - 0.5)) cnt[3]++; }
+      const mx = Math.max(...cnt);
+      if (mx === 0) { r = [r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1]; }
+      else { const e = cnt.indexOf(mx); if (e === 0) r[0]++; else if (e === 1) r[1]++; else if (e === 2) r[2]--; else r[3]--; }
+      if (r[2] - r[0] < 6 || r[3] - r[1] < 6) break;
+      ok = rectFree(...r);
+    }
+    if (!ok) continue;
+    const front = r[3] > 150 || r[1] < -150 || r[0] > 165;
+    const nearTaj = Math.abs(r[0] + 4) < 110 && r[1] > 92 && r[1] < 140;
+    haveli(r[0], r[1], r[2], r[3], { floors: front ? (hash2(r[0], r[1]) < 0.5 ? 1 : 2) : nearTaj ? (hash2(r[0], r[1]) < 0.5 ? 2 : 3) : undefined });
+    markRect(r[0], r[1], r[2], r[3], 4);
+  }
+  // lanes = the gaps between lots (record walkable segments)
+  for (let n = 0; n < xs.length - 1; n++) {
+    const lx = xs[n][1] + 1;
+    let run = null;
+    for (let z = -178; z < 178; z++) {
+      const ok = [0, 1, 2].includes(useAt(lx, z + 0.5)) && !G.wget(lx, 0.5, z + 0.5) && !G.wget(lx, 1.5, z + 0.5);
+      if (ok) { if (!run) run = [z + 0.5, z + 0.5]; else run[1] = z + 0.5; }
+      if ((!ok || z === 177) && run) { if (run[1] - run[0] > 14) LANES.push([[lx, run[0] + 1], [lx, run[1] - 1]]); run = null; }
+    }
+  }
+  for (let n = 0; n < zs.length - 1; n++) {
+    const lz = zs[n][1] + 1;
+    let run = null;
+    for (let x = -212; x < 212; x++) {
+      const ok = [0, 1, 2].includes(useAt(x + 0.5, lz)) && !G.wget(x + 0.5, 0.5, lz) && !G.wget(x + 0.5, 1.5, lz);
+      if (ok) { if (!run) run = [x + 0.5, x + 0.5]; else run[1] = x + 0.5; }
+      if ((!ok || x === 211) && run) { if (run[1] - run[0] > 14) LANES.push([[run[0] + 1, lz], [run[1] - 1, lz]]); run = null; }
+    }
+  }
+  for (const [[ax, az], [bx, bz]] of LANES) {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az));
+    for (let t = 0; t <= n; t++) { const x = lerp(ax, bx, t / n), z = lerp(az, bz, t / n); const i = G.ci(x), k = G.ck(z); if (USE[k * G.nx + i] === 0) USE[k * G.nx + i] = 2; }
+  }
+  // ------------- bazaar stalls along the avenue (both sides)
+  for (let x = -150; x < 160; x += RI(6, 9)) {
+    if (Math.abs(x) < 10 || Math.abs(x - 59) < 7 || Math.abs(x + 57) < 6 || Math.abs(x - 96) < 7 || Math.abs(x + 92) < 6 || Math.abs(x + 147) < 6) continue;
+    const w = RI(4, 6);
+    bazaarStall(x, BAZAAR_Z0, x + w, BAZAAR_Z0 + 1, 1);
+    if (hash2(x, 99) < 0.85) bazaarStall(x + 1, BAZAAR_Z1 - 1, x + w + 1, BAZAAR_Z1, -1);
+  }
+  // pavement colours of roads and lanes
+  for (let k = 0; k < G.nz; k++) for (let i = 0; i < G.nx; i++) {
+    const c = k * G.nx + i;
+    if (USE[c] === 1 && G.get(i, GJ0, k) === C.earth) G.set(i, GJ0, k, hash2(i, k) < 0.5 ? C.lane : C.earth);
+  }
+  // ------------- the far banks: huts, laundry spread on the ground, drying lines
+  const clothCols = [C.clothR, C.clothS, C.clothB, C.clothY, C.clothW, C.clothW, C.clothP, C.clothG, C.clothV];
+  for (let n = 0; n < 900; n++) {
+    const x = Math.floor(R(-210, 210)), z = Math.floor(R(-176, 176));
+    const ri = riverInfo(x, z);
+    if (!ri || ri.side > 0 || ri.d < ri.hw + 7.5 || !inIsland(x, z) || islandQ(x, z) > 0.955) continue;
+    const w = RI(5, 8), d = RI(5, 7);
+    if (rng() < 0.45 && rectFree(x, z, x + w, z + d)) {
+      haveli(x, z, x + w, z + d, { floors: 1, noRoof: rng() < 0.5 });
+      markRect(x - 1, z - 1, x + w + 1, z + d + 1, 4);
+    } else if (rectFree(x, z, x + 3, z + 5)) {
+      const cm = clothCols[Math.floor(rng() * clothCols.length)];
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 5; b++) if (hash2(x + a, z + b) < 0.9) G.set(G.ci(x + a + 0.5), GJ0, G.ck(z + b + 0.5), (b % 2 && rng() < 0.4) ? C.clothW : cm);
+      markRect(x, z, x + 3, z + 5, 4);
+    }
+  }
+  // ------------- trees
+  const treeTry = [[-118, 28, 'banyan'], [-30, 122, 'banyan'], [128, 118, 'banyan'], [-170, 60, 'banyan'], [150, -60, 'banyan'], [120, 30, 'neem'],
+    [-110, 70, 'neem'], [-125, 8, 'neem'], [-136, -4, 'neem'], [30, 125, 'neem'], [-80, 126, 'neem'], [105, -100, 'neem'], [140, -20, 'neem'], [-60, 166, 'neem'], [10, 168, 'neem'], [80, 160, 'neem']];
+  for (const [x, z, k] of treeTry) TREES.push([x, z, k]);
+  for (let n = 0; n < 260; n++) {
+    const x = R(-205, 205), z = R(-170, 170);
+    if (useAt(x, z) !== 0) continue;
+    let ok = true;
+    for (let dz = -3; dz <= 3 && ok; dz++) for (let dx = -3; dx <= 3; dx++) { const u = useAt(x + dx, z + dz); if (u !== 0 || G.wget(x + dx, 0.5, z + dz)) { ok = false; break; } }
+    if (ok) { TREES.push([x, z, rng() < 0.15 ? 'banyan' : 'neem']); markRect(Math.floor(x) - 3, Math.floor(z) - 3, Math.floor(x) + 4, Math.floor(z) + 4, 4); }
+  }
+  // trees on the far banks
+  for (let n = 0; n < 400; n++) {
+    const x = R(-210, 210), z = R(-175, 175);
+    const ri = riverInfo(x, z);
+    if (!ri || ri.side > 0 || ri.d < ri.hw + 6 || ri.d > ri.hw + 30 || !inIsland(x, z) || islandQ(x, z) > 0.94) continue;
+    if (G.wget(x, 0.5, z)) continue;
+    if (rng() < 0.5) TREES.push([x, z, rng() < 0.2 ? 'banyan' : 'neem']);
+  }
+  for (const [x, z, k] of TREES) tree(x, z, k);
+  // ------------- washing stones at the ghats
+  for (let n = 0; n < RIV.length; n += 6) {
+    const r = RIV[n];
+    for (const sd of [1, -1]) {
+      const off = r.hw - 1.4;
+      const x = r.x - r.tz * off * sd, z = r.z + r.tx * off * sd;
+      if (!inIsland(x, z) || islandQ(x, z) > 0.95) continue;
+      const gz = ghatZone(r.s, sd, x, z);
+      if (!gz) continue;
+      if (hash2(n, sd + 5) > 0.45) continue;
+      fillW(x - 0.5, -5, z - 0.5, x + 1.5, WATER_Y + 0.7, z + 1.5, (px, py, pz) => (py < WATER_Y + 0.7 ? C.wetstone : 0));
+      GHAT_SPOTS.push([x, z, -r.tz * sd, r.tx * sd, r.s]);
+    }
+  }
+}
+
+// ---- 07_water.js
+// ============================================================================
+//  Sky, planar reflections, water
+// ============================================================================
+const SUN_DIR = new THREE.Vector3(0.83, 0.30, 0.47).normalize();   // low morning sun, east-south-east
+const SUN_COL = new THREE.Color(1.0, 0.77, 0.58);
+const FOG_COL = new THREE.Color(0.86, 0.64, 0.50);
+
+const GLSL_NOISE = `
+float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
+  return mix(mix(h21(i), h21(i+vec2(1,0)), u.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), u.x), u.y); }
+float fbm2(vec2 p){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+vec2(17.1,9.3); a*=0.5; } return s; }
+`;
+
+function makeSky() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { sunDir: { value: SUN_DIR }, time: { value: 0 } },
+    vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
+    fragmentShader: (location.search.includes('dbgsky') ? '#define DBG \n' : '') + `varying vec3 vDir; uniform vec3 sunDir; uniform float time;
+${GLSL_NOISE}
+void main(){
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  float sd = max(dot(d, sunDir), 0.0);
+  vec3 zen = vec3(0.30, 0.46, 0.78), hor = vec3(0.96, 0.68, 0.54);
+  vec3 col = mix(hor, zen, pow(clamp(h, 0.0, 1.0), 0.4));
+  col += vec3(1.6, 0.9, 0.45) * pow(sd, 6.0) * 0.6 + vec3(4.0, 2.6, 1.6) * pow(sd, 400.0);
+  if (h < 0.0) {
+    // a sea of soft morning cloud far below the island (anti-solar side: pink band, lavender depths)
+    float t = 900.0 / max(-h, 0.02);
+    vec2 p = d.xz * t * 0.0016 + vec2(time * 0.004, time * 0.0015);
+    float c = fbm2(p * 1.2);
+    float c2 = fbm2(p * 3.0 + 7.0);
+    float c3 = fbm2(p * 7.0 - 3.0);
+    float cov = smoothstep(0.36, 0.66, c * 0.85 + c2 * 0.3);
+    float hh = -h;
+    vec3 haze = mix(vec3(0.92, 0.62, 0.50), vec3(0.62, 0.46, 0.54), smoothstep(0.0, 0.16, hh));
+    haze = mix(haze, vec3(0.30, 0.34, 0.56), smoothstep(0.14, 0.85, hh));
+    float lit = smoothstep(0.25, 0.85, c2 * 0.8 + c3 * 0.35);
+    vec3 cloudCol = mix(vec3(0.38, 0.37, 0.58), vec3(0.92, 0.66, 0.54), lit) + vec3(0.5, 0.3, 0.15) * pow(sd, 3.0);
+    vec3 below = mix(haze, cloudCol, cov * smoothstep(0.015, 0.2, hh) * 0.85);
+    col = mix(hor, below, smoothstep(0.0, 0.04, hh));
+  }
+  #ifdef DBG
+  col = h < 0.0 ? vec3(2.0,0.0,0.0) : vec3(0.0,2.0,0.0);
+  #endif
+  gl_FragColor = vec4(col, 1.0);
+}`,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), mat);
+  m.frustumCulled = false; m.renderOrder = -10;
+  return m;
+}
+
+// ---- planar reflector for a horizontal plane at height h
+function makeReflector(h, scale) {
+  const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4 });
+  const cam = new THREE.PerspectiveCamera();
+  const texMat = new THREE.Matrix4();
+  const tmp = { n: new THREE.Vector3(0, 1, 0), plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(),
+    view: new THREE.Vector3(), target: new THREE.Vector3(), look: new THREE.Vector3(), rot: new THREE.Matrix4(), rp: new THREE.Vector3(0, h, 0) };
+  function update(renderer, scene, camera, hideList) {
+    const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const w = Math.round(sz.x * scale), hh = Math.round(sz.y * scale);
+    if (rt.width !== w || rt.height !== hh) rt.setSize(w, hh);
+    const camPos = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    tmp.rp.set(camPos.x, h, camPos.z);
+    tmp.view.subVectors(tmp.rp, camPos);
+    if (tmp.view.dot(tmp.n) > 0) return;
+    tmp.view.reflect(tmp.n).negate().add(tmp.rp);
+    tmp.rot.extractRotation(camera.matrixWorld);
+    tmp.look.set(0, 0, -1).applyMatrix4(tmp.rot).add(camPos);
+    tmp.target.subVectors(tmp.rp, tmp.look).reflect(tmp.n).negate().add(tmp.rp);
+    cam.position.copy(tmp.view);
+    cam.up.set(0, 1, 0).applyMatrix4(tmp.rot).reflect(tmp.n);
+    cam.lookAt(tmp.target);
+    cam.far = camera.far; cam.near = camera.near;
+    cam.updateMatrixWorld();
+    cam.projectionMatrix.copy(camera.projectionMatrix);
+    texMat.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    texMat.multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    tmp.plane.setFromNormalAndCoplanarPoint(tmp.n, tmp.rp).applyMatrix4(cam.matrixWorldInverse);
+    tmp.clip.set(tmp.plane.normal.x, tmp.plane.normal.y, tmp.plane.normal.z, tmp.plane.constant);
+    const pm = cam.projectionMatrix.elements;
+    tmp.q.x = (Math.sign(tmp.clip.x) + pm[8]) / pm[0];
+    tmp.q.y = (Math.sign(tmp.clip.y) + pm[9]) / pm[5];
+    tmp.q.z = -1.0; tmp.q.w = (1.0 + pm[10]) / pm[14];
+    tmp.clip.multiplyScalar(2.0 / tmp.clip.dot(tmp.q));
+    pm[2] = tmp.clip.x; pm[6] = tmp.clip.y; pm[10] = tmp.clip.z + 1.0 - 0.003; pm[14] = tmp.clip.w;
+    for (const o of hideList) o.visible = false;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+    renderer.setRenderTarget(prev);
+    for (const o of hideList) o.visible = true;
+  }
+  return { rt, texMat, update };
+}
+
+const MAX_BOATS = 28, MAX_RINGS = 40;
+function waterMaterial(refl, o) {
+  const boats = []; for (let i = 0; i < MAX_BOATS; i++) boats.push(new THREE.Vector4(0, 0, 0, 0));
+  const rings = []; for (let i = 0; i < MAX_RINGS; i++) rings.push(new THREE.Vector4(0, 0, 0, 0));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      tRefl: { value: refl.rt.texture }, texMat: { value: refl.texMat }, time: { value: 0 },
+      sunDir: { value: SUN_DIR }, sunCol: { value: SUN_COL }, deep: { value: new THREE.Color(o.deep) },
+      reflAmt: { value: o.refl }, waveAmp: { value: o.wave }, boats: { value: boats }, rings: { value: rings },
+      fogCol: { value: FOG_COL }, fogNear: { value: 700 }, fogFar: { value: 2600 }, foamAmt: { value: o.foam ?? 1 },
+    },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec3 vW;
+uniform sampler2D tRefl; uniform mat4 texMat; uniform float time; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 deep;
+uniform float reflAmt; uniform float waveAmp; uniform vec4 boats[${MAX_BOATS}]; uniform vec4 rings[${MAX_RINGS}];
+uniform vec3 fogCol; uniform float fogNear; uniform float fogFar; uniform float foamAmt;
+${GLSL_NOISE}
+void main(){
+  vec2 p = vW.xz;
+  // gentle swell + fine ripples (analytic gradient)
+  vec2 g = vec2(0.0);
+  g += vec2(0.8, 0.3) * cos(dot(p, vec2(0.8, 0.3)) * 0.9 + time * 1.3) * 0.35;
+  g += vec2(-0.4, 0.9) * cos(dot(p, vec2(-0.4, 0.9)) * 1.4 + time * 1.7) * 0.25;
+  g += vec2(0.6, -0.7) * cos(dot(p, vec2(0.6, -0.7)) * 2.6 + time * 2.3) * 0.16;
+  g += vec2(-0.9, -0.2) * cos(dot(p, vec2(-0.9, -0.2)) * 4.1 + time * 2.9) * 0.10;
+  float n1 = vn(p * 1.7 + vec2(time * 0.35, time * 0.2)), n2 = vn(p * 1.7 + vec2(0.37, 0.0) + vec2(time * 0.35, time * 0.2)), n3 = vn(p * 1.7 + vec2(0.0, 0.37) + vec2(time * 0.35, time * 0.2));
+  g += vec2(n2 - n1, n3 - n1) * 1.6;
+  g *= waveAmp;
+  float foam = 0.0;
+  for (int i = 0; i < ${MAX_BOATS}; i++) {
+    vec4 b = boats[i]; if (b.w <= 0.0) continue;
+    vec2 d = p - b.xy; vec2 fw = vec2(cos(b.z), sin(b.z)); vec2 rt = vec2(-fw.y, fw.x);
+    float al = dot(d, fw), la = dot(d, rt);
+    float L = 3.0 + b.w * 3.0;
+    if (al < L && al > -90.0) {
+      float a = max(-al + L * 0.6, 0.0);
+      float arm = exp(-pow((abs(la) - a * 0.36) / (0.5 + a * 0.06), 2.0)) * exp(-a / (14.0 + b.w * 10.0));
+      float core = exp(-la * la / (0.6 + a * 0.05)) * exp(-a / (5.0 + b.w * 4.0)) * step(al, L * 0.3);
+      float w = (arm + core) * min(b.w, 1.5);
+      foam += w * (0.55 + 0.45 * vn(p * 3.0 + time * 2.0));
+      g += rt * sign(la) * sin(abs(la) * 3.5 - a * 1.4 + time * 4.0) * arm * 0.9 * min(b.w, 1.2);
+    }
+  }
+  for (int i = 0; i < ${MAX_RINGS}; i++) {
+    vec4 r = rings[i]; if (r.w <= 0.0) continue;
+    vec2 d = p - r.xy; float rr = length(d) + 1e-3;
+    float wv = sin(rr * 4.0 - time * 5.0 - r.z) * exp(-rr * 0.45) * r.w;
+    g += d / rr * wv * 0.7;
+    foam += exp(-rr * rr * 1.5) * r.w * 0.35;
+  }
+  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 V = normalize(cameraPosition - vW);
+  float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec4 pc = texMat * vec4(vW + vec3(N.x, 0.0, N.z) * 1.6, 1.0);
+  vec3 refl = texture2DProj(tRefl, pc).rgb;
+  float k = clamp(reflAmt + fres * 0.5, 0.0, 1.0);
+  vec3 body = deep * (0.55 + 0.6 * max(dot(N, sunDir), 0.0)) * vec3(1.0, 0.95, 0.85);
+  vec3 col = mix(body, refl, k);
+  vec3 H = normalize(sunDir + V);
+  float nh = max(dot(N, H), 0.0);
+  col += sunCol * (pow(nh, 900.0) * 60.0 + pow(nh, 90.0) * 1.2) * (0.35 + fres);
+  float sp = smoothstep(0.86, 1.0, vn(p * 6.0 + time * 1.5) * vn(p * 7.3 - time * 1.1 + 3.0) * 1.9);
+  col += sunCol * sp * pow(nh, 30.0) * 6.0;
+  foam = clamp(foam * foamAmt, 0.0, 1.0);
+  col = mix(col, vec3(1.15, 1.05, 0.95) * (0.6 + 0.5 * max(dot(N, sunDir), 0.0)), foam * 0.8);
+  float dist = length(cameraPosition - vW);
+  col = mix(col, fogCol, smoothstep(fogNear, fogFar, dist) * 0.85);
+  gl_FragColor = vec4(col, 1.0);
+}`,
+  });
+  return mat;
+}
+
+// geometry of horizontal quads for a set of cells
+function quadsGeometry(cells, y) {   // cells: [x0, z0, x1, z1] world rects
+  const pos = new Float32Array(cells.length * 12), idx = new Uint32Array(cells.length * 6);
+  cells.forEach(([x0, z0, x1, z1], n) => {
+    pos.set([x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], n * 12);
+    idx.set([n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3], n * 6);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+// ---- 08a_people.js
+// ============================================================================
+//  Life I — instanced voxel box system, people, animals
+// ============================================================================
+const BOXCAP = 60000;
+const boxMat = voxelMaterial('inst', { rough: 0.8, bevelW: 0.2, bevelK: 0.6, pixA: 0.05, pixB: 0.2 });
+const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), boxMat, BOXCAP);
+boxes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BOXCAP * 3), 3);
+boxes.castShadow = true; boxes.receiveShadow = true; boxes.frustumCulled = false;
+scene.add(boxes);
+const BM = boxes.instanceMatrix.array, BC = boxes.instanceColor.array;
+let NB = 0;
+const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+function boxC(o, col) { BC[o * 3] = col[0]; BC[o * 3 + 1] = col[1]; BC[o * 3 + 2] = col[2]; }
+// axis-aligned (heading only)
+function box(x, y, z, sx, sy, sz, h, col) {
+  if (NB >= BOXCAP) return;
+  const c = Math.cos(h), s = Math.sin(h), o = NB * 16;
+  BM[o] = c * sx; BM[o + 1] = 0; BM[o + 2] = -s * sx; BM[o + 3] = 0;
+  BM[o + 4] = 0; BM[o + 5] = sy; BM[o + 6] = 0; BM[o + 7] = 0;
+  BM[o + 8] = s * sz; BM[o + 9] = 0; BM[o + 10] = c * sz; BM[o + 11] = 0;
+  BM[o + 12] = x; BM[o + 13] = y; BM[o + 14] = z; BM[o + 15] = 1;
+  boxC(NB, col); NB++;
+}
+// heading h then pitch rx about local x
+function boxP(x, y, z, sx, sy, sz, h, rx, col) {
+  if (NB >= BOXCAP) return;
+  const c = Math.cos(h), s = Math.sin(h), a = Math.cos(rx), b = Math.sin(rx), o = NB * 16;
+  BM[o] = c * sx; BM[o + 1] = 0; BM[o + 2] = -s * sx; BM[o + 3] = 0;
+  BM[o + 4] = s * b * sy; BM[o + 5] = a * sy; BM[o + 6] = c * b * sy; BM[o + 7] = 0;
+  BM[o + 8] = s * a * sz; BM[o + 9] = -b * sz; BM[o + 10] = c * a * sz; BM[o + 11] = 0;
+  BM[o + 12] = x; BM[o + 13] = y; BM[o + 14] = z; BM[o + 15] = 1;
+  boxC(NB, col); NB++;
+}
+// heading h then roll rz about local z (forward)
+function boxR(x, y, z, sx, sy, sz, h, rz, col) {
+  if (NB >= BOXCAP) return;
+  const c = Math.cos(h), s = Math.sin(h), a = Math.cos(rz), b = Math.sin(rz), o = NB * 16;
+  BM[o] = c * a * sx; BM[o + 1] = b * sx; BM[o + 2] = -s * a * sx; BM[o + 3] = 0;
+  BM[o + 4] = -c * b * sy; BM[o + 5] = a * sy; BM[o + 6] = s * b * sy; BM[o + 7] = 0;
+  BM[o + 8] = s * sz; BM[o + 9] = 0; BM[o + 10] = c * sz; BM[o + 11] = 0;
+  BM[o + 12] = x; BM[o + 13] = y; BM[o + 14] = z; BM[o + 15] = 1;
+  boxC(NB, col); NB++;
+}
+// local->world offset for a parent at (px,pz) with heading h (forward = (sin h, cos h))
+const lwx = (px, h, lx, lz) => px + lx * Math.cos(h) + lz * Math.sin(h);
+const lwz = (pz, h, lx, lz) => pz - lx * Math.sin(h) + lz * Math.cos(h);
+// a limb hanging from a pivot, swung by angle a about the local x axis
+function limb(px, py, pz, h, lx, ly, lz, sx, len, sz, a, col) {
+  const cy = py + ly - Math.cos(a) * len / 2, cz = lz + Math.sin(a) * len / 2;
+  boxP(lwx(px, h, lx, cz), cy, lwz(pz, h, lx, cz), sx, len, sz, h, a, col);
+}
+
+// ---------------------------------------------------------------- ground height
+function groundY(x, z, ceil = 3) {
+  if (x > F.ox && x < F.ox + F.nx * F.s && z > F.oz && z < F.oz + F.nz * F.s) {
+    const i = F.ci(x), k = F.ck(z);
+    for (let j = Math.min(F.ny - 1, F.cj(ceil)); j >= 0; j--) if (F.get(i, j, k)) return (j + 1) * F.s + F.oy;
+  }
+  const i = G.ci(x), k = G.ck(z);
+  for (let j = Math.min(G.ny - 1, G.cj(ceil)); j >= 0; j--) if (G.get(i, j, k)) return G.oy + j + 1;
+  return 0;
+}
+
+// ---------------------------------------------------------------- people
+const SKIN = ['#8a5a3c', '#9c6646', '#7a4b32', '#a87454', '#6e4430'].map(lin);
+const MEN = ['#efe9dd', '#efe9dd', '#e9e1cf', '#e3a23a', '#2f4f9a', '#7a2430', '#2f7a50', '#c88a3a', '#f2f0ea'].map(lin);
+const WOMEN = ['#c8282c', '#e0558c', '#ef8a1e', '#f0c830', '#2f8a58', '#7a3a9a', '#d23a5a', '#1f6a8a'].map(lin);
+const TURBAN = ['#f2efe6', '#f2efe6', '#e8a020', '#c8302c', '#f0d040', '#d6508c', '#2f8a58', '#e06a20'].map(lin);
+const COURT = ['#e8c050', '#f4f0e6', '#7a3a9a', '#2a7a6a', '#c8302c', '#e8a020'].map(lin);
+const DHOTI = ['#f0ebe0', '#e8e0cc', '#d8cdb4'].map(lin);
+const C_STEEL = lin('#8a8c90'), C_GOLD = lin('#e8b048'), C_POT = lin('#b8643c'), C_BRASS = lin('#d8a040'), C_DARK = lin('#2a2420'), C_WOOD = lin('#6e4a2c');
+const C_BAMBOO = lin('#c9a866'), C_WATERSKIN = lin('#5a3c26'), C_SPEAR = lin('#b0b0b0');
+function mkStyle(kind) {
+  const skin = pick(SKIN);
+  if (kind === 'woman') { const s = pick(WOMEN); return { skin, top: s, bot: s, hat: rng() < 0.7 ? pick(WOMEN) : s, ht: 2 }; }
+  if (kind === 'court') return { skin, top: pick(COURT), bot: pick([lin('#f4f0e6'), lin('#c8302c'), lin('#2a2a5a')]), hat: pick(TURBAN), ht: 1, sash: C_GOLD };
+  if (kind === 'soldier') return { skin, top: pick([lin('#a8282c'), lin('#2f6a3a'), lin('#c86a20')]), bot: lin('#ece6da'), hat: rng() < 0.5 ? C_STEEL : pick(TURBAN), ht: 1, item: 'spear' };
+  if (kind === 'worker') return { skin, top: rng() < 0.4 ? skin : pick(DHOTI), bot: pick(DHOTI), hat: pick(TURBAN), ht: rng() < 0.8 ? 1 : 0 };
+  return { skin, top: pick(MEN), bot: rng() < 0.6 ? pick(DHOTI) : pick(MEN), hat: pick(TURBAN), ht: rng() < 0.85 ? 1 : 0 };
+}
+const randomStyle = () => (rng() < 0.38 ? mkStyle('woman') : mkStyle('man'));
+// pose: 0 walk, 1 idle, 2 beat cloth, 3 hammer, 4 crouch, 5 kite (arm up), 6 sit, 7 polish, 8 carry pot, 9 row(seated, arms fwd)
+function person(x, y, z, h, st, pose, ph, extra) {
+  const walk = pose === 0 || pose === 8;
+  const sw = walk ? Math.sin(ph) * 0.55 : 0;
+  const bob = walk ? Math.abs(Math.cos(ph)) * 0.1 : 0;
+  let hip = 1.1, lean = 0;
+  if (pose === 4 || pose === 7) { hip = 0.55; lean = pose === 7 ? 0.35 + 0.1 * Math.sin(ph * 2) : 0.25 + 0.15 * Math.sin(ph); }
+  if (pose === 6 || pose === 9) hip = 0.45;
+  const by = y + hip + bob;
+  // legs
+  if (pose === 6 || pose === 9) {
+    limb(x, y + 0.45, z, h, 0.17, 0.2, 0, 0.3, 1.0, 0.32, 1.45, st.bot);
+    limb(x, y + 0.45, z, h, -0.17, 0.2, 0, 0.3, 1.0, 0.32, 1.45, st.bot);
+  } else if (pose === 4 || pose === 7) {
+    limb(x, y + 0.55, z, h, 0.17, 0, 0.1, 0.3, 0.6, 0.32, 0.9, st.bot);
+    limb(x, y + 0.55, z, h, -0.17, 0, 0.1, 0.3, 0.6, 0.32, 0.9, st.bot);
+  } else {
+    limb(x, y + bob, z, h, 0.17, 1.1, 0, 0.3, 1.1, 0.32, sw, st.bot);
+    limb(x, y + bob, z, h, -0.17, 1.1, 0, 0.3, 1.1, 0.32, -sw, st.bot);
+  }
+  // torso (leans forward for some poses)
+  const tl = lean;
+  const tcz = Math.sin(tl) * 0.5;
+  boxP(lwx(x, h, 0, tcz), by + Math.cos(tl) * 0.5, lwz(z, h, 0, tcz), 0.76, 1.0, 0.5, h, tl, st.top);
+  if (st.sash) box(lwx(x, h, 0, tcz), by + 0.15, lwz(z, h, 0, tcz), 0.8, 0.14, 0.54, h, st.sash);
+  const shy = by + Math.cos(tl) * 0.95, shz = Math.sin(tl) * 0.95;
+  // arms
+  let aL = -sw * 0.8, aR = sw * 0.8;
+  if (pose === 2) { const k = Math.sin(ph); aL = aR = -1.2 - 1.6 * Math.max(0, k); }
+  else if (pose === 3) { aR = -1.0 - 1.4 * Math.max(0, Math.sin(ph)); aL = -0.5; }
+  else if (pose === 5) { aR = -2.7 + 0.15 * Math.sin(ph); aL = -0.8; }
+  else if (pose === 7) { aL = aR = -0.9 - 0.3 * Math.sin(ph * 2); }
+  else if (pose === 8) { aR = -2.9; aL = sw * 0.8; }
+  else if (pose === 9) { aL = aR = -1.3 - 0.6 * Math.sin(ph); }
+  else if (pose === 1) { aL = 0.1 * Math.sin(ph); aR = -0.1 * Math.sin(ph * 0.7); }
+  else if (pose === 4) { aL = aR = -0.9 - 0.2 * Math.sin(ph); }
+  limb(x, shy, z, h, 0.5, 0, shz, 0.22, 0.88, 0.24, aR, pose === 2 ? st.top : st.skin);
+  limb(x, shy, z, h, -0.5, 0, shz, 0.22, 0.88, 0.24, aL, pose === 2 ? st.top : st.skin);
+  // head + headwear
+  const hy = shy + 0.33, hz = shz + Math.sin(tl) * 0.2;
+  const hx = lwx(x, h, 0, hz), hzw = lwz(z, h, 0, hz);
+  box(hx, hy, hzw, 0.56, 0.56, 0.56, h, st.skin);
+  if (st.ht === 1) box(hx, hy + 0.36, hzw, 0.66, 0.3, 0.66, h, st.hat);
+  else if (st.ht === 2) { box(lwx(x, h, 0, hz - 0.08), hy + 0.12, lwz(z, h, 0, hz - 0.08), 0.64, 0.66, 0.56, h, st.hat); }
+  // carried items
+  if (pose === 8) box(hx, hy + 0.62, hzw, 0.6, 0.55, 0.6, h, extra === 'brass' ? C_BRASS : C_POT);
+  if (pose === 2) { const k = Math.max(0, Math.sin(ph)); const cz = 0.4 + 0.5 * (1 - k); box(lwx(x, h, 0, cz + 0.6), shy + 0.2 + 1.3 * k, lwz(z, h, 0, cz + 0.6), 0.9, 0.12, 1.2, h, extra || st.top); }
+  if (pose === 3) { const k = Math.max(0, Math.sin(ph)); box(lwx(x, h, 0.5, 0.6 + 0.3 * k), shy + 0.4 + 0.5 * k, lwz(z, h, 0.5, 0.6 + 0.3 * k), 0.18, 0.18, 0.45, h, C_DARK); }
+  if (st.item === 'spear' && pose !== 6) box(lwx(x, h, 0.62, 0.15), y + 2.1, lwz(z, h, 0.62, 0.15), 0.1, 4.2, 0.1, h, C_SPEAR);
+  if (extra === 'banner') {
+    box(lwx(x, h, 0.62, 0.15), y + 3.2, lwz(z, h, 0.62, 0.15), 0.12, 6.4, 0.12, h, C_WOOD);
+    const wv = Math.sin(ph * 0.6) * 0.3;
+    boxR(lwx(x, h, 0.62 + 0.9, 0.15 - 0.0), y + 5.6, lwz(z, h, 0.62 + 0.9, 0.15), 1.7, 1.2, 0.08, h + Math.PI / 2 + wv, 0, st.banner || C_GOLD);
+  }
+  if (extra === 'skin') box(lwx(x, h, -0.1, -0.45), shy - 0.35, lwz(z, h, -0.1, -0.45), 0.7, 0.8, 0.5, h, C_WATERSKIN);
+}
+
+// ---------------------------------------------------------------- walkers
+const WALKERS = [];
+function polyLen(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
+function polyAt(pts, s) {
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (s <= l || i === pts.length - 1) { const t = l > 0 ? clamp(s / l, 0, 1) : 0; return [lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t), Math.atan2(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])]; }
+    s -= l;
+  }
+  return [pts[0][0], pts[0][1], 0];
+}
+function addWalker(pts, o = {}) {
+  const L = polyLen(pts);
+  if (L < 2) return;
+  WALKERS.push({ pts, L, sp: o.speed ?? R(0.9, 1.5), s0: o.s0 ?? R(0, 2 * L), st: o.style ?? randomStyle(), lat: o.lat ?? R(-0.8, 0.8), ceil: o.ceil ?? 3, pose: o.pose ?? 0, extra: o.extra, loop: o.loop });
+}
+function drawWalkers(t) {
+  for (const w of WALKERS) {
+    let s = w.s0 + w.sp * t, back = false;
+    if (w.loop) s = ((s % w.L) + w.L) % w.L;
+    else { s = ((s % (2 * w.L)) + 2 * w.L) % (2 * w.L); if (s > w.L) { s = 2 * w.L - s; back = true; } }
+    const [x0, z0, hh] = polyAt(w.pts, s);
+    const h = back ? hh + Math.PI : hh;
+    const x = x0 + Math.cos(hh) * w.lat, z = z0 - Math.sin(hh) * w.lat;
+    const y = groundY(x, z, w.ceil);
+    person(x, y, z, h, w.st, w.pose, (w.s0 + w.sp * t) * 3.4, w.extra);
+  }
+}
+// people standing / working in place
+const IDLERS = [];
+function addIdler(x, z, o = {}) { IDLERS.push({ x, z, y: o.y, h: o.h ?? R(0, TAU), st: o.style ?? randomStyle(), pose: o.pose ?? 1, ph0: R(0, TAU), rate: o.rate ?? R(1.2, 2.2), ceil: o.ceil ?? 3, extra: o.extra }); }
+function drawIdlers(t) {
+  for (const p of IDLERS) {
+    const y = p.y ?? groundY(p.x, p.z, p.ceil);
+    person(p.x, y, p.z, p.h, p.st, p.pose, p.ph0 + t * p.rate * TAU * 0.5, p.extra);
+  }
+}
+
+// ---------------------------------------------------------------- animal models (meshed voxel bodies, animated legs)
+const modelMat = voxelMaterial('merged', { bevelW: 0.18, bevelK: 0.7, pixA: 0.1, pixB: 0.35 });
+function ellip(x, y, z, cx, cy, cz, rx, ry, rz) { return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 < 1; }
+// elephant in half-unit voxels; origin at body centre-bottom (model x centred)
+function elephantGeo(cloth, trim, lead) {
+  const NX = 16, NY = 36, NZ = 30, ox = 8, oz = 13;
+  return buildModel(NX, NY, NZ, (g) => {
+    for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+      const x = i + 0.5 - ox, y = j + 0.5, z = k + 0.5 - oz;
+      let m = 0;
+      if (ellip(x, y, z, 0, 9.5, 0, 4.2, 4.3, 7.6)) m = C.elephant;
+      if (ellip(x, y, z, 0, 10.5, 8, 3.4, 3.6, 3.2)) m = C.elephant;
+      if (Math.abs(x) > 2.6 && Math.abs(x) < 4.4 && ellip(Math.abs(x), y, z, 3.4, 10.5, 6.8, 1.2, 3.4, 2.8)) m = C.elephantD;
+      // trunk
+      { const tz = 10.4 + Math.max(0, 7 - y) * 0.18, ty = y; if (ty > 1 && ty < 9 && Math.hypot(x, z - tz) < 1.25 - (9 - ty) * 0.04) m = C.elephant; }
+      // tusks
+      if (Math.abs(Math.abs(x) - 1.6) < 0.6 && y > 6 && y < 7.5 && z > 9 && z < 12.5 - (7.5 - y)) m = C.ivory;
+      if (z < -7 && z > -8 && Math.abs(x) < 0.6 && y > 4 && y < 9) m = C.elephantD;
+      // caparison over the back and flanks, gold border
+      if (m === C.elephant && z > -6.5 && z < 6 && y > 6.5 && (Math.abs(x) > 2.4 || y > 12.5)) m = (y < 7.5) ? trim : ((Math.floor(y) + Math.floor(z)) % 4 === 0 ? trim : cloth);
+      // painted forehead
+      if (m === C.elephant && z > 10 && y > 9 && y < 14 && Math.abs(x) < 2.6) m = ((Math.floor(x + 3) + Math.floor(y)) % 3 === 0) ? C.clothY : ((Math.floor(y) % 2) ? C.clothR : C.elephant);
+      // howdah
+      const hy = y - 13.5;
+      if (Math.abs(x) < 3.6 && Math.abs(z + 0.5) < 3.6 && hy >= 0 && hy < 3.5) {
+        const wall = Math.abs(x) > 2.6 || Math.abs(z + 0.5) > 2.6;
+        if (hy < 1) m = C.gold; else if (wall) m = (hy < 2.5 || (Math.floor(x + z + 9) % 2 === 0)) ? C.gold : 0; else if (hy < 1.5) m = C.clothR;
+      }
+      if (lead) {
+        if (Math.abs(Math.abs(x) - 3) < 0.6 && Math.abs(Math.abs(z + 0.5) - 3) < 0.6 && hy >= 3.5 && hy < 9) m = C.gold;
+        const dr = 4.4 * Math.sqrt(Math.max(0, 1 - ((hy - 9) / 5.2) ** 2)) * (hy > 9 ? 1 - (hy - 9) * 0.06 : 1);
+        if (hy >= 9 && hy < 15.5 && Math.hypot(x, z + 0.5) < dr) m = (hy < 10) ? C.clothR : C.gold;
+        if (hy >= 15.5 && hy < 18 && Math.hypot(x, z + 0.5) < 0.7) m = C.gold;
+      }
+      if (m) g.set(i, j, k, m);
+    }
+  });
+}
+function quadrupedGeo(kind) {
+  // horse / camel / bullock — half-unit voxels, origin centre-bottom
+  const NX = 10, NY = 22, NZ = 22, ox = 5, oz = 10;
+  const col = kind === 'camel' ? C.camel : kind === 'bull' ? C.bullock : kind === 'horseW' ? C.horseW : C.horse;
+  return buildModel(NX, NY, NZ, (g) => {
+    for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+      const x = i + 0.5 - ox, y = j + 0.5, z = k + 0.5 - oz;
+      let m = 0;
+      if (kind === 'camel') {
+        if (ellip(x, y, z, 0, 10, 0, 2.2, 2.3, 5)) m = col;
+        if (ellip(x, y, z, 0, 13, -0.5, 1.8, 2.2, 2.6)) m = col;
+        if (Math.abs(x) < 0.9 && z > 3.5 && z < 7.5 && y > 9 && y < 9 + (z - 3.5) * 1.4 + 1.5) m = col;
+        if (ellip(x, y, z, 0, 15, 8, 1, 1.1, 1.8)) m = col;
+        if (ellip(x, y, z, 0, 12.3, -0.5, 2.6, 1.0, 2.2)) m = C.clothR;
+      } else if (kind === 'bull') {
+        if (ellip(x, y, z, 0, 6.5, 0, 2.3, 2.4, 4.6)) m = col;
+        if (ellip(x, y, z, 0, 9, 2.5, 1.4, 1.2, 1.2)) m = col;
+        if (ellip(x, y, z, 0, 7, 5.6, 1.4, 1.5, 1.6)) m = col;
+        if (Math.abs(Math.abs(x) - 1.2) < 0.5 && y > 8 && y < 10 && z > 5 && z < 6) m = C.trunk;
+      } else {
+        if (ellip(x, y, z, 0, 7.5, 0, 1.9, 2.0, 4.4)) m = col;
+        if (Math.abs(x) < 0.9 && z > 3 && z < 6 && y > 7 && y < 7.5 + (z - 3) * 1.5 + 1.5) m = col;
+        if (ellip(x, y, z, 0, 11.5, 6.4, 0.9, 1.1, 1.9)) m = col;
+        if (Math.abs(x) < 0.6 && z > 2 && z < 4.5 && y > 9 && y < 11.5) m = C.woodD;   // mane
+        if (z < -4 && z > -5.5 && Math.abs(x) < 0.6 && y > 4 && y < 8) m = C.woodD;      // tail
+        if (ellip(x, y, z, 0, 9.4, -0.5, 2.1, 0.7, 1.8)) m = C.clothR;                 // saddle cloth
+      }
+      if (m) g.set(i, j, k, m);
+    }
+  });
+}
+const ANIM_GEO = {};
+function animalMesh(geo) { const m = new THREE.Mesh(geo, modelMat); m.scale.setScalar(0.5); m.castShadow = m.receiveShadow = true; scene.add(m); return m; }
+function placeModel(mesh, x, y, z, h, pitch = 0, roll = 0) {
+  mesh.position.set(x, y, z); mesh.rotation.set(pitch, h, roll, 'YXZ');
+}
+
+// ---- 08b_life.js
+// ============================================================================
+//  Life II — procession, caravans, river traffic, birds, kites, smoke, fountains, flags, mist, waterfall
+// ============================================================================
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+function boxE(x, y, z, sx, sy, sz, ex, ey, ez, col) {   // arbitrary orientation (Euler YXZ)
+  if (NB >= BOXCAP) return;
+  _e.set(ex, ey, ez, 'YXZ'); _q.setFromEuler(_e);
+  _m4.compose(_v.set(x, y, z), _q, _s.set(sx, sy, sz));
+  BM.set(_m4.elements, NB * 16); boxC(NB, col); NB++;
+}
+const FLAG_COLS = ['#ec9a1c', '#2f8a4a', '#c8282c'].map(lin);
+
+// ---------------------------------------------------------------- static additions made before meshing
+function afterBuild() {
+  // bridge of moored boats across the front river (x ~ 60)
+  for (let z = 128; z < 166; z += 3) {
+    const ri = riverInfo(60, z); if (!ri || ri.d > ri.hw + 1.5) continue;
+    fillW(52, WATER_Y - 1.2, z, 68, WATER_Y + 1.0, z + 2, (x, y, zz) => {
+      const ax = Math.abs(x - 60); if (ax > 7.5 - (y > WATER_Y + 0.3 ? 0 : 0.8)) return 0;
+      if (y > WATER_Y + 0.3) return (ax > 6.6) ? C.woodD : 0;
+      return (zz - z < 0.6 || zz - z > 1.4) ? C.woodD : C.wood;
+    });
+  }
+  fillW(56.5, WATER_Y + 0.9, 124, 63.5, WATER_Y + 1.9, 168, (x, y, z) => {
+    const ri = riverInfo(x, z); if (!ri || ri.d > ri.hw + 0.5) return 0;
+    if (G.wget(x, y, z)) return 0;
+    return (Math.abs(x - 56.5) < 0.6 || Math.abs(x - 63) < 0.6) ? C.woodD : (Math.floor(z) % 2 ? C.wood : C.bamboo);
+  });
+  // moored boats along the ghats
+  for (const [gx, gz, nx, nz] of GHAT_SPOTS) {
+    if (hash2(gx, gz) < 0.55) continue;
+    const bx = gx + nx * -4, bz = gz + nz * -4;   // out in the water
+    const tx = -nz, tz = nx;  // along the bank
+    for (let a = -3; a <= 3; a++) for (let b = -1; b <= 1; b++) {
+      const x = bx + tx * a + nx * b * 0.9, z = bz + tz * a + nz * b * 0.9;
+      if (!isWater(x, z)) continue;
+      const end = Math.abs(a) === 3;
+      if (end && b !== 0) continue;
+      G.wset(x, WATER_Y - 0.5, z, C.woodD);
+      if (Math.abs(b) === 1 || end) G.wset(x, WATER_Y + 0.5, z, C.wood);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- populate
+const PROC = [];       // procession members
+const CARAVANS = [];   // camels, carts
+const BOATS = [];
+const BIRDS = [];
+const KITES = [];
+const SMOKE = [];
+let elephantMeshes = [], horseMeshes = [], camelMeshes = [], bullMeshes = [], boatMeshes = [];
+
+function boatGeo(L, W, kind) {
+  const NX = W + 4, NY = kind === 'royal' ? 30 : 10, NZ = L + 6, ox = NX / 2, oz = NZ / 2;
+  const geo = buildModel(NX, NY, NZ, (g) => {
+    for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+      const x = i + 0.5 - ox, y = j + 0.5, z = k + 0.5 - oz;
+      const t = z / (L / 2);
+      const hw = (W / 2) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(t), 3)));
+      const rise = Math.pow(Math.abs(t), 4) * (kind === 'royal' ? 6 : 2.5);
+      let m = 0;
+      if (Math.abs(t) <= 1 && Math.abs(x) < hw + 0.3 && y < 3.2 + rise) {
+        const shell = Math.abs(x) > hw - 0.9 || y < 1;
+        if (shell) m = (y > 2.2 + rise * 0.8) ? (kind === 'royal' ? C.gold : C.woodD) : (kind === 'royal' ? C.clothR : (kind === 'ferry' && y > 1.4 && y < 2.2 ? C.clothB : C.wood));
+        else if (y < 1.5) m = C.wood;
+      }
+      if (kind === 'royal') {
+        if (t > 0.92 && t < 1.15 && Math.abs(x) < 0.8 && y < 9 + (t - 0.92) * 10) m = (y > 7) ? C.clothG : C.gold;       // peacock prow
+        const pz = z + 2, ax = Math.abs(x);
+        if (Math.abs(pz) < 7 && ax < 5) {
+          if (Math.abs(ax - 4) < 0.6 && Math.abs(Math.abs(pz) - 6) < 0.6 && y >= 2 && y < 11) m = C.gold;
+          if (y >= 11 && y < 12 && ax < 5 && Math.abs(pz) < 7) m = C.gold;
+          const dr = 5 * Math.sqrt(Math.max(0, 1 - ((y - 12) / 7) ** 2));
+          if (y >= 12 && y < 19 && Math.hypot(x, pz * 0.75) < dr) m = (Math.floor(y) % 3 === 0) ? C.gold : C.clothR;
+          if (y >= 19 && y < 22 && Math.hypot(x, pz) < 0.7) m = C.gold;
+          if (y >= 2 && y < 3 && ax < 3.6 && Math.abs(pz) < 5) m = C.clothR;
+        }
+      }
+      if (kind === 'cargo' && Math.abs(x) < hw - 1 && y >= 1.5 && y < 3.5 && Math.abs(t) < 0.5) m = (Math.floor(z) % 3) ? C.hayB : C.buff;
+      if (m) g.set(i, j, k, m);
+    }
+  });
+  geo.translate(-ox, 0, -oz);
+  return geo;
+}
+
+function riverPos(s, lat) { const r = riverAt(s); return { x: r.x - r.tz * lat, z: r.z + r.tx * lat, tx: r.tx, tz: r.tz }; }
+function nearestS(x, z) { let best = 0, bd = 1e9; for (const r of RIV) { const d = Math.hypot(r.x - x, r.z - z); if (d < bd) { bd = d; best = r.s; } } return best; }
+
+function setupLife() {
+  rng = mulberry32(777);
+  // ---------- elephants & procession (east gate of the forecourt -> great gate)
+  const procPath = [[124, 81], [84, 81], [6, 81], [2, 79.5], [0, 76], [0, 52]];
+  const cloths = [[C.clothR, C.gold], [C.clothB, C.gold], [C.clothG, C.goldDull], [C.clothV, C.gold], [C.clothR, C.goldDull]];
+  for (let n = 0; n < 5; n++) {
+    const g = elephantGeo(cloths[n][0], cloths[n][1], n === 0); g.translate(-8, 0, -13);
+    const mesh = animalMesh(g);
+    PROC.push({ type: 'elephant', mesh, s0: 96 - n * 14, lat: 0, sp: 1.35 });
+  }
+  const pPath = { pts: procPath, L: polyLen(procPath) };
+  // mounted guards
+  const hg = quadrupedGeo('horse'); hg.translate(-5, 0, -10);
+  const hgw = quadrupedGeo('horseW'); hgw.translate(-5, 0, -10);
+  for (let n = 0; n < 8; n++) {
+    const mesh = animalMesh(n % 3 === 0 ? hgw : hg);
+    const s0 = n < 2 ? 104 + n * 0 : 92 - (n - 2) * 9;
+    PROC.push({ type: 'horse', mesh, s0: n < 2 ? 106 : s0, lat: n < 2 ? (n ? 2.4 : -2.4) : ((n % 2) ? 5.2 : -5.2), sp: 1.35, st: mkStyle('soldier'), banner: n < 2 });
+  }
+  // foot soldiers, drummers, banner bearers
+  for (let n = 0; n < 26; n++) {
+    const st = n < 6 ? mkStyle('court') : mkStyle('soldier');
+    st.banner = FLAG_COLS[n % 3];
+    const s0 = n < 6 ? 112 + (n % 3) * 1.6 : 100 - (n - 6) * 3.1;
+    const lat = n < 6 ? (n < 3 ? -1.6 : 1.6) * (1 + (n % 3) * 0.6) : ((n % 2) ? 7.5 : -7.5) + R(-0.4, 0.4);
+    PROC.push({ type: 'foot', s0, lat, sp: 1.35, st, extra: (n % 5 === 0 || n < 3) ? 'banner' : undefined });
+  }
+  PROC.forEach((p) => { p.path = pPath; p.rider = p.type === 'elephant' ? [mkStyle('worker'), mkStyle('court'), mkStyle('court')] : null; });
+
+  // ---------- camel caravan over the boat bridge, bullock carts on the roads
+  const camelPath = [[60, 176], [60, 160], [60, 132], [60, 112], [58, 104], [30, 101], [-60, 101]];
+  const cg = quadrupedGeo('camel'); cg.translate(-5, 0, -10);
+  for (let n = 0; n < 7; n++) CARAVANS.push({ type: 'camel', mesh: animalMesh(cg), path: { pts: camelPath, L: polyLen(camelPath) }, s0: 34 - n * 5.2, sp: 1.1, st: mkStyle('man'), ridden: n % 2 === 0 });
+  const bg = quadrupedGeo('bull'); bg.translate(-5, 0, -10);
+  const cartPaths = [[[96, -118], [96, 100]], [[-92, -40], [-92, 98]], [[-150, 96], [-150, 36]], [[100, 12], [160, 12]]];
+  cartPaths.forEach((pts, n) => {
+    CARAVANS.push({ type: 'cart', meshes: [animalMesh(bg), animalMesh(bg)], path: { pts, L: polyLen(pts) }, s0: R(10, polyLen(pts) - 30), sp: R(0.8, 1.0), st: mkStyle('worker'), load: n % 2 ? C_POT : lin('#d8be72') });
+  });
+  // pedestrians around the camels
+  for (let n = 0; n < 6; n++) addWalker(camelPath, { s0: 30 - n * 6 + R(-2, 2), speed: 1.1, lat: (n % 2 ? 2.6 : -2.6), loop: true, style: mkStyle('man') });
+
+  // ---------- city walkers
+  rng = mulberry32(4242);
+  for (const lane of LANES) {
+    const L = polyLen(lane), n = Math.max(1, Math.round(L / 22));
+    for (let i = 0; i < n; i++) addWalker(lane, { lat: R(-0.4, 0.4), extra: rng() < 0.1 ? 'brass' : undefined, pose: rng() < 0.1 ? 8 : 0 });
+  }
+  // bazaar crowd
+  for (let n = 0; n < 230; n++) {
+    const x0 = R(-148, 150), len = R(10, 40);
+    addWalker([[x0, R(99.2, 102.8)], [x0 + len, R(99.2, 102.8)]], { lat: R(-0.5, 0.5), speed: R(0.6, 1.3) });
+  }
+  for (const [sx, sz, f] of STALLS) {
+    addIdler(sx + R(-1.2, 1.2), sz - f * 1.6, { h: f > 0 ? 0 : Math.PI, pose: 1 });                       // shopkeeper
+    if (rng() < 0.8) addIdler(sx + R(-1.5, 1.5), sz + f * 0.8, { h: f > 0 ? Math.PI : 0, pose: 1 });    // customer
+  }
+  // roads
+  for (const r of ROADS) {
+    const horiz = (r[2] - r[0]) > (r[3] - r[1]);
+    const n = Math.round(Math.max(r[2] - r[0], r[3] - r[1]) / 14);
+    for (let i = 0; i < n; i++) {
+      const c = horiz ? (r[1] + r[3]) / 2 + R(-1.5, 1.5) : (r[0] + r[2]) / 2 + R(-1.5, 1.5);
+      const pts = horiz ? [[r[0] + 2, c], [r[2] - 2, c]] : [[c, r[1] + 2], [c, r[3] - 2]];
+      addWalker(pts, { lat: R(-1, 1) });
+    }
+  }
+  // ghats: washermen beating cloth, bathers, water carriers
+  const clothC = ['#c8302c', '#f2efe6', '#2e4f9e', '#eba424', '#f2efe6', '#d64f8c'].map(lin);
+  for (const [gx, gz, nx, nz] of GHAT_SPOTS) {
+    const sx = gx + 1 + nx * 1.2, sz = gz + 1 + nz * 1.2;
+    addIdler(sx, sz, { h: Math.atan2(-nx, -nz), pose: 2, style: mkStyle('worker'), rate: R(1.4, 1.9), extra: pick(clothC), ceil: 1 });
+    if (rng() < 0.6) { const bx = gx + 1 - nx * 3 + R(-2, 2), bz = gz + 1 - nz * 3 + R(-2, 2); if (isWater(bx, bz)) addIdler(bx, bz, { y: WATER_Y - 1.6, pose: 1, style: randomStyle() }); }
+    if (rng() < 0.5) addWalker([[gx + nx * 2, gz + nz * 2], [gx + nx * 10, gz + nz * 10]], { pose: 8, extra: 'brass', speed: 0.7, style: mkStyle('woman') });
+  }
+  // ---------- the Taj complex: visitors, courtiers, gardeners, masons, craftsmen
+  const W = (lx, lz) => [toWX(lx), toWZ(lz)];
+  const gardenPaths = [
+    [W(-10, 98), W(-10, 262)], [W(10, 98), W(10, 262)], [W(-160, 180 - 9), W(-16, 180 - 9)], [W(16, 180 + 9), W(160, 180 + 9)],
+    [W(-160, 88), W(160, 88)], [W(-160, 272), W(160, 272)], [W(-161, 90), W(-161, 270)], [W(161, 90), W(161, 270)],
+    [W(-86, 98), W(-86, 262)], [W(86, 98), W(86, 262)], [W(-150, 131), W(-20, 131)], [W(20, 229), W(150, 229)], [W(20, 131), W(150, 131)], [W(-150, 229), W(-20, 229)],
+  ];
+  for (const p of gardenPaths) for (let i = 0; i < 6; i++) addWalker(p, { ceil: 3, speed: R(0.5, 0.9), style: rng() < 0.4 ? mkStyle('court') : randomStyle(), lat: R(-0.6, 0.6) });
+  // terrace promenade around the plinth, and on the plinth itself
+  const terr = [W(-80, 78), W(80, 78), W(80, -82), W(-80, -82), W(-80, 78)];
+  for (let i = 0; i < 26; i++) addWalker(terr, { ceil: 6.5, loop: true, speed: R(0.5, 0.8), style: rng() < 0.5 ? mkStyle('court') : randomStyle() });
+  const plin = [W(-62, 62), W(62, 62), W(62, -62), W(-62, -62), W(-62, 62)];
+  for (let i = 0; i < 18; i++) addWalker(plin, { ceil: 12, loop: true, speed: R(0.4, 0.7), style: rng() < 0.6 ? mkStyle('court') : randomStyle(), s0: R(0, 500) });
+  // masons polishing the last marble on the plinth and terrace steps
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; const r = 58 + R(0, 10); const [x, z] = W(Math.cos(a) * r, Math.sin(a) * r); addIdler(x, z, { ceil: 12, pose: 7, style: mkStyle('worker'), rate: R(1.5, 2.4) }); }
+  for (let i = 0; i < 10; i++) { const [x, z] = W(R(-12, 12), R(81, 93)); addIdler(x, z, { ceil: 6, pose: 7, style: mkStyle('worker') }); }
+  // gardeners in the beds
+  for (let i = 0; i < 18; i++) { const [x, z] = W(pick([-1, 1]) * R(24, 150), 180 + pick([-1, 1]) * R(20, 80)); addIdler(x, z, { ceil: 2, pose: 4, style: mkStyle('worker'), rate: R(0.8, 1.4) }); }
+  // water carriers (bhishti) along the channel walks
+  for (let i = 0; i < 8; i++) addWalker(gardenPaths[i % 2], { ceil: 3, speed: 0.7, extra: 'skin', style: mkStyle('worker') });
+  // craftsmen on the gate scaffolding
+  for (const [x, y, z] of SCAFFOLD_DECKS) addIdler(x + R(-0.5, 0.5), z - 0.6, { y, h: Math.PI, pose: rng() < 0.6 ? 3 : 7, style: mkStyle('worker'), rate: R(1.6, 2.4) });
+  // forecourt crowd watching the procession
+  for (let i = 0; i < 40; i++) { const x = R(-70, 70), z = pick([R(72, 75.5), R(86.5, 90)]); if (Math.abs(x) < 6 && z < 76) continue; addIdler(x, z, { h: z < 80 ? 0 : Math.PI, pose: 1, ceil: 3, style: rng() < 0.3 ? mkStyle('court') : randomStyle() }); }
+  // fort guards on the walls
+  for (let i = 0; i < 14; i++) {
+    const a0 = (150 - i * 9) * Math.PI / 180, a1 = a0 - 0.12;
+    const p0 = [FORT_C[0] + Math.cos(a0) * (FORT_R - 1.5), FORT_C[1] + Math.sin(a0) * (FORT_R - 1.5)], p1 = [FORT_C[0] + Math.cos(a1) * (FORT_R - 1.5), FORT_C[1] + Math.sin(a1) * (FORT_R - 1.5)];
+    if (!inIsland(...p0) || !inIsland(...p1)) continue;
+    addWalker([p0, p1], { ceil: 17, speed: 0.5, style: mkStyle('soldier'), lat: 0 });
+  }
+  // rooftop life: kite flyers and others
+  rng = mulberry32(99);
+  ROOF_SPOTS.forEach(([x, y, z], n) => {
+    const r = rng();
+    if (r < 0.32) {
+      const st = rng() < 0.3 ? mkStyle('woman') : mkStyle('man');
+      const kx = x - R(12, 24), ky = y + R(18, 34), kz = z + R(-8, 8);
+      addIdler(x, z, { y, h: Math.atan2(kx - x, kz - z), pose: 5, style: st, rate: R(0.8, 1.4) });
+      KITES.push({ ax: x, ay: y + 2.9, az: z, kx, ky, kz, ph: R(0, TAU), col: pick(['#e8302c', '#f0d040', '#2e8a58', '#e8558c', '#2e5fbe', '#f2efe6', '#ef8a1e', '#7a3a9a'].map(lin)), col2: pick(['#f2efe6', '#2a2420', '#e8302c', '#f0d040'].map(lin)) });
+    } else if (r < 0.6) addIdler(x + R(-1, 1), z + R(-1, 1), { y, pose: rng() < 0.5 ? 1 : 6, style: rng() < 0.6 ? mkStyle('woman') : mkStyle('man') });
+  });
+  // a few extra kites flown from the ghats and the far bank
+  for (let i = 0; i < 8; i++) { const x = R(-100, 120), z = R(108, 126), y = groundY(x, z, 3); addIdler(x, z, { y, pose: 5, h: -Math.PI / 2 }); KITES.push({ ax: x, ay: y + 2.9, az: z, kx: x - R(14, 24), ky: y + R(18, 30), kz: z + R(-6, 6), ph: R(0, TAU), col: pick(['#e8302c', '#f0d040', '#2e8a58', '#e8558c'].map(lin)), col2: lin('#f2efe6') }); }
+
+  // ---------- river traffic
+  const sRoyal = nearestS(40, 147);
+  BOATS.push({ kind: 'royal', geo: boatGeo(52, 14, 'royal'), s0: sRoyal, v: -1.1, lat: -2, oars: 7 });
+  const fronts = [[-60, 145, 1.6, 4], [110, 132, -1.8, -4], [160, 80, 1.2, 3], [10, 148, 2.2, -5], [-100, 144, -1.4, 3], [172, -10, -1.6, -3], [150, -110, 1.4, 4], [-20, -142, -1.2, 2], [60, -141, 1.0, -4]];
+  const kinds = ['ferry', 'cargo', 'fish', 'fish', 'ferry', 'fish', 'cargo', 'fish', 'ferry'];
+  fronts.forEach(([x, z, v, lat], n) => BOATS.push({ kind: kinds[n], geo: null, s0: nearestS(x, z), v: kinds[n] === 'fish' ? v * 0.25 : v, lat }));
+  for (let i = 0; i < 6; i++) BOATS.push({ kind: 'fish', geo: null, s0: R(150, RIV_LEN - 80), v: R(-0.4, 0.4), lat: R(-6, 6) });
+  const gFerry = boatGeo(26, 9, 'ferry'), gCargo = boatGeo(26, 9, 'cargo'), gFish = boatGeo(14, 5, 'fish');
+  for (const b of BOATS) {
+    b.geo = b.geo || (b.kind === 'ferry' ? gFerry : b.kind === 'cargo' ? gCargo : gFish);
+    b.mesh = new THREE.Mesh(b.geo, modelMat); b.mesh.scale.setScalar(0.5); b.mesh.castShadow = b.mesh.receiveShadow = true; scene.add(b.mesh);
+    b.crew = [];
+    const nc = b.kind === 'ferry' ? 7 : b.kind === 'cargo' ? 2 : b.kind === 'fish' ? 1 : 3;
+    for (let i = 0; i < nc; i++) b.crew.push({ st: b.kind === 'royal' && i === 0 ? mkStyle('court') : randomStyle(), lz: b.kind === 'ferry' ? -4 + i * 1.3 : 0, lx: b.kind === 'ferry' ? (i % 2 ? 0.8 : -0.8) : 0 });
+    b.rowers = []; if (b.kind === 'royal') for (let i = 0; i < 14; i++) b.rowers.push(mkStyle('worker'));
+  }
+
+  // ---------- birds
+  for (let i = 0; i < 46; i++) BIRDS.push({ fl: 0, r: R(-7, 7), y: R(-4, 4), th: R(-0.5, 0.5), ph: R(0, TAU), col: rng() < 0.85 ? lin('#3cae3c') : lin('#7ac83a') });
+  for (let i = 0; i < 70; i++) BIRDS.push({ fl: 1, r: R(-9, 9), y: R(-5, 5), th: R(-0.6, 0.6), ph: R(0, TAU), col: rng() < 0.75 ? lin('#8a8e9c') : lin('#e8e6e0') });
+  for (let i = 0; i < 26; i++) BIRDS.push({ fl: 2, r: R(-8, 8), y: R(-4, 4), th: R(-0.5, 0.5), ph: R(0, TAU), col: rng() < 0.8 ? lin('#8a8e9c') : lin('#d8d6d0') });
+  for (let i = 0; i < 5; i++) BIRDS.push({ fl: 3, r: R(60, 110), y: R(85, 105), th: R(0, TAU), ph: R(0, TAU), col: lin('#3a302a') });
+
+  // ---------- smoke
+  rng = mulberry32(31);
+  const smokeSrc = SMOKE_SRC.filter(() => rng() < 0.75).slice(0, 60);
+  for (const s of smokeSrc) for (let i = 0; i < 12; i++) SMOKE.push({ x: s[0], y: s[1], z: s[2], i, n: 12, T: R(7, 10), ph: R(0, 1), sz: R(0.8, 1.3) });
+}
+
+// ---------------------------------------------------------------- per-frame drawing
+function legSet(x, y, z, h, pts, len, th, ph, amp, col) {
+  pts.forEach(([lx, lz, o], n) => limb(x, y, z, h, lx, len, lz, th, len, th, Math.sin(ph + o) * amp, col));
+}
+const C_ELE = lin('#968e88'), C_HORSE = lin('#5a3a26'), C_HORSEW = lin('#e2dcd2'), C_CAMEL = lin('#c49a62'), C_BULL = lin('#e2dcd0');
+function drawProcession(t) {
+  for (const p of PROC) {
+    const s = p.s0 + p.sp * t;
+    const [x0, z0, h] = polyAt(p.path.pts, clamp(s, 0, p.path.L));
+    const x = x0 + Math.cos(h) * p.lat, z = z0 - Math.sin(h) * p.lat;
+    const y = groundY(x, z, 3);
+    const ph = s * 2.4;
+    if (p.type === 'elephant') {
+      const bob = Math.abs(Math.sin(ph)) * 0.12;
+      placeModel(p.mesh, x, y + 0.35 + bob, z, h, 0, Math.sin(ph) * 0.02);
+      legSet(x, y, z, h, [[1.15, 2.5, 0], [-1.15, 2.5, Math.PI], [1.15, -2.4, Math.PI], [-1.15, -2.4, 0]], 3.0, 1.45, ph, 0.32, C_ELE);
+      person(lwx(x, h, 0, 3.4), y + 6.4 + bob, lwz(z, h, 0, 3.4), h, p.rider[0], 6, ph);
+      person(lwx(x, h, 0.6, -0.5), y + 7.2 + bob, lwz(z, h, 0.6, -0.5), h, p.rider[1], 6, ph);
+      if (p !== PROC[0]) person(lwx(x, h, -0.6, -0.5), y + 7.2 + bob, lwz(z, h, -0.6, -0.5), h, p.rider[2], 6, ph);
+      else { box(lwx(x, h, 0, -4.6), y + 9.5, lwz(z, h, 0, -4.6), 0.12, 6, 0.12, h, C_WOOD); boxR(lwx(x, h, 0, -4.6), y + 12.2, lwz(z, h, 0, -4.6), 0.08, 1.4, 2.4, h, Math.sin(t * 3) * 0.15, lin('#2f8a4a')); }
+    } else if (p.type === 'horse') {
+      const bob = Math.abs(Math.sin(ph * 1.2)) * 0.1;
+      placeModel(p.mesh, x, y + 0.2 + bob, z, h);
+      legSet(x, y, z, h, [[0.55, 1.7, 0], [-0.55, 1.7, Math.PI], [0.55, -1.6, Math.PI], [-0.55, -1.6, 0]], 2.7, 0.5, ph * 1.2, 0.4, p.mesh.geometry === undefined ? C_HORSE : C_HORSE);
+      person(x, y + 4.5 + bob, z, h, p.st, 6, ph, p.banner ? 'banner' : undefined);
+    } else {
+      person(x, y, z, h, p.st, 0, ph * 1.4, p.extra);
+    }
+  }
+}
+function drawCaravans(t) {
+  for (const c of CARAVANS) {
+    let s = c.s0 + c.sp * t;
+    s = ((s % c.path.L) + c.path.L) % c.path.L;
+    if (c.type === 'cart') { s = c.s0 + c.sp * t; s = ((s % (2 * c.path.L)) + 2 * c.path.L) % (2 * c.path.L); }
+    let back = false; if (c.type === 'cart' && s > c.path.L) { s = 2 * c.path.L - s; back = true; }
+    const [x, z, hh] = polyAt(c.path.pts, s);
+    const h = back ? hh + Math.PI : hh;
+    const y = groundY(x, z, 3);
+    const ph = s * 2.2;
+    if (c.type === 'camel') {
+      placeModel(c.mesh, x, y + 0.3 + Math.abs(Math.sin(ph)) * 0.1, z, h);
+      legSet(x, y, z, h, [[0.6, 2.0, 0], [-0.6, 2.0, Math.PI], [0.6, -1.9, Math.PI], [-0.6, -1.9, 0]], 3.9, 0.5, ph, 0.38, C_CAMEL);
+      if (c.ridden) person(x, y + 7.0, z, h, c.st, 6, ph);
+      else { box(x - Math.cos(h) * 1.4, y + 5.6, z + Math.sin(h) * 1.4, 0.9, 1.0, 1.6, h, lin('#d8be72')); box(x + Math.cos(h) * 1.4, y + 5.6, z - Math.sin(h) * 1.4, 0.9, 1.0, 1.6, h, lin('#b8643c')); }
+    } else {
+      for (let k = 0; k < 2; k++) {
+        const lx = k ? 0.95 : -0.95;
+        placeModel(c.meshes[k], lwx(x, h, lx, 3.4), y + 0.35, lwz(z, h, lx, 3.4), h);
+        legSet(lwx(x, h, lx, 3.4), y, lwz(z, h, lx, 3.4), h, [[0.5, 1.6, k * 1.2], [-0.5, 1.6, Math.PI + k * 1.2], [0.5, -1.6, Math.PI + k * 1.2], [-0.5, -1.6, k * 1.2]], 2.4, 0.45, ph, 0.35, C_BULL);
+      }
+      box(lwx(x, h, 0, 1.2), y + 1.6, lwz(z, h, 0, 1.2), 0.25, 0.25, 4.2, h, C_WOOD);
+      box(lwx(x, h, 0, -1.4), y + 1.7, lwz(z, h, 0, -1.4), 2.6, 0.3, 3.4, h, C_WOOD);
+      box(lwx(x, h, 0, -1.6), y + 2.5, lwz(z, h, 0, -1.6), 2.2, 1.2, 2.6, h, c.load);
+      for (const sd of [-1, 1]) for (let q = 0; q < 2; q++) boxE(lwx(x, h, sd * 1.45, -1.4), y + 1.2, lwz(z, h, sd * 1.45, -1.4), 0.2, 2.3, 0.35, ph * 0.9 + q * Math.PI / 2, h, 0, C_WOOD);
+      person(lwx(x, h, 0, 0.3), y + 1.6, lwz(z, h, 0, 0.3), h, c.st, 6, ph);
+    }
+  }
+}
+function drawBoats(t) {
+  const U = riverMat.uniforms.boats.value; let nb = 0;
+  for (const b of BOATS) {
+    let s = b.s0 + b.v * t;
+    const p = riverPos(s, b.lat);
+    const fwd = b.v >= 0 ? 1 : -1;
+    const fx = p.tx * fwd, fz = p.tz * fwd;
+    const h = Math.atan2(fx, fz);
+    const vis = inIsland(p.x, p.z) && islandQ(p.x, p.z) < 0.985;
+    b.mesh.visible = vis;
+    if (!vis) continue;
+    const bob = Math.sin(t * 1.7 + b.s0) * 0.07;
+    const y = WATER_Y - 0.55 + bob;
+    placeModel(b.mesh, p.x, y, p.z, h, Math.sin(t * 1.3 + b.s0) * 0.015, Math.sin(t * 1.1 + b.s0 * 2) * 0.025);
+    if (nb < MAX_BOATS) U[nb++].set(p.x, p.z, Math.atan2(fz, fx), b.kind === 'fish' ? 0.35 : Math.min(1.4, Math.abs(b.v) * 0.7));
+    const dy = y + 1.0;
+    if (b.kind === 'royal') {
+      const row = t * 2.2 + b.s0;
+      person(lwx(p.x, h, 0, -1), dy, lwz(p.z, h, 0, -1), h, b.crew[0].st, 6, t);
+      person(lwx(p.x, h, 1.2, -2.2), dy, lwz(p.z, h, 1.2, -2.2), h, b.crew[1].st, 1, t * 2);
+      person(lwx(p.x, h, 0, -11), dy + 1.2, lwz(p.z, h, 0, -11), h, b.crew[2].st, 0, t * 2);   // helmsman
+      b.rowers.forEach((st, i) => {
+        const sd = i % 2 ? 1 : -1, lz = 6 - Math.floor(i / 2) * 1.6 + (i < 4 ? 4 : 0) * 0;
+        const lzz = (Math.floor(i / 2) < 2) ? 9 - Math.floor(i / 2) * 1.6 : -5.5 - (Math.floor(i / 2) - 2) * 1.5;
+        person(lwx(p.x, h, sd * 2.1, lzz), dy - 0.2, lwz(p.z, h, sd * 2.1, lzz), h, st, 9, row * TAU * 0.25 * 4);
+        const sweep = Math.sin(row * TAU * 0.25 * 4) * 0.5;
+        boxE(lwx(p.x, h, sd * 4.2, lzz + sweep * 1.4), WATER_Y + 0.2, lwz(p.z, h, sd * 4.2, lzz + sweep * 1.4), 4.6, 0.14, 0.14, 0, h + sweep * sd * 0.5, sd * (0.32 + 0.15 * Math.cos(row * TAU)), C_WOOD);
+      });
+    } else if (b.kind === 'ferry') {
+      b.crew.forEach((c, i) => person(lwx(p.x, h, c.lx, c.lz), dy - 0.3, lwz(p.z, h, c.lx, c.lz), h, c.st, i === 0 ? 1 : 6, t * 2 + i));
+      const pp = Math.sin(t * 1.4 + b.s0);
+      person(lwx(p.x, h, 0, -5.6), dy - 0.3, lwz(p.z, h, 0, -5.6), h, b.crew[0].st, 9, t * 1.4);
+      boxP(lwx(p.x, h, 0.6, -6.2), dy + 0.6, lwz(p.z, h, 0.6, -6.2), 0.12, 8, 0.12, h, -0.35 + pp * 0.15, C_BAMBOO);
+    } else if (b.kind === 'cargo') {
+      person(lwx(p.x, h, 0, -5.4), dy - 0.3, lwz(p.z, h, 0, -5.4), h, b.crew[0].st, 9, t * 1.6);
+      boxP(lwx(p.x, h, 0.6, -6.0), dy + 0.6, lwz(p.z, h, 0.6, -6.0), 0.12, 8, 0.12, h, -0.3 + Math.sin(t * 1.6) * 0.18, C_BAMBOO);
+      person(lwx(p.x, h, 0, 4), dy - 0.3, lwz(p.z, h, 0, 4), h, b.crew[1].st, 6, t);
+    } else {
+      const pp = Math.sin(t * 1.1 + b.s0 * 3);
+      person(lwx(p.x, h, 0, -1.6), dy - 0.4, lwz(p.z, h, 0, -1.6), h, b.crew[0].st, pp > 0 ? 3 : 1, t * 1.1 + b.s0);
+      boxP(lwx(p.x, h, 0.7, -1.2 + pp * 0.6), dy + 1.2, lwz(p.z, h, 0.7, -1.2 + pp * 0.6), 0.1, 7, 0.1, h, -0.5 + pp * 0.25, C_BAMBOO);
+    }
+  }
+  for (let i = nb; i < MAX_BOATS; i++) U[i].set(0, 0, 0, 0);
+}
+function drawBirds(t) {
+  const domeC = [0, -84];
+  for (const b of BIRDS) {
+    let x, y, z, h, flap;
+    if (b.fl === 3) {   // soaring black kites
+      const th = b.th + t * 0.12;
+      x = domeC[0] + Math.cos(th) * b.r; z = domeC[1] + Math.sin(th) * b.r; y = b.y + Math.sin(t * 0.3 + b.ph) * 3;
+      h = Math.atan2(-Math.sin(th), Math.cos(th)); flap = 0.15 + Math.sin(t * 0.8 + b.ph) * 0.05;
+      box(x, y, z, 0.5, 0.35, 1.2, h, b.col);
+      boxR(lwx(x, h, 1.2, 0), y + Math.sin(flap) * 0.6, lwz(z, h, 1.2, 0), 2.2, 0.08, 0.7, h, flap, b.col);
+      boxR(lwx(x, h, -1.2, 0), y + Math.sin(flap) * 0.6, lwz(z, h, -1.2, 0), 2.2, 0.08, 0.7, h, -flap, b.col);
+      continue;
+    }
+    const F = [{ R: 40, Y: 66, w: 0.42 }, { R: 54, Y: 50, w: -0.3 }, { R: 30, Y: 80, w: 0.55 }][b.fl];
+    const th = F.w * t + b.th + Math.sin(t * 0.7 + b.ph) * 0.05;
+    const rr = F.R + b.r + Math.sin(t * 0.9 + b.ph) * 1.5;
+    x = domeC[0] + Math.cos(th) * rr * 1.1; z = domeC[1] + Math.sin(th) * rr;
+    y = F.Y + b.y + Math.sin(t * 1.3 + b.ph + th * 2) * 2.2;
+    const dx = -Math.sin(th) * Math.sign(F.w), dz = Math.cos(th) * Math.sign(F.w);
+    h = Math.atan2(dx, dz);
+    flap = Math.sin(t * (b.fl === 0 ? 16 : 12) + b.ph * 5) * 0.75;
+    const sc = b.fl === 0 ? 1.0 : 1.15;
+    box(x, y, z, 0.42 * sc, 0.38 * sc, 1.0 * sc, h, b.col);
+    boxR(lwx(x, h, 0.62 * sc, 0), y + Math.sin(flap) * 0.35, lwz(z, h, 0.62 * sc, 0), 1.0 * sc, 0.08, 0.5 * sc, h, flap, b.col);
+    boxR(lwx(x, h, -0.62 * sc, 0), y + Math.sin(flap) * 0.35, lwz(z, h, -0.62 * sc, 0), 1.0 * sc, 0.08, 0.5 * sc, h, -flap, b.col);
+    if (b.fl === 0) box(lwx(x, h, 0, 0.62), y, lwz(z, h, 0, 0.62), 0.22, 0.2, 0.25, h, lin('#d8402a'));
+  }
+}
+const kiteLinePos = new Float32Array(200 * 12 * 6);
+const kiteLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x3a2e28, transparent: true, opacity: 0.45 }));
+kiteLines.geometry.setAttribute('position', new THREE.BufferAttribute(kiteLinePos, 3));
+kiteLines.frustumCulled = false;
+scene.add(kiteLines);
+function drawKites(t) {
+  let nl = 0;
+  for (const k of KITES) {
+    const sx = Math.sin(t * 0.9 + k.ph) * 2.6 + Math.sin(t * 2.3 + k.ph * 2) * 0.8;
+    const sy = Math.sin(t * 1.3 + k.ph * 1.7) * 1.6;
+    const sz = Math.cos(t * 0.7 + k.ph) * 2.4;
+    const x = k.kx + sx, y = k.ky + sy, z = k.kz + sz;
+    const h = Math.atan2(k.ax - x, k.az - z);
+    const roll = Math.PI / 4 + Math.sin(t * 2.1 + k.ph) * 0.25;
+    boxE(x, y, z, 2.3, 2.3, 0.1, -0.5, h, roll, k.col);
+    boxE(x + Math.sin(h) * 0.06, y, z + Math.cos(h) * 0.06, 1.1, 1.1, 0.11, -0.5, h, roll, k.col2);
+    for (let q = 1; q <= 3; q++) box(x - Math.sin(h) * 0.2 * q + Math.sin(t * 3 + q + k.ph) * 0.25 * q, y - 1.5 - q * 0.7, z - Math.cos(h) * 0.2 * q, 0.35, 0.55, 0.08, h, k.col2);
+    // string with sag
+    const N = 12;
+    let px = k.ax, py = k.ay + 0.4, pz = k.az;
+    for (let i = 1; i <= N; i++) {
+      const u = i / N;
+      const qx = lerp(k.ax, x, u), qz = lerp(k.az, z, u), qy = lerp(k.ay + 0.4, y, u) - Math.sin(u * Math.PI) * 2.5;
+      kiteLinePos.set([px, py, pz, qx, qy, qz], nl * 6); nl++;
+      px = qx; py = qy; pz = qz;
+    }
+  }
+  kiteLines.geometry.setDrawRange(0, nl * 2);
+  kiteLines.geometry.attributes.position.needsUpdate = true;
+}
+const C_DROP = [1.6, 1.75, 1.9];
+function drawFountains(t) {
+  FOUNTAINS.forEach(([x, y, z, s], n) => {
+    const H = 2.2 * s, N = 16;
+    for (let i = 0; i < N; i++) {
+      const a = fract(t * 0.9 + i / N + n * 0.137);
+      const ang = (i * 2.399 + n) % TAU, spread = 0.35 * s;
+      const yy = y + 4 * H * a * (1 - a);
+      const r = spread * a * 1.6;
+      box(x + Math.cos(ang) * r, yy, z + Math.sin(ang) * r, 0.16, 0.26, 0.16, 0, C_DROP);
+    }
+    box(x, y + H * 0.5, z, 0.09, H, 0.09, 0, [1.3, 1.45, 1.6]);
+  });
+}
+
+// ---- 08c_fx.js
+// ============================================================================
+//  Life III — smoke, flags, river mist, waterfall, and the per-frame driver
+// ============================================================================
+// ---------- soft billboard particles (smoke, mist puffs, spray)
+const PUFF_CAP = 3000;
+const puffGeo = new THREE.InstancedBufferGeometry();
+puffGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
+puffGeo.setIndex([0, 1, 2, 0, 2, 3]);
+const puffOff = new THREE.InstancedBufferAttribute(new Float32Array(PUFF_CAP * 4), 4);   // xyz + size
+const puffCol = new THREE.InstancedBufferAttribute(new Float32Array(PUFF_CAP * 4), 4);   // rgb + alpha
+puffGeo.setAttribute('ioff', puffOff); puffGeo.setAttribute('icol', puffCol);
+const puffMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { fogCol: { value: FOG_COL } },
+  vertexShader: `attribute vec4 ioff; attribute vec4 icol; varying vec2 vUv; varying vec4 vCol; varying float vDist;
+void main(){ vUv = position.xy + 0.5; vCol = icol;
+  vec4 mv = viewMatrix * vec4(ioff.xyz, 1.0); mv.xy += position.xy * ioff.w; vDist = -mv.z;
+  gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec2 vUv; varying vec4 vCol; varying float vDist; uniform vec3 fogCol;
+${GLSL_NOISE}
+void main(){ vec2 q = vUv - 0.5; float r = length(q) * 2.0;
+  float n = vn(vUv * 3.0 + vCol.a * 13.0);
+  float a = smoothstep(1.0, 0.25, r + (n - 0.5) * 0.5) * vCol.a;
+  if (a < 0.003) discard;
+  vec3 c = mix(vCol.rgb, fogCol, smoothstep(700.0, 2600.0, vDist) * 0.8);
+  gl_FragColor = vec4(c, a); }`,
+});
+const puffs = new THREE.Mesh(puffGeo, puffMat);
+puffs.frustumCulled = false; puffs.renderOrder = 5;
+scene.add(puffs);
+REFL_HIDE.push(puffs);
+let NP = 0;
+function puff(x, y, z, size, r, g, b, a) {
+  if (NP >= PUFF_CAP) return;
+  puffOff.array.set([x, y, z, size], NP * 4); puffCol.array.set([r, g, b, a], NP * 4); NP++;
+}
+function drawSmoke(t) {
+  for (const s of SMOKE) {
+    const a = fract(t / s.T + s.i / s.n + s.ph);
+    const rise = a * 16, drift = a * a * 9;
+    const x = s.x - drift + Math.sin(a * 6 + s.ph * 9) * 0.6, z = s.z + Math.cos(a * 5 + s.ph * 7) * 0.5 - drift * 0.25;
+    const alpha = Math.pow(1 - a, 1.5) * smooth(0, 0.08, a) * 0.55;
+    const sz = (1.1 + a * 5.5) * s.sz;
+    const lit = 0.75 + 0.25 * a;
+    puff(x, s.y + rise, z, sz, 0.78 * lit, 0.72 * lit, 0.68 * lit, alpha);
+  }
+}
+
+// ---------- flags (cloth waving in a vertex shader)
+const flagMats = [];
+function makeFlags() {
+  const geo = new THREE.PlaneGeometry(4.8, 2.9, 12, 6); geo.translate(-2.4, -1.45, 0);
+  for (const [x, y, z, ci] of FLAGS) {
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...FLAG_COLS[ci]), roughness: 0.9, side: THREE.DoubleSide });
+    const u = { value: 0 };
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.time = u;
+      sh.vertexShader = 'uniform float time;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+float k = -position.x / 4.8;
+transformed.z += sin(position.x * 2.2 + time * 7.0 + ${(x * 0.37).toFixed(2)}) * 0.35 * k + sin(position.x * 4.1 + position.y * 2.0 + time * 11.0) * 0.08 * k;
+transformed.y += sin(position.x * 1.5 + time * 5.0) * 0.1 * k;`);
+    };
+    m.customProgramCacheKey = () => 'flag';
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = 0.35;     // wind from the east
+    mesh.castShadow = true;
+    scene.add(mesh);
+    flagMats.push(u);
+  }
+}
+
+// ---------- mist over the Yamuna
+let mistMat;
+function makeMist() {
+  const pts = RIV.filter((r, i) => i % 4 === 0 && islandQ(r.x, r.z) < 0.93);
+  const layers = [[WATER_Y + 0.8, 1.0], [WATER_Y + 3.2, 0.7], [WATER_Y + 6.5, 0.45]];
+  const pos = [], uv = [], idx = [];
+  let base = 0;
+  for (const [yy, a] of layers) {
+    for (let i = 0; i < pts.length; i++) {
+      const r = pts[i], w = r.hw + 10;
+      pos.push(r.x + r.tz * w, yy, r.z - r.tx * w, r.x - r.tz * w, yy, r.z + r.tx * w);
+      const endF = Math.min(1, i / 12, (pts.length - 1 - i) / 12);
+      uv.push(0, a * endF, 1, a * endF);
+      if (i > 0) { const b = base + (i - 1) * 2; idx.push(b, b + 1, b + 3, b, b + 3, b + 2); }
+    }
+    base += pts.length * 2;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  mistMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { time: { value: 0 }, sunDir: { value: SUN_DIR } },
+    vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vW; uniform float time;
+${GLSL_NOISE}
+void main(){
+  float edge = smoothstep(0.0, 0.3, vUv.x) * smoothstep(1.0, 0.7, vUv.x);
+  vec2 p = vW.xz * 0.022 + vec2(-time * 0.035, time * 0.012) + vUv.y * 3.0;
+  float n = fbm2(p) * 0.7 + fbm2(p * 2.7 - time * 0.02) * 0.4;
+  float a = smoothstep(0.55, 1.0, n) * edge * vUv.y * 0.22;
+  vec3 col = vec3(1.25, 1.02, 0.86);
+  gl_FragColor = vec4(col, a);
+}`,
+  });
+  const m = new THREE.Mesh(g, mistMat); m.renderOrder = 4; m.frustumCulled = false;
+  scene.add(m); REFL_HIDE.push(m);
+  if (location.search.includes('nomist')) m.visible = false;
+}
+
+// ---------- waterfall where the Yamuna pours off the island
+let fallMat, FALL = null;
+function makeWaterfall() {
+  let iExit = -1;
+  for (let i = RIV.length - 1; i > 0; i--) { const r = RIV[i]; if (inIsland(r.x, r.z)) { iExit = i; break; } }
+  if (iExit < 0) return;
+  const r = RIV[iExit];
+  const nx = -r.tz, nz = r.tx;
+  const W = r.hw * 2 + 4, NU = 24, NV = 48;
+  const pos = [], uv = [], idx = [];
+  for (let v = 0; v <= NV; v++) for (let u = 0; u <= NU; u++) {
+    const tau = v / NV * 7.5;
+    const lat = (u / NU - 0.5) * W * (1 + tau * 0.05);
+    const fwd = 2.5 * tau + 0.3;
+    const y = WATER_Y + 0.1 - 4.9 * tau * tau * 0.85;
+    pos.push(r.x + r.tx * fwd + nx * lat, y, r.z + r.tz * fwd + nz * lat);
+    uv.push(u / NU, v / NV);
+  }
+  for (let v = 0; v < NV; v++) for (let u = 0; u < NU; u++) { const a = v * (NU + 1) + u; idx.push(a, a + NU + 1, a + 1, a + 1, a + NU + 1, a + NU + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  fallMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec2 vUv; uniform float time;
+${GLSL_NOISE}
+void main(){
+  float streak = vn(vec2(vUv.x * 60.0, vUv.y * 6.0 - time * 3.5)) * 0.6 + vn(vec2(vUv.x * 140.0, vUv.y * 14.0 - time * 5.0)) * 0.5;
+  float side = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+  float fade = smoothstep(1.0, 0.35, vUv.y);
+  float a = clamp(0.45 + streak * 0.75, 0.0, 1.0) * side * fade * (0.9 - vUv.y * 0.3);
+  vec3 col = mix(vec3(0.55, 0.72, 0.72), vec3(1.4, 1.35, 1.25), streak * (0.6 + vUv.y * 0.5));
+  gl_FragColor = vec4(col, a);
+}`,
+  });
+  const m = new THREE.Mesh(g, fallMat); m.renderOrder = 3; m.frustumCulled = false;
+  scene.add(m); REFL_HIDE.push(m);
+  FALL = { x: r.x, z: r.z, tx: r.tx, tz: r.tz, nx, nz, W };
+}
+function drawFallSpray(t) {
+  if (!FALL) return;
+  for (let i = 0; i < 160; i++) {
+    const a = fract(t * 0.18 + i * 0.6180339);
+    const lat = (hash2(i, 3) - 0.5) * FALL.W * 1.1;
+    const tau = 0.4 + a * 6.5;
+    const fwd = 2.5 * tau + 1 + hash2(i, 9) * 3;
+    const y = WATER_Y - 4.2 * tau * tau * 0.85 - 2;
+    const x = FALL.x + FALL.tx * fwd + FALL.nx * lat, z = FALL.z + FALL.tz * fwd + FALL.nz * lat;
+    puff(x, y, z, 3 + a * 14, 1.1, 1.05, 1.0, (1 - a) * 0.22 * smooth(0, 0.1, a));
+  }
+  for (let i = 0; i < 30; i++) {
+    const a = fract(t * 0.25 + i * 0.381966);
+    const lat = (hash2(i, 5) - 0.5) * FALL.W;
+    const x = FALL.x + FALL.tx * (1 + a * 2) + FALL.nx * lat, z = FALL.z + FALL.tz * (1 + a * 2) + FALL.nz * lat;
+    puff(x, WATER_Y + 0.6 + a * 2.5, z, 2 + a * 3, 1.15, 1.1, 1.05, (1 - a) * 0.25);
+  }
+}
+
+// ---------- the per-frame driver
+function initLife() {
+  setupLife();
+  makeFlags(); makeMist(); makeWaterfall();
+  // ripple rings: washermen and fountain basins
+  const rr = riverMat.uniforms.rings.value; let n = 0;
+  for (const [gx, gz] of GHAT_SPOTS) if (n < MAX_RINGS) rr[n++].set(gx + 0.5, gz + 0.5, hash2(gx, gz) * 6, 0.6);
+  const gr = gardenMat.uniforms.rings.value; n = 0;
+  for (const [x, , z, s] of FOUNTAINS) if (n < MAX_RINGS) gr[n++].set(x, z, n * 1.7, 0.5 * s);
+  UPDATERS.push((t) => {
+    NB = 0; NP = 0;
+    drawWalkers(t); drawIdlers(t); drawProcession(t); drawCaravans(t); drawBoats(t);
+    drawBirds(t); drawKites(t); drawFountains(t);
+    drawSmoke(t); drawFallSpray(t);
+    boxes.count = NB;
+    boxes.instanceMatrix.needsUpdate = true; boxes.instanceColor.needsUpdate = true;
+    puffGeo.instanceCount = NP; puffOff.needsUpdate = true; puffCol.needsUpdate = true;
+    for (const u of flagMats) u.value = t;
+    if (mistMat) mistMat.uniforms.time.value = t;
+    if (fallMat) fallMat.uniforms.time.value = t;
+  });
+}
+
+// ---- 09_main.js
+// ============================================================================
+//  Assemble, light, camera, post — and the deterministic renderAt(t)
+// ============================================================================
+const tBuild0 = performance.now();
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+document.body.appendChild(renderer.domElement);
+{
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  window.__gpuInfo = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+}
+
+// ---------------------------------------------------------------- build the world
+buildIsland();
+carveRiver();
+if (typeof buildFort === 'function') buildFort();
+if (typeof buildCity === 'function') buildCity();
+buildTajComplex();
+if (typeof afterBuild === 'function') afterBuild();
+
+const matMerged = voxelMaterial('merged', { bevelW: 0.14, bevelK: 0.85 });
+const matFine = voxelMaterial('merged', { bevelW: 0.14, bevelK: 0.55, pixA: 0.10, pixB: 0.32, edge: 0.05 });
+const geoMain = meshGrid(G, { skipDown: false });
+const meshMain = new THREE.Mesh(geoMain, matMerged);
+meshMain.position.set(G.ox, G.oy, G.oz);
+meshMain.castShadow = meshMain.receiveShadow = true;
+scene.add(meshMain);
+const geoFine = meshGrid(F, { lowFreq: 0.06 });
+const meshFine = new THREE.Mesh(geoFine, matFine);
+meshFine.position.set(F.ox, F.oy, F.oz); meshFine.scale.setScalar(F.s);
+meshFine.castShadow = meshFine.receiveShadow = true;
+scene.add(meshFine);
+console.log('faces main', geoMain.userData.faces, 'fine', geoFine.userData.faces);
+
+// ---------------------------------------------------------------- water surfaces
+const riverRefl = makeReflector(WATER_Y, 0.5);
+const gardenRefl = makeReflector(0.9, 0.5);
+const riverCells = [];
+for (let k = 0; k < G.nz; k++) for (let i = 0; i < G.nx; i++) {
+  const c = k * G.nx + i;
+  if (rIdx[c] < 0 || rDist[c] > RIV[rIdx[c]].hw + 8) continue;
+  const x = G.wx(i), z = G.wz(k);
+  if (!inIsland(x, z)) continue;
+  let top = -999;
+  for (let j = GJ0 + 2; j >= 0; j--) if (G.get(i, j, k)) { top = G.oy + j + 1; break; }
+  if (top < WATER_Y && top > -60) riverCells.push([G.ox + i, G.oz + k, G.ox + i + 1, G.oz + k + 1]);
+}
+const riverMat = waterMaterial(riverRefl, { deep: '#2a5a52', refl: 0.11, wave: 0.11 });
+const riverMesh = new THREE.Mesh(quadsGeometry(riverCells, WATER_Y), riverMat);
+riverMesh.receiveShadow = false;
+scene.add(riverMesh);
+const gardenCells = [];
+for (let lz = 80.5; lz < 280; lz++) for (let lx = -165.5; lx < 166; lx++) {
+  const ax = Math.abs(lx), agz = Math.abs(lz - 180);
+  const pool = ax < 11 && agz < 11, chNS = ax < 6 && lz >= 96 && lz < 264 && !(ax < 14 && agz < 14), chEW = agz < 4 && ax >= 14 && ax < 156;
+  if (pool || chNS || chEW) gardenCells.push([toWX(lx - 0.5), toWZ(lz - 0.5), toWX(lx + 0.5), toWZ(lz + 0.5)]);
+}
+const gardenMat = waterMaterial(gardenRefl, { deep: '#0f2a33', refl: 0.62, wave: 0.035, foam: 0.6 });
+const gardenWater = new THREE.Mesh(quadsGeometry(gardenCells, 0.9), gardenMat);
+scene.add(gardenWater);
+if (typeof initLife === 'function') initLife();
+
+// ---------------------------------------------------------------- light & atmosphere
+const sky = makeSky();
+scene.add(sky);
+scene.fog = new THREE.Fog(FOG_COL, 700, 2600);
+const sun = new THREE.DirectionalLight(SUN_COL, 6.2);
+sun.position.copy(SUN_DIR).multiplyScalar(700);
+sun.target.position.set(0, 0, 0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(8192, 8192);
+Object.assign(sun.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 100, far: 1500 });
+sun.shadow.bias = -0.00025;
+sun.shadow.normalBias = 0.25;
+sun.shadow.radius = 2;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(new THREE.Color(0.52, 0.66, 1.0), new THREE.Color(0.55, 0.40, 0.30), 0.22);
+scene.add(hemi);
+{ // image-based ambient from the sky itself
+  const pm = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(makeSky());
+  const env = pm.fromScene(envScene, 0.02, 1, 5000);
+  scene.environment = env.texture;
+  scene.environmentIntensity = 0.42;
+}
+
+// ---------------------------------------------------------------- camera
+const camera = new THREE.PerspectiveCamera(30, 16 / 9, 5, 6000);
+const camTarget = new THREE.Vector3();
+function cameraAt(t) {
+  const u = clamp(t / DURATION, 0, 1);
+  const e = 0.4 * u + 0.6 * (u * u * (3 - 2 * u));
+  const az = THREE.MathUtils.degToRad(lerp(-14, 11, e));
+  const el = THREE.MathUtils.degToRad(lerp(30, 23, e));
+  const dist = lerp(700, 380, e);
+  camTarget.set(lerp(-4, 0, e), lerp(-30, 21, e), lerp(4, -72, e));
+  camera.position.set(camTarget.x + dist * Math.sin(az) * Math.cos(el), camTarget.y + dist * Math.sin(el), camTarget.z + dist * Math.cos(az) * Math.cos(el));
+  camera.lookAt(camTarget);
+  const cq = new URLSearchParams(location.search).get('cam');
+  if (cq) { const v = cq.split(',').map(Number); camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); if (v[6]) { camera.fov = v[6]; camera.updateProjectionMatrix(); } }
+  camera.updateMatrixWorld();
+}
+
+// ---------------------------------------------------------------- post
+const rtMain = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rtMain);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.55, 1.15);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+void main(){
+  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  vec2 q = vUv - 0.5; q.x *= 1.25;
+  float vig = 1.0 - smoothstep(0.35, 0.95, length(q)) * 0.38;
+  c *= vig;
+  c = mix(c, c * vec3(1.03, 1.0, 0.95), 0.6);
+  gl_FragColor = vec4(c, 1.0);
+}`,
+});
+composer.addPass(grade);
+
+function resize() {
+  const W = window.innerWidth, H = window.innerHeight;
+  let w = W, h = Math.round(W * 9 / 16);
+  if (h > H) { h = H; w = Math.round(H * 16 / 9); }
+  const dpr = CAPTURE ? window.devicePixelRatio : Math.min(window.devicePixelRatio, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(dpr);
+  composer.setSize(w, h);
+  renderer.domElement.style.left = ((W - w) / 2) + 'px';
+  renderer.domElement.style.top = ((H - h) / 2) + 'px';
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------------------------------------------------------------- deterministic frame
+function renderAt(t) {
+  t = clamp(t, 0, DURATION);
+  cameraAt(t);
+  sky.material.uniforms.time.value = t;
+  riverMat.uniforms.time.value = t;
+  gardenMat.uniforms.time.value = t;
+  for (const f of UPDATERS) f(t);
+  renderer.shadowMap.needsUpdate = true;
+  const hide = [riverMesh, gardenWater, ...REFL_HIDE];
+  riverRefl.update(renderer, scene, camera, hide);
+  gardenRefl.update(renderer, scene, camera, hide);
+  composer.render();
+}
+window.renderAt = renderAt;
+renderAt(0);
+console.log('build+first frame', ((performance.now() - tBuild0) / 1000).toFixed(2) + 's');
+window.__ready = true;
+if (!CAPTURE) {
+  const t0 = performance.now();
+  const loop = () => { renderAt(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+
+</script>
+</body>
+</html>

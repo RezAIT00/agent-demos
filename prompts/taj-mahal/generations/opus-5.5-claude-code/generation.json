@@ -1,0 +1,49 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "date": "2026-12-01",
+  "harness": "Claude Code 2.1.331 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-opus-5-5",
+  "model_reported": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "fast_mode": false,
+  "build_time_minutes": 83,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-01T19:45:14Z",
+    "output_limit_auto_continue": "2026-12-01T20:12:44Z",
+    "final_reply": "2026-12-01T21:08:37Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": "0.170.0",
+  "renderer": "the agent's own voxel engine on three.js WebGL: two face-culled voxel grids (440 x 225 x 364 at 1 unit for the city and island, 344 x 156 x 442 at 0.5 units for the Taj complex), about 1 million faces with baked per-vertex AO, rounded voxel edges done in a patched MeshStandardMaterial, an 8192 px PCF soft shadow map, PMREM sky lighting, planar reflections for the river and the garden pool, a half-float MSAA target, UnrealBloom, ACES and a vignette; everything that moves comes from one 60,000-instance InstancedMesh; each frame rendered at 2560x1440 and downscaled with Lanczos; captured with playwright-core driving the local Edge through ANGLE (Direct3D 11) and piped into ffmpeg",
+  "render_seconds": 238,
+  "scene_stats": {
+    "people": 1250,
+    "havelis": 350,
+    "elephants": 5,
+    "paper_kites": 50,
+    "source_files": 12,
+    "source_lines": 2912,
+    "html_bytes": 157507
+  },
+  "video": {
+    "file": "taj.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 24558688
+  },
+  "determinism": "rendering the same t in two separate browser sessions gave byte-identical PNGs (agent's check). At publishing time, frames 0, 210 and 419 were rendered again from the uploaded HTML with ?capture=1 (the page's capture mode, which stops its live loop) and compared with the video: PSNR 45, 40 and 39 dB, so the only differences were compression noise.",
+  "skills_loaded": [
+    "demo-taj (installed on the PC): the agent printed its SKILL.md with a shell command in its first minute and did not open its PROMPT.md, which is the same text as prompt.md. SKILL.md adds run steps: the output-folder naming, noting the start time, and reporting the build time"
+  ],
+  "follow_up_messages": [],
+  "automatic_messages": [
+    "Output token limit hit. Resume directly — no apology, no recap of what you were doing. Pick up mid-thought if that is where the cut happened. Break remaining work into smaller pieces."
+  ],
+  "not_in_repo": "render/node_modules (npm install in render/ restores it)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Paris 1888 demo prompt, and saved as the demo-taj skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" Nobody sent a follow-up. About 27 minutes in, the agent hit its output token limit and Claude Code sent its own automatic resume message (quoted above). The session log shows only Read, Bash, Write, Edit and TaskStop calls: no subagents, web search or Skill tool, and no access to the other generations' folders. Every assistant turn reports claude-opus-5-5. The agent reported about 1 h 20 min and about 15 rounds of render, inspect and fix; build_time_minutes is wall-clock from the prompt to the final reply. Three generations (Opus 5.5, GPT-6.2 Astra and GPT-6.2 Sol) started within a minute of each other on the same PC, so they shared the GPU. The agent's NOTES.md, source, render scripts, stills and video are copied unchanged, except that the local folder path in the NOTES.md render command is replaced with <this folder>."
+}

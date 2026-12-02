@@ -1,0 +1,56 @@
+{
+  "label": "Ergo 1.0 (OpenRouter, one-shot)",
+  "date": "2026-12-01",
+  "harness": "none: the OpenRouter chat completions API, called by a short Python script (harness/oneshot.py). The model had no tools, so this is a one-shot answer, not an agent run",
+  "model_requested": "amazon/ergo-1.0",
+  "model_reported": "amazon/ergo-1.0",
+  "provider_reported": "Amazon Bedrock",
+  "reasoning_effort": "xhigh",
+  "max_tokens": 131072,
+  "build_time_minutes": 10,
+  "build_time_note": "wall-clock from the build request to the repaired reply. The model itself generated for about 6 minutes (292.7 s for the build, about 60 s for the repair); the rest is the operator saving the files and running the model's capture script, which exposed the syntax error",
+  "timeline_utc": {
+    "agent_harness_refused": "2026-12-01T19:44:08Z",
+    "attempt_1_sent": "2026-12-01T19:55:01Z",
+    "attempt_1_declined": "2026-12-01T19:55:07Z",
+    "build_request_sent": "2026-12-01T19:55:33Z",
+    "build_reply_complete": "2026-12-01T20:00:24Z",
+    "repair_request_sent": "2026-12-01T20:04:34Z",
+    "repair_reply_complete": "2026-12-01T20:05:31Z",
+    "video_written": "2026-12-01T20:07:26Z"
+  },
+  "calls": [
+    {"step": "attempt 1 (declined, no files)", "prompt_tokens": 1415, "completion_tokens": 1151, "reasoning_tokens": 1085, "cost_usd": 0.0052, "seconds": 6.0},
+    {"step": "build", "prompt_tokens": 1470, "completion_tokens": 52185, "reasoning_tokens": 24180, "cost_usd": 0.1584, "seconds": 292.7},
+    {"step": "repair (error text only)", "prompt_tokens": 29668, "completion_tokens": 25162, "reasoning_tokens": 745, "cost_usd": 0.1108}
+  ],
+  "total_cost_usd": 0.27,
+  "system_note": "You have no tools in this session: you cannot create files, run commands, open a browser or look at images. The operator will save the files you write into the folder and then render taj.mp4, the stills and the ffprobe stats from your taj.html with the capture method the task describes, so do not stop or ask: build the work now in this one reply. Output the complete taj.html (and NOTES.md and a capture script if you like), each file in its own fenced code block with the file name on the line just before the block. Never abbreviate or leave placeholders.",
+  "follow_up_messages": [
+    "transcript/2-repair-feedback.txt: the capture failure and the `node --check` syntax error at `let seed = 0x1653a6ra >>> 0;`, with the request \"Reply with the complete corrected taj.html in one fenced code block, with the file name on the line just before it.\" No visual feedback or art direction."
+  ],
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": "0.170.0",
+  "renderer": "rounded unit voxels drawn with hardware instancing (static architecture in a few material batches, moving life in preallocated InstancedMesh buffers), a 4096 px shadow map, GTAO, soft bloom, exponential mist, a procedural sky and ACES, with a real planar reflection on the long pool; captured by the model's own capture.cjs (playwright-core 1.49.1 driving the local Edge through ANGLE Direct3D 11) at 2560x1440 and downscaled with Lanczos to 1280x720",
+  "render_seconds": 102,
+  "render_note": "the operator ran the model's capture.cjs unchanged. It wrote the video and the four stills, then crashed while writing render-report.json (ReferenceError: gpu is not defined), so the measured-render section it meant to append to NOTES.md is missing",
+  "scene_stats": {
+    "html_lines": 1195,
+    "html_bytes": 45804
+  },
+  "video": {
+    "file": "taj.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, CRF 17, faststart",
+    "audio": null,
+    "size_bytes": 5844567
+  },
+  "determinism": "not checked by the model, which could not run code",
+  "skills_loaded": [],
+  "not_in_repo": "node_modules (npm install restores it)",
+  "notes": "The repo owner asked for amazon/ergo-1.0 on OpenRouter at xhigh (\"extra high\") alongside the other three. OpenRouter's only Ergo endpoint (Amazon Bedrock) does not support tool use and takes text input only, so OpenCode refused to start the run (\"No endpoints found that support tool use\"). The orchestrating Claude Opus 5.5 session then called the API directly with prompt.md word for word (output folder filled in) as the user message and the system note above. With an earlier system note that only said it had no tools, Ergo declined in 6 seconds without building anything (transcript/0-attempt1-declined-response.md). The note was changed to say the operator would save its files and render them, and the second request produced taj.html, capture.cjs, package.json and NOTES.md in one reply (transcript/1-build-response.md; that first HTML is kept as taj.v1-oneshot.html). The page did not load because of a syntax error in the model's own code, so the same conversation got one repair turn with the error text only, and Ergo returned a full corrected taj.html (transcript/2-repair-response.md; harness/repair1-request.json is that exact request). The repair call went through a different OpenRouter key because the first one had reached its spending cap. The operator saved each file from the replies without edits, ran npm install (which wrote package-lock.json) and the model's capture.cjs, and wrote RUN-LOG.md. Unlike the three agent runs, Ergo never saw a render, ran a command or checked its own output. It ran after the other three had started, on the same PC, while they were still working. All local paths in the copied text are replaced with <this folder>."
+}

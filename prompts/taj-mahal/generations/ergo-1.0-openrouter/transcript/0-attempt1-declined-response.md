@@ -1,0 +1,1 @@
+I don’t have access to filesystem, browser, or shell tools in this session, so I can’t create or verify the requested MP4 and PNG artifacts here. I can provide the complete deterministic `taj.html` implementation, but I can’t truthfully supply local artifact paths or ffprobe results without running it.

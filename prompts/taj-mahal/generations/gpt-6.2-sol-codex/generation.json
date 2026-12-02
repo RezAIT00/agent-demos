@@ -1,0 +1,42 @@
+{
+  "label": "GPT-6.2 Sol (Codex)",
+  "date": "2026-12-01",
+  "harness": "Codex CLI 0.172.0 (via T3 Code), as a delegated agent",
+  "model_requested": "gpt-6.2-sol",
+  "model_reported": "gpt-6.2-sol",
+  "reasoning_effort": "xhigh",
+  "service_tier": "default",
+  "build_time_minutes": 15,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-01T19:44:47Z",
+    "final_reply": "2026-12-01T20:00:04Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": "0.170.0",
+  "renderer": "procedural three.js WebGL scene: extruded arch openings, faceted onion-dome profiles and instanced bevelled blocks, with the rock strata and riverbed on a shared voxel grid; an orthographic mirror pass with an oblique clipping plane for the garden-pool reflection, directional shadows, seeded GTAO, bloom and ACES; with ?capture=1 the page renders at 2560x1440, and each lossless framebuffer PNG is piped into ffmpeg and downscaled with Lanczos to 1280x720; captured with playwright-core driving the local Edge through ANGLE (Direct3D 11)",
+  "render_seconds": 48,
+  "render_note": "about 48 s for capture and encode (agent's figure)",
+  "scene_stats": {
+    "people": "more than 400",
+    "html_lines": 1547,
+    "html_bytes": 69136
+  },
+  "video": {
+    "file": "taj.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, CRF 17 (preset fast), faststart",
+    "audio": null,
+    "size_bytes": 12171561
+  },
+  "determinism": "the first PNG had identical bytes after seeking away and back, and across browser launches (agent's check)",
+  "skills_loaded": [
+    "demo-taj (installed on the PC): the agent read its SKILL.md and then its PROMPT.md, which is the same text as prompt.md. SKILL.md adds run steps: the output-folder naming, noting the start time, and reporting the build time"
+  ],
+  "follow_up_messages": [],
+  "not_in_repo": "node_modules (the npm install line in NOTES.md restores it)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Paris 1888 demo prompt, and saved as the demo-taj skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" The agent recognised the task and opened the installed demo-taj skill. There were no follow-up messages. The session log shows only shell commands, image views and clock reads: no subagents, no web search, and no access to the other generations' folders. Every turn reports gpt-6.2-sol. The agent reported 14 min 56 s for its build and review; build_time_minutes is wall-clock from the prompt to the final reply. Three generations (Opus 5.5, GPT-6.2 Astra and GPT-6.2 Sol) started within a minute of each other on the same PC, so they shared the GPU. The agent's NOTES.md, render.mjs, stills and video are copied unchanged."
+}

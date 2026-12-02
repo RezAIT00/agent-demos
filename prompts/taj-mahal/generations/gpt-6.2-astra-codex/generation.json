@@ -1,0 +1,45 @@
+{
+  "label": "GPT-6.2 Astra (Codex)",
+  "date": "2026-12-01",
+  "harness": "Codex CLI 0.172.0 (via T3 Code), as a delegated agent",
+  "model_requested": "gpt-6.2-astra",
+  "model_reported": "gpt-6.2-astra",
+  "reasoning_effort": "xhigh",
+  "service_tier": "default",
+  "build_time_minutes": 19,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-01T19:44:34Z",
+    "final_reply": "2026-12-01T20:03:38Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": "0.170.0",
+  "renderer": "procedural three.js WebGL scene from seeded construction (28,053 geometry instances): chamfered, extruded architecture with pointed arches, lattice screens and floral inlay, a voxel-shell onion dome, a second camera for the garden-pool reflection, variance shadow maps, contact shadows, SSAO, restrained bloom and ACES with a 4x MSAA main target; each 2560x1440 canvas read as a PNG and piped into ffmpeg, which downscales it with Lanczos to 1280x720; captured with playwright-core driving the local Edge through ANGLE (Direct3D 11)",
+  "render_seconds": 57.3,
+  "render_note": "57.255 s for capture and encode, 58.051 s including startup (agent's figures)",
+  "scene_stats": {
+    "people": 311,
+    "havelis": 64,
+    "elephants": 4,
+    "geometry_instances": 28053,
+    "html_lines": 563,
+    "html_bytes": 57691
+  },
+  "video": {
+    "file": "taj.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 17, faststart",
+    "audio": null,
+    "size_bytes": 9468449
+  },
+  "determinism": "rendering 4.25 s, then 10.8 s, then 4.25 s again at capture resolution gave byte-identical first and last PNGs (agent's check)",
+  "skills_loaded": [
+    "demo-taj (installed on the PC): the agent read its SKILL.md and then its PROMPT.md, which is the same text as prompt.md. SKILL.md adds run steps: the output-folder naming, noting the start time, and reporting the build time"
+  ],
+  "follow_up_messages": [],
+  "not_in_repo": "node_modules (the npm install line in NOTES.md restores it)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Paris 1888 demo prompt, and saved as the demo-taj skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" The agent recognised the task and opened the installed demo-taj skill. There were no follow-up messages. The session log shows only shell commands and image views: no subagents, no web search, and no access to the other generations' folders. Every turn reports gpt-6.2-astra. The agent reported about 18 min 45 s for its build, capture and review; build_time_minutes is wall-clock from the prompt to the final reply. Three generations (Opus 5.5, GPT-6.2 Astra and GPT-6.2 Sol) started within a minute of each other on the same PC, so they shared the GPU. The agent's NOTES.md, capture.cjs, stills and video are copied unchanged, except that the local folder path in the NOTES.md commands is replaced with <this folder>."
+}
