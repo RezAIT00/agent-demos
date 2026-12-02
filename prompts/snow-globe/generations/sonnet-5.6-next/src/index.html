@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter Snow Globe</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #05070d; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font: 13px/1.5 system-ui, sans-serif;
+          color: rgba(255,238,214,.82); background: rgba(10,12,22,.5); padding: 7px 16px; border-radius: 20px;
+          pointer-events: none; white-space: nowrap; transition: opacity 1.2s; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+          color: #ffdcae; font: 300 18px system-ui, sans-serif; letter-spacing: .08em; }
+  .hidden { display: none !important; }
+  @media (max-width: 640px) { #hint { white-space: normal; width: 86vw; text-align: center; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="loading">building the village&hellip;</div>
+<div id="hint" class="hidden">drag to tilt &amp; turn &middot; fling to shake &middot; <b>F</b> flip &middot; <b>S</b> shake &middot; <b>R</b> reset</div>
+<script type="module">
+/*__SCRIPT__*/
+</script>
+</body>
+</html>

@@ -27,6 +27,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Worlds Within Worlds](prompts/worlds-within-worlds/) | A 40-second 1080p60 three.js journey, all in code, through five glass globes nested inside one another, from a far-future city down to the Stone Age, each world more primitive than the one around it, with no cuts | 1 |
 | [Whopper Ad Recreation](prompts/whopper-ad-recreation/) | A one-to-one rebuild of Burger King's 30-second "Whopper Whopper (Extended)" ad with every picture element made in code: the same shots, cuts to the frame, type and motion, with the original audio in sync and a side-by-side comparison | 1 |
 | [Dark-Fantasy Castle](prompts/dark-fantasy-castle/) | Vaelmorrow, an explorable dark-fantasy fortress in one three.js HTML file, with working mechanisms and hidden passages, six kinds of weather, synthesized spatial sound and a 60-second 1080p60 cinematic tour | 1 |
+| [Snow Globe](prompts/snow-globe/) | An insanely detailed, cozy snow globe on a winter windowsill in one three.js HTML file, with physics for 30,000 snowflakes in water when it is flipped and shaken, and a 20-second vertical 1080p60 film | 1 |
 
 ## Layout
 
