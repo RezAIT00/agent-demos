@@ -29,6 +29,8 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Dark-Fantasy Castle](prompts/dark-fantasy-castle/) | Vaelmorrow, an explorable dark-fantasy fortress in one three.js HTML file, with working mechanisms and hidden passages, six kinds of weather, synthesized spatial sound and a 60-second 1080p60 cinematic tour | 1 |
 | [Snow Globe](prompts/snow-globe/) | An insanely detailed, cozy snow globe on a winter windowsill in one three.js HTML file, with physics for 30,000 snowflakes in water when it is flipped and shaken, and a 20-second vertical 1080p60 film | 1 |
 | [Taj Mahal](prompts/taj-mahal/) | A voxel diorama of Agra in 1653, the year the Taj Mahal was finished, on a floating island in early-morning light, with Agra Fort, the city, the Yamuna and an elephant procession: one three.js HTML file and a 14-second video | 4 |
+| [Photoreal Ship](prompts/photoreal-ship/) | Storm Petrel, a photorealistic three-masted sailing ship with a full walk-through interior on an ocean that changes from calm to fog to gale and from day to night, in one three.js HTML file, with a 60-second film and a soundtrack synthesized in code | 1 |
+| [Prismhold: Realms](prompts/prismhold-realms/) | A voxel survival-sandbox game in one three.js HTML file whose world is divided into realms, each drawn in one of twelve art styles that change pixel by pixel across a border, with a 90-second trailer and a soundtrack synthesized in code | 1 |
 
 ## Layout
 

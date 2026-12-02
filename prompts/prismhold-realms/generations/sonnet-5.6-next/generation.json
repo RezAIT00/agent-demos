@@ -1,0 +1,21 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-12-01",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 398,
+  "three_js": "0.187.0 (from jsdelivr, through an import map)",
+  "video": {
+    "file": "prismhold-realms_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "duration_seconds": 90.0,
+    "audio": "synthesized in code, AAC",
+    "size_bytes": 94087716,
+    "codec": "h264 High, yuv420p, BT.709, CRF 18 capped at about 8.1 Mbit/s, faststart",
+    "not_in_repo": "prismhold-realms.mp4 (the agent's 637 MB master, over GitHub's 100 MB limit) and prismhold-realms.wav; the render commands in NOTES.md rebuild them"
+  },
+  "notes": "Built entirely by Sonnet agents from prompt.md, with no subagents and no instructions during the build. As the prompt says, the agent continued an existing game: the earlier Prismhold build, made by another Sonnet 5.6 (next) agent. Labeled \"Sonnet 5.6 (next)\" by the repo owner; the harness requested claude-sonnet-5-5. In prompt.md, the local path of that earlier build is replaced with {{ORIGINAL_BUILD}}; nothing else is changed. The agent's source, tools, test code, NOTES.md, FEATURES.md, prismhold-realms.html, realm_atlas.png and border_matrix.png are copied unchanged. The 37 stills are converted from PNG to high-quality JPEG to keep the repo small, and the test output images are left out. prismhold-realms_share.mp4 is a re-encode of the agent's master to fit GitHub's limit."
+}

@@ -1,0 +1,58 @@
+Storm Petrel interactive tests · 2026-12-01T17:37:56.142Z
+PASS  page boots on the real GPU with no errors  — NVIDIA GeForce RTX 3090 (0x00002204)
+PASS  sound starts only after the first click and then plays  — AudioContext running at 48000 Hz, analyser rms 0.037
+PASS  mute, volume and score controls change the output  — muted rms 0.0e+0, restored 0.020
+PASS  the ship’s bell button strikes four strokes  — 4 strokes queued, clapper animated from the same list
+PASS  orbit camera: drag rotates, wheel zooms  — azimuth 2.25 → 3.39 rad, distance 88 → 153 m
+PASS  free-fly camera: W flies forward, E climbs, drag looks  — flew 7.8 m, climbed 5.7 m
+PASS  point of interest: smooth flight to figurehead  — arrived within 0.00 m, compartment 0, under=0
+PASS  point of interest: smooth flight to bowwave  — arrived within 0.00 m, compartment 0, under=0
+PASS  point of interest: smooth flight to helm  — arrived within 0.00 m, compartment 0, under=0
+PASS  point of interest: smooth flight to maintop  — arrived within 0.00 m, compartment 0, under=0
+PASS  point of interest: smooth flight to cabin  — arrived within 0.00 m, compartment 1, under=0
+PASS  point of interest: smooth flight to galley  — arrived within 0.00 m, compartment 3, under=0
+PASS  point of interest: smooth flight to focsle  — arrived within 0.00 m, compartment 4, under=0
+PASS  point of interest: smooth flight to hold  — arrived within 0.00 m, compartment 5, under=0
+PASS  point of interest: smooth flight to waterline  — arrived within 0.00 m, compartment 0, under=2
+PASS  point of interest: smooth flight to keel  — arrived within 0.00 m, compartment 0, under=1
+PASS  walk mode on deck: walking moves along the planks and the view rides the ship  — walked 2.3 m forward; standing drift 5 mm while the hull moved
+PASS  walk below decks: through the poop-break door into the saloon  — main → doorSalP → saloon
+PASS  walk below decks: from the saloon into the great cabin  — saloon → doorCabin → cabin
+PASS  walk below decks: through the fo’c’sle door  — main → doorFocS → focsle
+PASS  walk below decks: through the galley door  — main → doorGalley → galley
+PASS  walk below decks: up the poop ladder  — main → ladPoopP → poop
+PASS  walk below decks: up the fo’c’sle ladder  — main → ladFocS → fdeck
+PASS  walk below decks: down the main hatch into the hold  — main → mainLadder → hold
+PASS  weather preset: calm  — wind 3.0 m/s, visibility 24000 m, clock 6.0 h
+PASS  weather preset: trade  — wind 9.3 m/s, visibility 36000 m, clock 10.8 h
+PASS  weather preset: fog  — wind 4.1 m/s, visibility 330 m, clock 17.6 h
+PASS  weather preset: gale  — wind 23.0 m/s, visibility 3200 m, clock 21.4 h
+PASS  weather preset: clearing  — wind 12.1 m/s, visibility 24000 m, clock 4.1 h
+PASS  wind slider: Beaufort 0–11 drives sea and sail plan  — B10 → 26.4 m/s, Hs 10.1 m, royals furled; B2 → Hs 0.08 m, royals set
+PASS  cloud, fog and rain sliders  — cloud 95 %, visibility 329 m, rain 70 %
+PASS  time slider and dawn / noon / sunset / night buttons  — dawn 5.97, noon 12.00, sunset 18.15, night 23.20
+PASS  moon phase slider  — full-moon frame mean 25.8, new-moon 16.5
+PASS  cycle mode runs the clock and rings the watches  — 11.90 h → 12.50 h in 3 s
+PASS  light switches: lanterns, cabin lamps, lighthouse  — mean brightness 104.4 → 38.1 (lanterns off) → 35.9 (cabin off); beam 6500 → 0
+PASS  lightning strikes in the gale, with thunder queued after its flight time  — 900 m → thunder after 2.64 s (distance / 343 m/s = 2.62 s)
+PASS  fps readout shows the live frame rate  — 102 fps
+PASS  quality performance: switches and renders at 1920×1080  — trade_exterior 116, gale_night 84, captains_cabin 118, bow_wave 67 fps
+PASS  quality high: switches and renders at 1920×1080  — trade_exterior 106, gale_night 80, captains_cabin 107, bow_wave 57 fps
+PASS  quality ultra: switches and renders at 1920×1080  — trade_exterior 94, gale_night 62, captains_cabin 80, bow_wave 44 fps
+PASS  photo mode hides the interface and H brings it back  — 6 interface elements hidden
+PASS  save picture downloads a PNG  — 3.8 MB PNG
+PASS  the film plays in the page and Esc returns  — reached 3.3 s
+PASS  no console errors during the whole session
+PASS  renderAt(t) is identical regardless of render order  — 6 times, 19 renders in shuffled order, all bit-identical
+PASS  renderAudio() returns identical 48 kHz stereo float PCM on every call  — sha256 e4125cd7adfc685f… twice, -16.1 LUFS
+PASS  rig check: every line starts and ends on a real fitting  — 1486 ropes (938 lines), 295 blocks, 140 deadeyes, 2956 ends checked, largest gap 0.002 mm
+PASS  physics sees the same sea the picture shows (CPU vs GPU wave heights)  — t=13: rms error 0.17 m on a sea of rms height 0.53 m; t=43: rms error 0.33 m on a sea of rms height 1.95 m
+PASS  renderAt(t) is identical in a fresh browser session  — 3 frames match the first session bit for bit
+PASS  pure code: no asset files, data URIs, blobs or baked tables in ship.html  — 752 KB of source, only import: three@0.170.0, longest line 494 characters
+
+50/50 tests passed
+
+frames per second at 1920×1080 (frame-time benchmark, 150 frames each; “live” is the on-screen readout):
+  performance trade_exterior 116 (live 125) · gale_night 84 (live 89) · captains_cabin 118 (live 132) · bow_wave 67 (live 68)
+  high        trade_exterior 106 (live 118) · gale_night 80 (live 88) · captains_cabin 107 (live 131) · bow_wave 57 (live 57)
+  ultra       trade_exterior 94 (live 107) · gale_night 62 (live 70) · captains_cabin 80 (live 93) · bow_wave 44 (live 44)

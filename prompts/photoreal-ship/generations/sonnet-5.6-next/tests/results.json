@@ -1,0 +1,373 @@
+{
+ "passed": 50,
+ "total": 50,
+ "perf": {
+  "performance": {
+   "trade_exterior": {
+    "liveFps": 125,
+    "benchFps": 115.7,
+    "msPerFrame": 8.64
+   },
+   "gale_night": {
+    "liveFps": 89.3,
+    "benchFps": 84.2,
+    "msPerFrame": 11.88
+   },
+   "captains_cabin": {
+    "liveFps": 132.4,
+    "benchFps": 117.5,
+    "msPerFrame": 8.51
+   },
+   "bow_wave": {
+    "liveFps": 67.6,
+    "benchFps": 66.5,
+    "msPerFrame": 15.05
+   }
+  },
+  "high": {
+   "trade_exterior": {
+    "liveFps": 117.8,
+    "benchFps": 106.1,
+    "msPerFrame": 9.42
+   },
+   "gale_night": {
+    "liveFps": 87.9,
+    "benchFps": 79.6,
+    "msPerFrame": 12.57
+   },
+   "captains_cabin": {
+    "liveFps": 130.6,
+    "benchFps": 106.5,
+    "msPerFrame": 9.39
+   },
+   "bow_wave": {
+    "liveFps": 57.4,
+    "benchFps": 57.4,
+    "msPerFrame": 17.41
+   }
+  },
+  "ultra": {
+   "trade_exterior": {
+    "liveFps": 107.1,
+    "benchFps": 94.1,
+    "msPerFrame": 10.63
+   },
+   "gale_night": {
+    "liveFps": 69.5,
+    "benchFps": 62.3,
+    "msPerFrame": 16.06
+   },
+   "captains_cabin": {
+    "liveFps": 92.9,
+    "benchFps": 79.6,
+    "msPerFrame": 12.57
+   },
+   "bow_wave": {
+    "liveFps": 44.3,
+    "benchFps": 44,
+    "msPerFrame": 22.73
+   }
+  }
+ },
+ "results": [
+  {
+   "name": "page boots on the real GPU with no errors",
+   "pass": true,
+   "detail": "NVIDIA GeForce RTX 3090 (0x00002204)",
+   "ms": 521
+  },
+  {
+   "name": "sound starts only after the first click and then plays",
+   "pass": true,
+   "detail": "AudioContext running at 48000 Hz, analyser rms 0.037",
+   "ms": 2149
+  },
+  {
+   "name": "mute, volume and score controls change the output",
+   "pass": true,
+   "detail": "muted rms 0.0e+0, restored 0.020",
+   "ms": 2154
+  },
+  {
+   "name": "the ship’s bell button strikes four strokes",
+   "pass": true,
+   "detail": "4 strokes queued, clapper animated from the same list",
+   "ms": 519
+  },
+  {
+   "name": "orbit camera: drag rotates, wheel zooms",
+   "pass": true,
+   "detail": "azimuth 2.25 → 3.39 rad, distance 88 → 153 m",
+   "ms": 2719
+  },
+  {
+   "name": "free-fly camera: W flies forward, E climbs, drag looks",
+   "pass": true,
+   "detail": "flew 7.8 m, climbed 5.7 m",
+   "ms": 3250
+  },
+  {
+   "name": "point of interest: smooth flight to figurehead",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 0, under=0",
+   "ms": 8778
+  },
+  {
+   "name": "point of interest: smooth flight to bowwave",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 0, under=0",
+   "ms": 3953
+  },
+  {
+   "name": "point of interest: smooth flight to helm",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 0, under=0",
+   "ms": 7915
+  },
+  {
+   "name": "point of interest: smooth flight to maintop",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 0, under=0",
+   "ms": 5506
+  },
+  {
+   "name": "point of interest: smooth flight to cabin",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 1, under=0",
+   "ms": 5399
+  },
+  {
+   "name": "point of interest: smooth flight to galley",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 3, under=0",
+   "ms": 5484
+  },
+  {
+   "name": "point of interest: smooth flight to focsle",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 4, under=0",
+   "ms": 6913
+  },
+  {
+   "name": "point of interest: smooth flight to hold",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 5, under=0",
+   "ms": 5885
+  },
+  {
+   "name": "point of interest: smooth flight to waterline",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 0, under=2",
+   "ms": 6130
+  },
+  {
+   "name": "point of interest: smooth flight to keel",
+   "pass": true,
+   "detail": "arrived within 0.00 m, compartment 0, under=1",
+   "ms": 4643
+  },
+  {
+   "name": "walk mode on deck: walking moves along the planks and the view rides the ship",
+   "pass": true,
+   "detail": "walked 2.3 m forward; standing drift 5 mm while the hull moved",
+   "ms": 34718
+  },
+  {
+   "name": "walk below decks: through the poop-break door into the saloon",
+   "pass": true,
+   "detail": "main → doorSalP → saloon",
+   "ms": 3292
+  },
+  {
+   "name": "walk below decks: from the saloon into the great cabin",
+   "pass": true,
+   "detail": "saloon → doorCabin → cabin",
+   "ms": 3084
+  },
+  {
+   "name": "walk below decks: through the fo’c’sle door",
+   "pass": true,
+   "detail": "main → doorFocS → focsle",
+   "ms": 3074
+  },
+  {
+   "name": "walk below decks: through the galley door",
+   "pass": true,
+   "detail": "main → doorGalley → galley",
+   "ms": 3277
+  },
+  {
+   "name": "walk below decks: up the poop ladder",
+   "pass": true,
+   "detail": "main → ladPoopP → poop",
+   "ms": 3697
+  },
+  {
+   "name": "walk below decks: up the fo’c’sle ladder",
+   "pass": true,
+   "detail": "main → ladFocS → fdeck",
+   "ms": 3466
+  },
+  {
+   "name": "walk below decks: down the main hatch into the hold",
+   "pass": true,
+   "detail": "main → mainLadder → hold",
+   "ms": 4318
+  },
+  {
+   "name": "weather preset: calm",
+   "pass": true,
+   "detail": "wind 3.0 m/s, visibility 24000 m, clock 6.0 h",
+   "ms": 7761
+  },
+  {
+   "name": "weather preset: trade",
+   "pass": true,
+   "detail": "wind 9.3 m/s, visibility 36000 m, clock 10.8 h",
+   "ms": 7733
+  },
+  {
+   "name": "weather preset: fog",
+   "pass": true,
+   "detail": "wind 4.1 m/s, visibility 330 m, clock 17.6 h",
+   "ms": 7750
+  },
+  {
+   "name": "weather preset: gale",
+   "pass": true,
+   "detail": "wind 23.0 m/s, visibility 3200 m, clock 21.4 h",
+   "ms": 7776
+  },
+  {
+   "name": "weather preset: clearing",
+   "pass": true,
+   "detail": "wind 12.1 m/s, visibility 24000 m, clock 4.1 h",
+   "ms": 7726
+  },
+  {
+   "name": "wind slider: Beaufort 0–11 drives sea and sail plan",
+   "pass": true,
+   "detail": "B10 → 26.4 m/s, Hs 10.1 m, royals furled; B2 → Hs 0.08 m, royals set",
+   "ms": 1791
+  },
+  {
+   "name": "cloud, fog and rain sliders",
+   "pass": true,
+   "detail": "cloud 95 %, visibility 329 m, rain 70 %",
+   "ms": 8062
+  },
+  {
+   "name": "time slider and dawn / noon / sunset / night buttons",
+   "pass": true,
+   "detail": "dawn 5.97, noon 12.00, sunset 18.15, night 23.20",
+   "ms": 26488
+  },
+  {
+   "name": "moon phase slider",
+   "pass": true,
+   "detail": "full-moon frame mean 25.8, new-moon 16.5",
+   "ms": 8563
+  },
+  {
+   "name": "cycle mode runs the clock and rings the watches",
+   "pass": true,
+   "detail": "11.90 h → 12.50 h in 3 s",
+   "ms": 3054
+  },
+  {
+   "name": "light switches: lanterns, cabin lamps, lighthouse",
+   "pass": true,
+   "detail": "mean brightness 104.4 → 38.1 (lanterns off) → 35.9 (cabin off); beam 6500 → 0",
+   "ms": 14524
+  },
+  {
+   "name": "lightning strikes in the gale, with thunder queued after its flight time",
+   "pass": true,
+   "detail": "900 m → thunder after 2.64 s (distance / 343 m/s = 2.62 s)",
+   "ms": 5315
+  },
+  {
+   "name": "fps readout shows the live frame rate",
+   "pass": true,
+   "detail": "102 fps",
+   "ms": 1522
+  },
+  {
+   "name": "quality performance: switches and renders at 1920×1080",
+   "pass": true,
+   "detail": "trade_exterior 116, gale_night 84, captains_cabin 118, bow_wave 67 fps",
+   "ms": 26469
+  },
+  {
+   "name": "quality high: switches and renders at 1920×1080",
+   "pass": true,
+   "detail": "trade_exterior 106, gale_night 80, captains_cabin 107, bow_wave 57 fps",
+   "ms": 27187
+  },
+  {
+   "name": "quality ultra: switches and renders at 1920×1080",
+   "pass": true,
+   "detail": "trade_exterior 94, gale_night 62, captains_cabin 80, bow_wave 44 fps",
+   "ms": 30388
+  },
+  {
+   "name": "photo mode hides the interface and H brings it back",
+   "pass": true,
+   "detail": "6 interface elements hidden",
+   "ms": 4657
+  },
+  {
+   "name": "save picture downloads a PNG",
+   "pass": true,
+   "detail": "3.8 MB PNG",
+   "ms": 1216
+  },
+  {
+   "name": "the film plays in the page and Esc returns",
+   "pass": true,
+   "detail": "reached 3.3 s",
+   "ms": 4925
+  },
+  {
+   "name": "no console errors during the whole session",
+   "pass": true,
+   "ms": 0
+  },
+  {
+   "name": "renderAt(t) is identical regardless of render order",
+   "pass": true,
+   "detail": "6 times, 19 renders in shuffled order, all bit-identical",
+   "ms": 15183
+  },
+  {
+   "name": "renderAudio() returns identical 48 kHz stereo float PCM on every call",
+   "pass": true,
+   "detail": "sha256 e4125cd7adfc685f… twice, -16.1 LUFS",
+   "ms": 29879
+  },
+  {
+   "name": "rig check: every line starts and ends on a real fitting",
+   "pass": true,
+   "detail": "1486 ropes (938 lines), 295 blocks, 140 deadeyes, 2956 ends checked, largest gap 0.002 mm",
+   "ms": 4
+  },
+  {
+   "name": "physics sees the same sea the picture shows (CPU vs GPU wave heights)",
+   "pass": true,
+   "detail": "t=13: rms error 0.17 m on a sea of rms height 0.53 m; t=43: rms error 0.33 m on a sea of rms height 1.95 m",
+   "ms": 449
+  },
+  {
+   "name": "renderAt(t) is identical in a fresh browser session",
+   "pass": true,
+   "detail": "3 frames match the first session bit for bit",
+   "ms": 13255
+  },
+  {
+   "name": "pure code: no asset files, data URIs, blobs or baked tables in ship.html",
+   "pass": true,
+   "detail": "752 KB of source, only import: three@0.170.0, longest line 494 characters",
+   "ms": 10
+  }
+ ]
+}

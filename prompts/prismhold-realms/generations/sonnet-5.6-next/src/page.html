@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prismhold</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*@@CSS@@*/
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+</head>
+<body class="lens-classic">
+<div id="stage"><canvas id="view"></canvas></div>
+<div id="ui"></div>
+<div id="boot">
+  <div class="boot-card">
+    <div class="boot-title">PRISMHOLD</div>
+    <div class="boot-bar"><div id="boot-fill"></div></div>
+    <div id="boot-text">Waking the engine…</div>
+  </div>
+</div>
+<!-- Shared engine code: runs on the main thread and is re-used verbatim to build the Web Workers. -->
+<script id="ph-shared">
+/*@@SHARED@@*/
+</script>
+<script type="module">
+import * as THREE from 'three';
+/*@@MAIN@@*/
+</script>
+</body>
+</html>

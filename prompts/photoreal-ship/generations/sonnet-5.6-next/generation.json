@@ -1,0 +1,21 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-12-01",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 291,
+  "three_js": "0.170.0 (from jsdelivr, through an import map)",
+  "video": {
+    "file": "ship_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "duration_seconds": 60.0,
+    "audio": "synthesized in code, AAC",
+    "size_bytes": 94261062,
+    "codec": "h264 High, yuv420p, BT.709, CRF 18 capped at about 12.3 Mbit/s, faststart",
+    "not_in_repo": "ship.mp4 (the agent's 248 MB master at 32.8 Mbit/s, over GitHub's 100 MB limit) and ship.wav; the render commands in NOTES.md rebuild them"
+  },
+  "notes": "Built entirely by the Sonnet agent from prompt.md, working alone with no subagents. Labeled \"Sonnet 5.6 (next)\" by the repo owner; the harness requested claude-sonnet-5-5. One short note was sent mid-build at the owner's request: leave out the crew, and add even more detail to the ship and the environment. That is why the film has no people although prompt.md describes a crew. The agent's source, tools, test code, NOTES.md, ship.html and stills are copied unchanged; the test output images are left out. ship_share.mp4 is a re-encode of the agent's master to fit GitHub's limit."
+}
