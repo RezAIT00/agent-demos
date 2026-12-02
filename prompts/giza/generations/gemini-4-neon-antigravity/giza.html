@@ -1,0 +1,2217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
+<title>Giza ~2560 BC — Great Pyramid of Khufu Under Construction</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #5b82b2;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ============================================================================
+// DETERMINISTIC PRNG & NOISE (ZERO Math.random DEPENDENCE)
+// ============================================================================
+function createRng(seed) {
+  let s = seed >>> 0;
+  return function rng() {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = createRng(25601337);
+const _origRandom = Math.random;
+Math.random = createRng(99256042);
+
+function hash2(x, z) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263);
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function smoothNoise(x, z) {
+  const xi = Math.floor(x), zi = Math.floor(z);
+  const xf = x - xi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = zf * zf * (3 - 2 * zf);
+  const a = hash2(xi, zi), b = hash2(xi + 1, zi);
+  const c = hash2(xi, zi + 1), d = hash2(xi + 1, zi + 1);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+function fbm(x, z, oct = 3) {
+  let val = 0, amp = 0.5, freq = 1;
+  for (let i = 0; i < oct; i++) {
+    val += amp * smoothNoise(x * freq, z * freq);
+    freq *= 2.03;
+    amp *= 0.5;
+  }
+  return val;
+}
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function pick(arr, r = rng()) { return arr[Math.floor(r * arr.length) % arr.length]; }
+function hexJitter(hex, amt = 0.045, r = rng()) {
+  const c = new THREE.Color(hex);
+  const d = (r - 0.5) * 2 * amt;
+  c.r = clamp(c.r + d, 0, 1);
+  c.g = clamp(c.g + d * 0.94, 0, 1);
+  c.b = clamp(c.b + d * 0.85, 0, 1);
+  return c;
+}
+
+const DURATION = 14.0;
+const params = new URLSearchParams(location.search);
+const CAPTURE_MODE = params.has('capture');
+
+// ============================================================================
+// RENDERER, SCENE, CAMERA & EARLY MORNING EGYPTIAN SKY
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: CAPTURE_MODE,
+});
+renderer.setPixelRatio(CAPTURE_MODE ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.98;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x9fb8d4, 0.00095);
+
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.5, 550);
+
+// Low warm early-morning sun from East-Northeast (~14.5 deg elevation -> LONG BLUE SHADOWS!)
+const SUN_DIR = new THREE.Vector3(0.942, 0.252, -0.222).normalize();
+
+// Luminous Early-Morning Egyptian Sky Dome tuned for our downward-tilted floating-island perspective!
+// Camera looks from elev ~20 deg downward, so visible background rays span h in [-0.55, +0.08].
+const skyGeo = new THREE.SphereGeometry(290, 48, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: {
+    uSunDir: { value: SUN_DIR.clone() },
+  },
+  vertexShader: `
+    varying vec3 vWorldDir;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldDir = normalize(wp.xyz);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uSunDir;
+    varying vec3 vWorldDir;
+    void main() {
+      vec3 d = normalize(vWorldDir);
+      float h = d.y;
+      float sunAmt = max(dot(d, uSunDir), 0.0);
+      // Warm-to-cool horizontal dawn sweep (warmer on the right/East, cooler azure on the left/West)
+      float eastAmt = smoothstep(-0.6, 0.75, d.x * 0.75 - d.z * 0.65);
+
+      // Rich early-morning dawn sky: warm pale apricot-gold above horizon fading into crisp morning blue!
+      vec3 topSkyCool  = vec3(0.32, 0.52, 0.78);
+      vec3 topSkyWarm  = vec3(0.92, 0.76, 0.58);
+      vec3 midHorizon  = mix(vec3(0.68, 0.78, 0.89), vec3(0.96, 0.82, 0.65), eastAmt * 0.75);
+      vec3 lowerBlue   = vec3(0.42, 0.58, 0.78);
+      vec3 deepVoid    = vec3(0.20, 0.34, 0.54);
+
+      vec3 col;
+      if (h >= -0.06) {
+        float t = smoothstep(-0.06, 0.28, h);
+        vec3 upper = mix(topSkyCool, vec3(0.16, 0.34, 0.62), smoothstep(0.05, 0.65, h));
+        col = mix(midHorizon, mix(upper, topSkyWarm, pow(sunAmt, 2.0) * 0.45), t);
+      } else {
+        float t1 = smoothstep(-0.06, -0.32, h);
+        float t2 = smoothstep(-0.24, -0.62, h);
+        col = mix(midHorizon, lowerBlue, t1);
+        col = mix(col, deepVoid, t2);
+      }
+
+      // Soft warm dawn sun glow & golden mist band near the upper horizon
+      col += vec3(1.0, 0.72, 0.36) * pow(sunAmt, 4.5) * 0.28;
+      float dawnBand = exp(-pow((h + 0.05) * 7.5, 2.0));
+      col = mix(col, mix(vec3(0.93, 0.83, 0.72), vec3(1.0, 0.83, 0.58), eastAmt), dawnBand * 0.36);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+skyMesh.frustumCulled = false;
+scene.add(skyMesh);
+
+// Procedural PMREM environment map
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat));
+  const sunDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 16, 12),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(6.0, 4.4, 2.3) })
+  );
+  sunDisc.position.copy(SUN_DIR).multiplyScalar(42);
+  envScene.add(sunDisc);
+  scene.environment = pmrem.fromScene(envScene, 0.035).texture;
+  scene.environmentIntensity = 0.28;
+  pmrem.dispose();
+}
+
+// ============================================================================
+// LIGHTING RIG — LOW WARM EAST SUN + LONG BLUE SHADOWS + UNDERSIDE SCULPTING
+// ============================================================================
+const sunLight = new THREE.DirectionalLight(0xffc980, 3.15);
+sunLight.position.copy(SUN_DIR).multiplyScalar(120);
+sunLight.target.position.set(-2, 4, 2);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(4096, 4096);
+sunLight.shadow.camera.near = 25;
+sunLight.shadow.camera.far = 235;
+sunLight.shadow.camera.left = -64;
+sunLight.shadow.camera.right = 64;
+sunLight.shadow.camera.top = 56;
+sunLight.shadow.camera.bottom = -56;
+sunLight.shadow.bias = -0.00028;
+sunLight.shadow.normalBias = 0.042;
+scene.add(sunLight, sunLight.target);
+
+// Cool morning sky-blue ambient + warm desert bounce -> rich LONG BLUE SHADOWS!
+const hemiLight = new THREE.HemisphereLight(0x4c82d4, 0x996e42, 0.58);
+scene.add(hemiLight);
+
+// Subtle cool western fill so shaded pyramid & quarry blocks retain tactile voxel detail
+const fillLight = new THREE.DirectionalLight(0x6ea0e2, 0.24);
+fillLight.position.set(-72, 26, -45);
+scene.add(fillLight);
+
+// Upward front-side cool-warm bounce so the stratified limestone/sandstone/mud cliffs & jagged spikes read crisply!
+const underLight = new THREE.DirectionalLight(0x9cb8d8, 0.62);
+underLight.position.set(14, -48, 42);
+scene.add(underLight);
+
+// ============================================================================
+// POST-PROCESSING: RENDER + GTAO + SOFT BLOOM + ACES OUTPUT
+// ============================================================================
+const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+  type: THREE.HalfFloatType,
+  samples: 4,
+});
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+
+const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
+gtaoPass.output = GTAOPass.OUTPUT.Default;
+gtaoPass.blendIntensity = 0.65;
+gtaoPass.setSceneClipBox(new THREE.Box3(
+  new THREE.Vector3(-54, -36, -50),
+  new THREE.Vector3(54, 42, 54)
+));
+gtaoPass.updateGtaoMaterial({
+  radius: 1.6,
+  distanceExponent: 1.5,
+  thickness: 1.15,
+  scale: 1.05,
+  samples: 16,
+  distanceFallOff: 0.9,
+});
+gtaoPass.updatePdMaterial({
+  lumaPhi: 10,
+  depthPhi: 2,
+  normalPhi: 3,
+  radius: Math.max(3, Math.round(3 * window.innerHeight / 720)),
+  radiusExponent: 2,
+  rings: 2,
+  samples: 16,
+});
+composer.addPass(gtaoPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.34,  // soft silky white-gold morning bloom on sunlit Tura casing & gilded capstone!
+  0.68,  // wide soft halo radius
+  0.96   // catches sunlit casing blocks, gilded capstone, embers & water sparkle
+);
+composer.addPass(bloomPass);
+
+composer.addPass(new OutputPass());
+
+// ============================================================================
+// VOXEL POOLS (ROUNDED-VOXEL INSTANCED BATCHES)
+// ============================================================================
+const geoBox1 = new RoundedBoxGeometry(1, 1, 1, 1, 0.085);
+const geoBox2 = new RoundedBoxGeometry(1, 1, 1, 2, 0.075);
+
+const MATS = {
+  matte: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.6 }),
+  heroBlock: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.68 }),
+  turaCasing: new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.22, metalness: 0.06, envMapIntensity: 2.35,
+    emissive: 0xffe2a4, emissiveIntensity: 0.11,
+  }),
+  gold: new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.12, metalness: 0.94, envMapIntensity: 5.5,
+    emissive: 0xffba28, emissiveIntensity: 1.15,
+  }),
+  granite: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.44, metalness: 0.08, envMapIntensity: 1.2 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.6 }),
+  linen: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.70, metalness: 0.0, envMapIntensity: 0.6 }),
+  ember: new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.35, emissive: 0xff7016, emissiveIntensity: 3.6,
+  }),
+  foam: new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.22, metalness: 0.04, transparent: true, opacity: 0.82,
+    emissive: 0xbce6dc, emissiveIntensity: 0.16,
+  }),
+  smoke: new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 1.0, metalness: 0.0, transparent: true, opacity: 0.46, depthWrite: false,
+  }),
+};
+
+class StaticCollector {
+  constructor() { this.buckets = new Map(); }
+  add(matKey, x, y, z, sx, sy, sz, color, rx = 0, ry = 0, rz = 0, hiRes = false) {
+    const key = matKey + (hiRes ? '_2' : '_1');
+    let list = this.buckets.get(key);
+    if (!list) { list = { matKey, hiRes, items: [] }; this.buckets.set(key, list); }
+    const c = (color instanceof THREE.Color) ? color : new THREE.Color(color);
+    list.items.push(x, y, z, sx, sy, sz, rx, ry, rz, c.r, c.g, c.b);
+  }
+  build() {
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    for (const { matKey, hiRes, items } of this.buckets.values()) {
+      const count = items.length / 12;
+      if (count === 0) continue;
+      const geo = hiRes ? geoBox2 : geoBox1;
+      const mesh = new THREE.InstancedMesh(geo, MATS[matKey], count);
+      const isTransparent = MATS[matKey].transparent;
+      mesh.castShadow = !isTransparent;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      for (let i = 0; i < count; i++) {
+        const o = i * 12;
+        dummy.position.set(items[o], items[o + 1], items[o + 2]);
+        dummy.scale.set(items[o + 3], items[o + 4], items[o + 5]);
+        dummy.rotation.set(items[o + 6], items[o + 7], items[o + 8]);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        col.setRGB(items[o + 9], items[o + 10], items[o + 11]);
+        mesh.setColorAt(i, col);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+      scene.add(mesh);
+    }
+  }
+}
+
+class DynPool {
+  constructor(matKey, maxCount, castShadow = true, hiRes = false) {
+    this.matKey = matKey;
+    this.maxCount = maxCount;
+    this.count = 0;
+    this.mesh = new THREE.InstancedMesh(hiRes ? geoBox2 : geoBox1, MATS[matKey], maxCount);
+    this.mesh.castShadow = castShadow;
+    this.mesh.receiveShadow = !MATS[matKey].transparent;
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    this._dummy = new THREE.Object3D();
+    scene.add(this.mesh);
+  }
+  alloc(color) {
+    const id = this.count++;
+    if (id >= this.maxCount) throw new Error(`DynPool(${this.matKey}) overflow at ${id}`);
+    this.mesh.count = this.count;
+    const c = (color instanceof THREE.Color) ? color : new THREE.Color(color);
+    this.mesh.setColorAt(id, c);
+    return id;
+  }
+  set(id, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
+    const d = this._dummy;
+    d.position.set(x, y, z);
+    d.scale.set(sx, sy, sz);
+    d.rotation.set(rx, ry, rz);
+    d.updateMatrix();
+    this.mesh.setMatrixAt(id, d.matrix);
+  }
+  hide(id) { this.set(id, 0, -999, 0, 0.001, 0.001, 0.001); }
+  commitColors() { if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+  commitMatrices() { this.mesh.instanceMatrix.needsUpdate = true; }
+}
+
+const stat = new StaticCollector();
+const dynSolid = new DynPool('matte', 6800, true, false);
+const dynLinen = new DynPool('linen', 2400, true, false);
+const dynWood  = new DynPool('wood',  1800, true, false);
+const dynBlock = new DynPool('heroBlock', 600, true, true);
+const dynTura  = new DynPool('turaCasing', 300, true, true);
+const dynFoam  = new DynPool('foam',  2800, false, false);
+const dynSmoke = new DynPool('smoke', 1800, false, false);
+const dynEmber = new DynPool('ember', 240, false, false);
+
+// ============================================================================
+// ISLAND TOPOGRAPHY — NATURAL GEOLOGY, ZERO ARTIFICIAL DAMS!
+// ============================================================================
+// Clean natural geometry:
+//   - Nile sweeps across the entire front (z > nileWestBankZ(x)) and enters the Harbor Basin
+//     on the East-Southeast, while on the far-left (x < -14) a lush rocky promontory & palm bank
+//     extends right to the cliff rim so the stratified limestone/sandstone/mud cliffs & jagged
+//     rock spikes are showcased in FULL GLORY alongside the broad roaring waterfall!
+//   - On the far-right north of the harbor (z < 2), the verdant palm riverbank ends cleanly at
+//     the eastern stratified cliff rim (no narrow trapped water channel!).
+
+function nileWestBankZ(x) {
+  // Natural river curve across the front; curves smoothly to meet the front rim on the far-left
+  // so x < -14 showcases the thick stratified pale limestone -> golden sandstone -> dark mud cliff!
+  const leftProm = smoothstep(-9.0, -21.0, x) * 9.5;
+  return 29.8 - 0.11 * x + Math.sin(x * 0.08 + 0.5) * 1.2 + leftProm;
+}
+
+function isInsideIsland(x, z) {
+  const edgeNoise = (fbm(x * 0.068 + 11.3, z * 0.068 + 5.7, 3) - 0.5) * 5.8;
+  const rx = 41.5 + edgeNoise;
+  const rz = 40.0 + edgeNoise * 0.82;
+  const dx = x / rx;
+  const dz = (z - 1.5) / rz;
+  const d = Math.pow(Math.abs(dx), 2.55) + Math.pow(Math.abs(dz), 2.55);
+  // Crisp natural front waterfall lip around z ~ 39.2
+  if (z > 39.2 + Math.sin(x * 0.13) * 1.0) return false;
+  // Clean eastern cliff rim (wraps snugly around harbor & NE palm grove!)
+  const eastLim = (z < 3.0) ? (36.8 + Math.sin(z * 0.15) * 1.1) : (40.5 + Math.sin(z * 0.12) * 1.0);
+  if (x > eastLim) return false;
+  return d <= 1.0;
+}
+
+function isHarborWater(x, z) {
+  // Stone-lined harbor basin
+  if (x >= 26.0 && x <= 39.5 && z >= 4.8 && z <= 25.0) return true;
+  // Wide stone-lined canal cut inland toward the plateau & Valley Temple!
+  if (x >= 13.5 && x <= 26.5 && z >= 8.0 && z <= 12.2) return true;
+  return false;
+}
+
+function isNileWater(x, z) {
+  if (!isInsideIsland(x, z)) return false;
+  if (isHarborWater(x, z)) return true;
+  if (z >= nileWestBankZ(x)) return true;
+  return false;
+}
+
+function isQuayWall(x, z) {
+  if (isHarborWater(x, z)) return false;
+  const nearHarbor = (x >= 24.4 && x <= 37.0 && z >= 3.2 && z <= 25.4);
+  const nearCanal = (x >= 12.2 && x <= 26.5 && z >= 6.8 && z <= 13.4);
+  if (nearHarbor || nearCanal) {
+    for (let ox = -1.5; ox <= 1.5; ox += 1.5) {
+      for (let oz = -1.5; oz <= 1.5; oz += 1.5) {
+        if (isHarborWater(x + ox, z + oz)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function getPlateauMask(x, z) {
+  let eEdge = 18.8 + Math.sin(z * 0.11) * 1.2;
+  if (z < 0 && z > -22) eEdge = Math.max(eEdge, 19.8);
+  if (z > 11.5 && x > 0.0) eEdge = Math.min(eEdge, 0.2 + Math.sin(z * 0.2) * 0.5);
+  const sEdge = (x <= 1.0) ? (25.6 + Math.sin(x * 0.12) * 0.85) : 11.8;
+  const mx = smoothstep(eEdge + 2.5, eEdge - 1.5, x);
+  const mz = smoothstep(sEdge + 2.5, sEdge - 1.5, z);
+  return mx * mz;
+}
+
+function getSurfaceInfo(x, z) {
+  if (isNileWater(x, z)) return { y: -1.6, waterY: 0.0, type: 'water' };
+  if (isQuayWall(x, z))  return { y: 1.2, type: 'quay' };
+
+  // Stepped Quarry Pit just south of the Great Pyramid
+  if (x >= -28.5 && x <= -11.2 && z >= 12.0 && z <= 24.2) {
+    const dx = Math.min(x - (-28.5), -11.2 - x);
+    const dz = Math.min(z - 12.0, 24.2 - z);
+    const edgeDist = Math.min(dx, dz);
+    if (edgeDist > 2.2) return { y: 1.8, type: 'quarry' };
+    if (edgeDist > 0.9) return { y: 3.4, type: 'quarry' };
+    return { y: 4.4, type: 'quarry' };
+  }
+
+  // Workers' Town raised dry terrace
+  if (x >= 0.5 && x <= 20.5 && z >= 13.5 && z <= 24.8) return { y: 2.2, type: 'town' };
+
+  // Ramp foot & gilded capstone staging plaza
+  if (x >= -9.8 && x <= 0.5 && z >= 23.8 && z <= 29.0) {
+    return { y: lerp(4.5, 2.5, smoothstep(24.0, 29.0, z)), type: 'plateau' };
+  }
+
+  const pMask = getPlateauMask(x, z);
+  const micro = (fbm(x * 0.11 + 3.1, z * 0.11 - 2.4, 2) - 0.5) * 0.7;
+  if (pMask > 0.55) {
+    const inFlat = (x >= -27 && x <= 19 && z >= -26 && z <= 12);
+    return { y: inFlat ? 5.0 : Math.round((4.8 + micro * 0.9) * 2) / 2, type: 'plateau' };
+  }
+  if (pMask > 0.15) {
+    return { y: Math.round(lerp(1.4, 4.8, (pMask - 0.15) / 0.4) * 2) / 2, type: 'plateau' };
+  }
+
+  if (x >= 20.5 && x <= 26.2 && z >= 1.2 && z <= 7.8) return { y: 1.4, type: 'quay' };
+
+  const bankDist = nileWestBankZ(x) - z;
+  if (bankDist < 2.2 && bankDist > -1.0) return { y: 0.55, type: 'bank' };
+  return { y: 1.15, type: 'field' };
+}
+
+function getUndersideY(x, z) {
+  // Dramatic tapering floating rock mass with sharp sculpted stalactite rock spikes!
+  const edgeNoise = (fbm(x * 0.068 + 11.3, z * 0.068 + 5.7, 3) - 0.5) * 5.8;
+  const rx = 41.5 + edgeNoise;
+  const rz = 40.0 + edgeNoise * 0.82;
+  const dx = x / rx;
+  const dz = (z - 1.5) / rz;
+  const radial = Math.pow(Math.abs(dx), 2.0) + Math.pow(Math.abs(dz), 2.0);
+  const edgeFactor = clamp(1.0 - radial, 0, 1);
+
+  // Graceful cone taper so underside narrows into jagged rock spikes clearly visible above bottom of frame!
+  const px = (x + 2) / 30, pz = (z - 2) / 30;
+  const coreWeight = Math.exp(-(px * px + pz * pz) * 0.62);
+
+  // Sculpted jagged spikes using multi-peak ridged noise — tapering boldly beneath the plateau!
+  const n1 = Math.abs(fbm(x * 0.095 + 7.2, z * 0.095 + 13.1, 3) - 0.48) * 2.0;
+  const n2 = fbm(x * 0.21 - 4.1, z * 0.21 + 9.4, 2);
+  const spike = (Math.pow(clamp(1.0 - n1, 0, 1), 2.15) * 16.5 + Math.pow(clamp(n2, 0, 1), 2.4) * 10.5);
+
+  const rimThickness = isNileWater(x, z) ? 4.2 : 6.8;
+  const depth = rimThickness * Math.pow(edgeFactor + 0.18, 0.45) + (5.2 + coreWeight * 10.2 + spike) * Math.pow(edgeFactor, 0.68);
+  return -Math.round(depth);
+}
+
+// ============================================================================
+// 1. BUILD FLOATING ISLAND SLAB, STRATA, QUARRY, HARBOR QUAYS & JAGGED SPIKES
+// ============================================================================
+const PAL_LIMESTONE = [0xdfd0b2, 0xd5c4a2, 0xcab895, 0xc0ae8b];
+const PAL_SANDTOP   = [0xdbb986, 0xd0ac77, 0xc69f6a, 0xe2c392];
+const PAL_SANDSTONE = [0xd89a4c, 0xc9883b, 0xba7830, 0xe2ab5e];
+// Lifted rich umber/siltstone Nile-mud bands (reads as dark mud strata WITHOUT crushing to flat black!)
+const PAL_NILEMUD   = [0x6b533e, 0x5c4735, 0x4c3a2b, 0x785f48];
+const PAL_FIELD     = [0x4c7c2c, 0x5d8d35, 0x3e6a24, 0x6b983b];
+const PAL_WHEAT     = [0x679434, 0x80a13c, 0xa3a744, 0x54822e];
+const PAL_BANK      = [0x655137, 0x55442e, 0x4f6333, 0x705b3f];
+const PAL_TOWN_DIRT = [0xbd9465, 0xb18758, 0xc8a071, 0xa57c4f];
+
+function strataColor(y, x, z) {
+  const warp = (fbm(x * 0.08, z * 0.08, 2) - 0.5) * 1.8;
+  const wy = y + warp;
+  const r = hash2(Math.round(x * 3 + y * 7), Math.round(z * 5 - y * 11));
+  if (wy >= -1.2) return hexJitter(pick(PAL_LIMESTONE, r), 0.03, r); // Thick pale limestone bedrock beds!
+  if (wy >= -5.6) return hexJitter(pick(PAL_SANDSTONE, r), 0.04, r); // Rich golden sandstone bands!
+  if (wy >= -11.5) return hexJitter(pick(PAL_NILEMUD, r), 0.04, r);  // Dark Nile-mud strata!
+  // Tapered jagged spikes: alternating dark Nile-mud & weathered ochre rock veins!
+  const vein = Math.sin(wy * 0.8 + x * 0.14) > 0.62;
+  return hexJitter(vein ? 0x9c7246 : pick(PAL_NILEMUD, r), 0.05, r);
+}
+
+const GX_MIN = -44, GX_MAX = 42, GZ_MIN = -40, GZ_MAX = 41;
+const GW = GX_MAX - GX_MIN + 1;
+const GH = GZ_MAX - GZ_MIN + 1;
+const gridInside = new Uint8Array(GW * GH);
+const gridTopY   = new Float32Array(GW * GH);
+const gridBotY   = new Float32Array(GW * GH);
+const gridType   = new Array(GW * GH);
+
+function gIdx(ix, iz) { return (iz - GZ_MIN) * GW + (ix - GX_MIN); }
+
+for (let iz = GZ_MIN; iz <= GZ_MAX; iz++) {
+  for (let ix = GX_MIN; ix <= GX_MAX; ix++) {
+    const idx = gIdx(ix, iz);
+    if (isInsideIsland(ix, iz)) {
+      gridInside[idx] = 1;
+      const info = getSurfaceInfo(ix, iz);
+      gridTopY[idx] = info.y;
+      gridBotY[idx] = getUndersideY(ix, iz);
+      gridType[idx] = info.type;
+    }
+  }
+}
+
+for (let iz = GZ_MIN; iz <= GZ_MAX; iz++) {
+  for (let ix = GX_MIN; ix <= GX_MAX; ix++) {
+    const idx = gIdx(ix, iz);
+    if (!gridInside[idx]) continue;
+    const topY = gridTopY[idx];
+    const botY = gridBotY[idx];
+    const type = gridType[idx];
+    const r = hash2(ix * 13 + 5, iz * 17 - 3);
+
+    let topCol;
+    if (type === 'water')       topCol = hexJitter(0x2a3926, 0.04, r);
+    else if (type === 'quay')   topCol = hexJitter(pick([0xd9cab0, 0xcebda1, 0xc4b396], r), 0.025, r);
+    else if (type === 'quarry') topCol = hexJitter(pick([0xd6c39c, 0xcab58d, 0xbfa981], r), 0.03, r);
+    else if (type === 'town')   topCol = hexJitter(pick(PAL_TOWN_DIRT, r), 0.035, r);
+    else if (type === 'bank')   topCol = hexJitter(pick(PAL_BANK, r), 0.04, r);
+    else if (type === 'field') {
+      const plotX = ((ix + 40) % 7), plotZ = ((iz + 40) % 6);
+      if (plotX === 1 && plotZ > 0 && ix < 24 && iz > 24) topCol = new THREE.Color(0x284e38);
+      else if (plotX === 0 || plotZ === 0) topCol = hexJitter(0x70563a, 0.03, r);
+      else {
+        const plotSeed = hash2(Math.floor((ix + 40) / 7), Math.floor((iz + 40) / 6));
+        topCol = hexJitter(plotSeed > 0.45 ? pick(PAL_WHEAT, r) : pick(PAL_FIELD, r), 0.04, r);
+      }
+    } else {
+      const sandPatch = fbm(ix * 0.14 + 4, iz * 0.14 - 7, 2);
+      topCol = hexJitter(sandPatch > 0.48 ? pick(PAL_SANDTOP, r) : pick(PAL_LIMESTONE, r), 0.03, r);
+    }
+
+    let minNeighborTop = topY, maxNeighborBot = botY, isPerimeter = false;
+    for (const [ox, oz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const nx = ix + ox, nz = iz + oz;
+      if (nx < GX_MIN || nx > GX_MAX || nz < GZ_MIN || nz > GZ_MAX) { isPerimeter = true; continue; }
+      const nIdx = gIdx(nx, nz);
+      if (!gridInside[nIdx]) isPerimeter = true;
+      else {
+        if (gridTopY[nIdx] < minNeighborTop) minNeighborTop = gridTopY[nIdx];
+        if (gridBotY[nIdx] > maxNeighborBot) maxNeighborBot = gridBotY[nIdx];
+      }
+    }
+
+    if (isPerimeter) {
+      stat.add('matte', ix, topY - 0.5, iz, 1.02, 1.02, 1.02, topCol);
+      for (let y = Math.floor(topY) - 1; y >= botY; y--) {
+        const bedStep = (y >= -1) ? 1.08 : (y >= -6 ? 1.03 : 0.99);
+        stat.add('matte', ix, y - 0.5, iz, bedStep, 1.03, bedStep, strataColor(y, ix, iz));
+      }
+    } else {
+      stat.add('matte', ix, topY - 0.5, iz, 1.02, 1.02, 1.02, topCol);
+      const stepBottom = Math.floor(minNeighborTop);
+      for (let y = Math.floor(topY) - 1; y >= stepBottom; y--) {
+        const wallCol = (type === 'quay') ? hexJitter(0xd3c4a8, 0.02, r) : strataColor(y, ix, iz);
+        stat.add('matte', ix, y - 0.5, iz, 1.02, 1.03, 1.02, wallCol);
+      }
+      const spikeTop = Math.min(Math.floor(maxNeighborBot), Math.floor(topY) - 1);
+      for (let y = spikeTop; y >= botY; y--) {
+        const taper = (y === botY) ? 0.85 : 1.02;
+        stat.add('matte', ix, y - 0.5, iz, taper, 1.03, taper, strataColor(y, ix, iz));
+      }
+      if (spikeTop < botY) {
+        stat.add('matte', ix, botY - 0.5, iz, 0.95, 1.02, 0.95, strataColor(botY, ix, iz));
+      }
+    }
+  }
+}
+
+// Floating detached rock shards hovering around the jagged underside spikes!
+const floatingRocks = [];
+for (let i = 0; i < 18; i++) {
+  const ang = (i / 18) * Math.PI * 2 + rng() * 0.3;
+  const dist = 12 + rng() * 24;
+  const rx = Math.cos(ang) * dist;
+  const rz = Math.sin(ang) * dist + 4;
+  const ry = -14 - rng() * 9.5;
+  const s = 0.65 + rng() * 1.1;
+  const col = hexJitter(i % 3 === 0 ? pick(PAL_SANDSTONE, rng()) : pick(PAL_NILEMUD, rng()), 0.05, rng());
+  floatingRocks.push({ id: dynSolid.alloc(col), x: rx, y: ry, z: rz, sx: s, sy: s * (0.9 + rng() * 1.0), sz: s * (0.8 + rng() * 0.5), phase: rng() * 6.28, speed: 0.55 + rng() * 0.45 });
+}
+
+// ============================================================================
+// 2. HERO: THE GREAT PYRAMID OF KHUFU (2/3 BUILT, INDIVIDUAL BLOCKS!)
+// ============================================================================
+const PYR_CX = -8.0;
+const PYR_CZ = -7.0;
+const PYR_BASE_Y = 5.0;
+const PYR_BASE_HALF = 17.5;
+const NUM_COURSES = 18;
+
+const courseHeights = [
+  1.14, 1.05, 0.98, 0.94, 0.92, 0.88,
+  0.96, 0.86, 0.84, 0.82, 0.88, 0.80,
+  0.78, 0.84, 0.78, 0.76, 0.74, 0.74
+];
+let curY = PYR_BASE_Y;
+const courseData = [];
+for (let c = 0; c < NUM_COURSES; c++) {
+  const h = courseHeights[c];
+  const halfW = PYR_BASE_HALF - (c / NUM_COURSES) * 11.4;
+  courseData.push({ c, y0: curY, h, yc: curY + h * 0.5, halfW });
+  curY += h;
+}
+const PYR_TOP_Y = curY;
+const PYR_TOP_HALF = PYR_BASE_HALF - 11.4;
+
+const RAMP_CX = -5.0;
+const RAMP_HALF_W = 2.65;
+const RAMP_Z_TOP = PYR_CZ + PYR_TOP_HALF - 0.1;
+const RAMP_Z_BOT = 24.8;
+const RAMP_Y_TOP = PYR_TOP_Y;
+const RAMP_Y_BOT = 4.55;
+function getRampY(z) {
+  const t = clamp((RAMP_Z_BOT - z) / (RAMP_Z_BOT - RAMP_Z_TOP), 0, 1);
+  return lerp(RAMP_Y_BOT, RAMP_Y_TOP, t);
+}
+const RAMP_SLOPE_ANGLE = Math.atan2(RAMP_Y_TOP - RAMP_Y_BOT, RAMP_Z_BOT - RAMP_Z_TOP);
+
+const PAL_TURA_POLISHED = [0xf8efdd, 0xf3e7d1, 0xfcf2e0, 0xeddfc6, 0xf5e9d5];
+const PAL_TURA_ROUGH    = [0xe0d2b6, 0xd5c5a6, 0xcab897, 0xe4d6bc];
+const PAL_CORE_STONE    = [0xc1a87a, 0xb59b6d, 0xa88f62, 0x9c865e, 0xc9b184, 0xb0966a];
+
+for (let c = 0; c < NUM_COURSES; c++) {
+  const { yc, h, halfW } = courseData[c];
+  const inner = Math.max(1.0, (halfW - 1.1) * 2);
+  stat.add('matte', PYR_CX, yc, PYR_CZ, inner, h + 0.04, inner, 0x6b5d47);
+}
+
+for (let c = 0; c < NUM_COURSES; c++) {
+  const { yc, h, halfW } = courseData[c];
+  const buildSide = (side) => {
+    let pos = -halfW, blockIdx = 0;
+    while (pos < halfW - 0.15) {
+      const r  = hash2(c * 97 + side * 31 + blockIdx * 13, blockIdx * 7 + c * 19);
+      const r2 = hash2(blockIdx * 41 + side * 11, c * 53 + 7);
+      const bw = Math.min(halfW - pos, 1.08 + r * 0.76);
+      const mid = pos + bw * 0.5;
+      pos += bw;
+      blockIdx++;
+
+      let bx, bz, sx, sz;
+      const depth = 1.26, gap = 0.075;
+      if (side === 0)      { bx = PYR_CX + halfW - depth * 0.5; bz = PYR_CZ + mid; sx = depth; sz = bw - gap; }
+      else if (side === 1) { bx = PYR_CX - halfW + depth * 0.5; bz = PYR_CZ + mid; sx = depth; sz = bw - gap; }
+      else if (side === 2) { bx = PYR_CX + mid; bz = PYR_CZ + halfW - depth * 0.5; sx = bw - gap; sz = depth; }
+      else                 { bx = PYR_CX + mid; bz = PYR_CZ - halfW + depth * 0.5; sx = bw - gap; sz = depth; }
+
+      if (side === 2 && Math.abs(bx - RAMP_CX) < RAMP_HALF_W + 0.15 && yc < getRampY(bz) - 0.25) continue;
+
+      let matKey, col, outJitter = 0, hJitter = 0;
+      const edgeNoise = fbm(bx * 0.20 + c * 0.3, bz * 0.20 - c * 0.2, 2);
+      const casingLine = 8.2 + edgeNoise * 2.5 + (side === 0 ? 0.6 : -0.4);
+      const roughLine  = 12.6 + edgeNoise * 2.2;
+
+      if (c < casingLine) {
+        matKey = 'turaCasing';
+        col = hexJitter(pick(PAL_TURA_POLISHED, r2), 0.024, r);
+        outJitter = (r - 0.5) * 0.045;
+        hJitter = (r2 - 0.5) * 0.028;
+      } else if (c < roughLine) {
+        if (r2 < 0.30) {
+          matKey = 'heroBlock';
+          col = hexJitter(pick(PAL_CORE_STONE, r), 0.05, r2);
+          outJitter = -0.24 + (r - 0.5) * 0.08;
+          hJitter = (r2 - 0.5) * 0.05;
+        } else {
+          matKey = 'heroBlock';
+          col = hexJitter(pick(PAL_TURA_ROUGH, r2), 0.04, r);
+          outJitter = 0.08 + r * 0.16;
+          hJitter = (r2 - 0.5) * 0.05;
+        }
+      } else {
+        matKey = 'heroBlock';
+        col = hexJitter(pick(PAL_CORE_STONE, r2), 0.055, r);
+        outJitter = (r - 0.5) * 0.16;
+        hJitter = (r2 - 0.5) * 0.06;
+      }
+
+      if (side === 0) bx += outJitter;
+      else if (side === 1) bx -= outJitter;
+      else if (side === 2) bz += outJitter;
+      else bz -= outJitter;
+
+      stat.add(matKey, bx, yc + hJitter * 0.5, bz, sx, h - 0.06 + hJitter, sz, col, 0, 0, 0, true);
+    }
+  };
+  for (let s = 0; s < 4; s++) buildSide(s);
+}
+
+// Flat working platform + active partial 19th course!
+const topGridStep = 1.24;
+for (let gx = -PYR_TOP_HALF + 0.6; gx <= PYR_TOP_HALF - 0.5; gx += topGridStep) {
+  for (let gz = -PYR_TOP_HALF + 0.6; gz <= PYR_TOP_HALF - 0.5; gz += topGridStep) {
+    const r = hash2(Math.round(gx * 10), Math.round(gz * 10));
+    stat.add('heroBlock', PYR_CX + gx, PYR_TOP_Y - 0.35, PYR_CZ + gz, topGridStep - 0.08, 0.72, topGridStep - 0.08, hexJitter(pick(PAL_CORE_STONE, r), 0.05, r), 0, 0, 0, true);
+    const laid = (gz < -1.0 || (gz < 1.6 && gx < -0.7)) && !(gx > 3.1 && gz > -2.4);
+    if (laid) {
+      const isEdge = (gx < -PYR_TOP_HALF + 1.8 || gz < -PYR_TOP_HALF + 1.8);
+      stat.add('heroBlock', PYR_CX + gx, PYR_TOP_Y + 0.38, PYR_CZ + gz, topGridStep - 0.09, 0.74, topGridStep - 0.09,
+        hexJitter(pick(isEdge ? PAL_TURA_ROUGH : PAL_CORE_STONE, r), 0.05, r), 0, 0, 0, true);
+    }
+  }
+}
+
+for (const sc of [
+  { x: PYR_CX + 10.6, y: PYR_BASE_Y + 10.2, z: PYR_CZ - 3.5 },
+  { x: PYR_CX + 10.6, y: PYR_BASE_Y + 10.2, z: PYR_CZ + 2.5 },
+  { x: PYR_CX + 8.6,  y: PYR_BASE_Y + 13.0, z: PYR_CZ - 0.8 },
+]) {
+  stat.add('wood', sc.x + 0.5, sc.y, sc.z, 1.15, 0.18, 3.7, 0x714b2b);
+  stat.add('wood', sc.x + 0.9, sc.y - 0.9, sc.z - 1.45, 0.16, 1.8, 0.16, 0x5c3c21);
+  stat.add('wood', sc.x + 0.9, sc.y - 0.9, sc.z + 1.45, 0.16, 1.8, 0.16, 0x5c3c21);
+}
+
+// ============================================================================
+// 3. STAGGERED MUDBRICK-AND-RUBBLE SUPPLY RAMP + TIMBER SLEEPERS + GILDED CAPSTONE
+// ============================================================================
+const PAL_RAMP = [0xb38a5e, 0xa67e53, 0xbf986c, 0x9b734a, 0xc7a77e];
+const rampCourseH = 0.86;
+let courseRow = 0;
+for (let ly = 4.2; ly <= RAMP_Y_TOP; ly += rampCourseH) {
+  courseRow++;
+  const zMin = RAMP_Z_TOP + 0.2;
+  const t = clamp((ly - RAMP_Y_BOT) / (RAMP_Y_TOP - RAMP_Y_BOT), 0, 1);
+  const zMax = lerp(RAMP_Z_BOT, RAMP_Z_TOP, t);
+  if (zMax <= zMin + 0.2) continue;
+  // Running-bond stagger so mudbrick masonry courses interlock organically instead of vertical grid seams!
+  const stagger = (courseRow % 2) * 1.1;
+  for (let z = zMin - stagger; z <= zMax; z += 2.2) {
+    const segStart = Math.max(zMin, z);
+    const segEnd = Math.min(zMax + 0.3, z + 2.18);
+    if (segEnd - segStart < 0.3) continue;
+    const cz = (segStart + segEnd) * 0.5;
+    const hAbove = Math.max(0, getRampY(cz) - ly);
+    const halfW = RAMP_HALF_W + hAbove * 0.19;
+    const r = hash2(courseRow * 19, Math.round(cz * 7));
+    // Occasional limestone rubble buttress block embedded in the mudbrick wall
+    const col = (r > 0.82) ? hexJitter(0xcfbda0, 0.04, r) : hexJitter(pick(PAL_RAMP, r), 0.04, r);
+    stat.add('matte', RAMP_CX, ly, cz, halfW * 2, rampCourseH + 0.03, segEnd - segStart + 0.04, col);
+  }
+}
+for (let z = RAMP_Z_TOP + 0.3; z <= RAMP_Z_BOT; z += 0.85) {
+  const ry = getRampY(z);
+  const r = hash2(Math.round(z * 11), 9);
+  stat.add('matte', RAMP_CX, ry - 0.12, z, RAMP_HALF_W * 1.95, 0.32, 0.92, hexJitter(0xc4a276, 0.03, r), RAMP_SLOPE_ANGLE, 0, 0);
+  stat.add('matte', RAMP_CX - RAMP_HALF_W + 0.24, ry + 0.22, z, 0.44, 0.42, 0.90, hexJitter(0x9f774e, 0.04, r), RAMP_SLOPE_ANGLE, 0, 0);
+  stat.add('matte', RAMP_CX + RAMP_HALF_W - 0.24, ry + 0.22, z, 0.44, 0.42, 0.90, hexJitter(0xb2895e, 0.04, r), RAMP_SLOPE_ANGLE, 0, 0);
+  stat.add('wood', RAMP_CX, ry + 0.07, z, RAMP_HALF_W * 1.72, 0.15, 0.30, hexJitter(0x5e3e23, 0.05, r), RAMP_SLOPE_ANGLE, 0, 0);
+}
+
+for (let i = 0; i < 16; i++) {
+  const side = i % 2 === 0 ? -1 : 1;
+  const rz = 15 + rng() * 9;
+  const rx = RAMP_CX + side * (RAMP_HALF_W + 1.8 + rng() * 2.0);
+  const sy = getSurfaceInfo(rx, rz).y;
+  if (sy < 3.4) continue;
+  const s = 0.55 + rng() * 0.65;
+  stat.add('matte', rx, sy + s * 0.45, rz, s * 1.2, s * 0.85, s, hexJitter(pick(PAL_LIMESTONE, rng()), 0.05, rng()), 0, rng() * 0.6, 0);
+}
+
+// GILDED CAPSTONE (PYRAMIDION) ON SLEDGE AT RAMP FOOT!
+const CAP_X = RAMP_CX + 0.4;
+const CAP_Z = RAMP_Z_BOT + 2.7;
+const CAP_Y = getSurfaceInfo(CAP_X, CAP_Z).y;
+stat.add('matte', CAP_X, CAP_Y + 0.06, CAP_Z, 4.4, 0.14, 4.4, 0xd8c8a8);
+stat.add('wood', CAP_X - 1.05, CAP_Y + 0.24, CAP_Z, 0.30, 0.28, 3.7, 0x623f22);
+stat.add('wood', CAP_X + 1.05, CAP_Y + 0.24, CAP_Z, 0.30, 0.28, 3.7, 0x623f22);
+stat.add('wood', CAP_X - 1.05, CAP_Y + 0.42, CAP_Z - 1.85, 0.30, 0.25, 0.55, 0x623f22, -0.55, 0, 0);
+stat.add('wood', CAP_X + 1.05, CAP_Y + 0.42, CAP_Z - 1.85, 0.30, 0.25, 0.55, 0x623f22, -0.55, 0, 0);
+for (let cz = -1.25; cz <= 1.26; cz += 0.62) {
+  stat.add('wood', CAP_X, CAP_Y + 0.40, CAP_Z + cz, 2.55, 0.16, 0.28, 0x764f2e);
+}
+for (const cl of [
+  { w: 2.42, h: 0.45, y: 0.68 },
+  { w: 1.96, h: 0.45, y: 1.11 },
+  { w: 1.48, h: 0.44, y: 1.54 },
+  { w: 1.02, h: 0.42, y: 1.95 },
+  { w: 0.58, h: 0.40, y: 2.34 },
+  { w: 0.24, h: 0.32, y: 2.66 },
+]) {
+  stat.add('gold', CAP_X, CAP_Y + cl.y, CAP_Z, cl.w, cl.h, cl.w, 0xffd64e, 0, 0, 0, true);
+}
+
+// ============================================================================
+// 4. QUARRY DETAILS
+// ============================================================================
+const quarryBlocks = [
+  { x: -24.5, z: 15.8, w: 1.9, d: 1.5, h: 1.15, freed: false },
+  { x: -21.6, z: 15.8, w: 1.8, d: 1.5, h: 1.15, freed: false },
+  { x: -18.8, z: 16.0, w: 1.8, d: 1.4, h: 1.15, freed: false },
+  { x: -24.5, z: 18.6, w: 1.9, d: 1.6, h: 1.10, freed: false },
+  { x: -21.6, z: 18.7, w: 1.7, d: 1.5, h: 1.10, freed: true },
+  { x: -18.8, z: 18.8, w: 1.8, d: 1.5, h: 1.05, freed: false },
+  { x: -24.0, z: 21.4, w: 1.7, d: 1.4, h: 1.05, freed: true },
+  { x: -16.0, z: 16.4, w: 1.7, d: 1.4, h: 1.10, freed: true },
+  { x: -15.8, z: 19.5, w: 1.8, d: 1.5, h: 1.05, freed: false },
+];
+for (const qb of quarryBlocks) {
+  const by = 1.8;
+  stat.add('matte', qb.x, by + 0.08, qb.z, qb.w + 0.68, 0.18, qb.d + 0.68, 0x453b2d);
+  if (qb.freed) {
+    stat.add('heroBlock', qb.x, by + qb.h * 0.55 + 0.16, qb.z, qb.w, qb.h, qb.d, hexJitter(0xd3be96, 0.03, rng()), 0.08, 0.06, -0.1, true);
+    stat.add('wood', qb.x - 0.52, by + 0.20, qb.z, 0.20, 0.20, qb.d + 0.32, 0x634024);
+    stat.add('wood', qb.x + 0.52, by + 0.15, qb.z, 0.20, 0.16, qb.d + 0.32, 0x634024);
+  } else {
+    stat.add('heroBlock', qb.x, by + qb.h * 0.5, qb.z, qb.w, qb.h, qb.d, hexJitter(0xcfb991, 0.035, rng()), 0, 0, 0, true);
+  }
+}
+for (let t = 0; t <= 1; t += 0.12) {
+  const rx = lerp(-14.2, -9.8, t), ry = lerp(1.8, 4.6, t);
+  stat.add('matte', rx, ry * 0.5 + 0.85, 21.2, 0.9, ry - 1.4, 2.4, 0xb89970);
+  stat.add('wood', rx, ry + 0.06, 21.2, 0.26, 0.12, 2.1, 0x634125, 0, 0, 0.52);
+}
+
+// ============================================================================
+// 5. KHUFU'S COMPLEX: 3 QUEENS' PYRAMIDS, MASTABAS, CAUSEWAY & VALLEY TEMPLE
+// ============================================================================
+function buildQueenPyramid(cx, cz, baseW, builtCourses, totalCourses, casingCourses) {
+  const by = getSurfaceInfo(cx, cz).y;
+  const stepH = 0.66;
+  for (let c = 0; c < builtCourses; c++) {
+    const w = baseW * (1 - c / (totalCourses + 0.8));
+    const yc = by + c * stepH + stepH * 0.5;
+    const isCased = c < casingCourses;
+    const n = Math.max(2, Math.round(w / 0.85));
+    const bw = w / n;
+    if (w > 1.6) stat.add('matte', cx, yc, cz, w - 1.0, stepH, w - 1.0, 0x8f7d5e);
+    for (let i = 0; i < n; i++) {
+      const off = -w * 0.5 + (i + 0.5) * bw;
+      const col1 = isCased ? hexJitter(pick(PAL_TURA_POLISHED, rng()), 0.02, rng()) : hexJitter(pick(PAL_CORE_STONE, rng()), 0.045, rng());
+      const mk = isCased ? 'turaCasing' : 'heroBlock';
+      stat.add(mk, cx + w * 0.5 - 0.38, yc, cz + off, 0.76, stepH - 0.04, bw - 0.05, col1, 0, 0, 0, true);
+      stat.add(mk, cx - w * 0.5 + 0.38, yc, cz + off, 0.76, stepH - 0.04, bw - 0.05, col1, 0, 0, 0, true);
+      if (i > 0 && i < n - 1) {
+        stat.add(mk, cx + off, yc, cz + w * 0.5 - 0.38, bw - 0.05, stepH - 0.04, 0.76, col1, 0, 0, 0, true);
+        stat.add(mk, cx + off, yc, cz - w * 0.5 + 0.38, bw - 0.05, stepH - 0.04, 0.76, col1, 0, 0, 0, true);
+      }
+    }
+  }
+}
+buildQueenPyramid(14.5, -18.0, 6.2, 6, 7, 5);
+buildQueenPyramid(14.5, -10.5, 6.0, 4, 7, 1);
+for (let t = 0; t <= 1; t += 0.16) {
+  const rx = lerp(17.5, 19.6, t), ry = lerp(7.4, 5.0, t);
+  stat.add('matte', rx, (ry + 5.0) * 0.5, -10.5, 0.65, ry - 4.8, 1.35, 0xaa8156);
+}
+buildQueenPyramid(14.5, -3.5, 5.6, 2, 7, 0);
+
+function buildMastaba(cx, cz, w, d, h) {
+  if (!isInsideIsland(cx, cz)) return;
+  const by = getSurfaceInfo(cx, cz).y;
+  const baseCol = pick([0xd4c3a2, 0xcab897, 0xbfad8c, 0xd0be9d], rng());
+  stat.add('matte', cx, by + h * 0.32, cz, w, h * 0.64, d, hexJitter(baseCol, 0.028, rng()));
+  stat.add('matte', cx, by + h * 0.80, cz, w - 0.38, h * 0.38, d - 0.38, hexJitter(baseCol, 0.028, rng()));
+  stat.add('matte', cx + w * 0.5 - 0.08, by + h * 0.38, cz + d * 0.2, 0.26, h * 0.55, 0.55, 0x362b1f);
+  stat.add('matte', cx, by + h + 0.02, cz, w - 0.85, 0.08, d - 0.85, hexJitter(0xb2a07f, 0.03, rng()));
+}
+for (let col = 0; col < 2; col++) for (let row = 0; row < 5; row++) {
+  buildMastaba(-36.5 + col * 5.6, -20.5 + row * 6.0, 3.6 + rng() * 0.5, 4.4 + rng() * 0.6, 1.95 + rng() * 0.45);
+}
+for (let i = 0; i < 4; i++) buildMastaba(-21.0 + i * 7.2, -30.5, 5.0, 3.6, 1.9 + rng() * 0.35);
+for (let col = 0; col < 2; col++) for (let row = 0; row < 3; row++) {
+  buildMastaba(21.5 + col * 4.8, -21.5 + row * 6.2, 3.3, 4.4, 1.75 + rng() * 0.35);
+}
+
+stat.add('heroBlock', 10.8, 5.4, 2.2, 3.6, 0.8, 5.2, 0xd9c9aa, 0, 0, 0, true);
+for (let pz = 0.3; pz <= 4.1; pz += 1.25) {
+  stat.add('heroBlock', 11.8, 6.45, pz, 0.55, 1.4, 0.55, 0xe4d6ba, 0, 0, 0, true);
+}
+
+for (let i = 0; i <= 22; i++) {
+  const t = i / 22;
+  const cx = lerp(11.4, 22.8, t), cz = lerp(2.4, 5.1, t), cy = lerp(5.15, 1.55, t);
+  const gY = getSurfaceInfo(cx, cz).y;
+  const colH = Math.max(0.8, cy - gY + 0.6);
+  stat.add('heroBlock', cx, cy - colH * 0.5, cz, 0.82, colH, 2.8, hexJitter(0xd4c3a4, 0.025, rng()), 0, -0.23, 0);
+  stat.add('heroBlock', cx - 0.25, cy + 0.34, cz - 1.18, 0.76, 0.68, 0.36, hexJitter(0xe5d8be, 0.025, rng()), 0, -0.23, 0);
+  stat.add('heroBlock', cx + 0.25, cy + 0.34, cz + 1.18, 0.76, 0.68, 0.36, hexJitter(0xe5d8be, 0.025, rng()), 0, -0.23, 0);
+}
+
+const VT_X = 24.3, VT_Z = 4.9, VT_Y = 1.3;
+stat.add('heroBlock', VT_X, VT_Y + 0.35, VT_Z, 4.9, 0.7, 5.8, 0xd4c4a4, 0, 0, 0, true);
+stat.add('heroBlock', VT_X - 1.65, VT_Y + 1.75, VT_Z, 1.2, 2.4, 5.0, 0xdfd0b4, 0, 0, 0, true);
+stat.add('heroBlock', VT_X + 0.2,  VT_Y + 1.65, VT_Z - 2.2, 3.8, 2.2, 0.9, 0xd8c8aa, 0, 0, 0, true);
+stat.add('heroBlock', VT_X + 0.2,  VT_Y + 1.65, VT_Z + 2.2, 3.8, 2.2, 0.9, 0xd8c8aa, 0, 0, 0, true);
+stat.add('heroBlock', VT_X + 1.9, VT_Y + 1.95, VT_Z - 1.5, 1.05, 2.8, 1.85, 0xe8dbc0, 0, 0, 0, true);
+stat.add('heroBlock', VT_X + 1.9, VT_Y + 1.95, VT_Z + 1.5, 1.05, 2.8, 1.85, 0xe8dbc0, 0, 0, 0, true);
+stat.add('matte',     VT_X + 1.9, VT_Y + 3.40, VT_Z - 1.5, 1.18, 0.22, 1.98, 0xc9b48f);
+stat.add('matte',     VT_X + 1.9, VT_Y + 3.40, VT_Z + 1.5, 1.18, 0.22, 1.98, 0xc9b48f);
+stat.add('granite',   VT_X + 1.9, VT_Y + 2.58, VT_Z, 0.92, 0.62, 1.6, 0xc77463, 0, 0, 0, true);
+stat.add('matte',     VT_X + 1.7, VT_Y + 1.45, VT_Z, 0.45, 1.65, 1.1, 0x2b2118);
+for (const px of [VT_X - 0.3, VT_X + 0.8]) for (const pz of [VT_Z - 0.9, VT_Z + 0.9]) {
+  stat.add('granite', px, VT_Y + 1.78, pz, 0.44, 2.15, 0.44, 0xc97666);
+}
+
+stat.add('wood', 26.8, 0.85, 14.5, 2.6, 0.22, 1.8, 0x6c4729);
+stat.add('wood', 27.8, 0.2, 13.8, 0.22, 1.5, 0.22, 0x54361d);
+stat.add('wood', 27.8, 0.2, 15.2, 0.22, 1.5, 0.22, 0x54361d);
+stat.add('wood', 26.8, 0.85, 19.5, 2.4, 0.22, 1.6, 0x6c4729);
+for (const [bx, bz] of [[25.5, 7.0], [25.5, 13.4], [25.5, 17.5], [25.5, 22.0], [29.0, 4.2], [33.0, 4.2]]) {
+  stat.add('matte', bx, 1.55, bz, 0.4, 0.65, 0.4, 0xd0c0a2);
+}
+for (let i = 0; i < 10; i++) {
+  const bx = 22.8 + (i % 3) * 1.05, bz = 14.4 + Math.floor(i / 3) * 1.15;
+  const gy = getSurfaceInfo(bx, bz).y;
+  stat.add('turaCasing', bx, gy + 0.42, bz, 0.88, 0.78, 0.85, hexJitter(0xf4ead7, 0.02, rng()), 0, (rng() - 0.5) * 0.12, 0, true);
+  if (i % 3 === 0) stat.add('turaCasing', bx, gy + 1.18, bz, 0.84, 0.72, 0.82, hexJitter(0xf0e4cf, 0.02, rng()), 0, 0.05, 0, true);
+}
+
+// ============================================================================
+// 6. WORKERS' TOWN: BARRACKS, BAKERIES/BREWERIES, GRANARIES, CATTLE PENS
+// ============================================================================
+const PAL_MUDBRICK = [0xbe8b5a, 0xb27e4e, 0xc79665, 0xa47447];
+function buildMudHouse(cx, cz, w, d, h, hasAwning = false) {
+  const by = getSurfaceInfo(cx, cz).y;
+  const col = pick(PAL_MUDBRICK, rng());
+  stat.add('matte', cx, by + h * 0.5, cz, w, h, d, hexJitter(col, 0.03, rng()));
+  stat.add('matte', cx, by + h + 0.14, cz - d * 0.46, w, 0.28, 0.22, hexJitter(col, 0.04, rng()));
+  stat.add('matte', cx, by + h + 0.14, cz + d * 0.46, w, 0.28, 0.22, hexJitter(col, 0.04, rng()));
+  stat.add('matte', cx - w * 0.46, by + h + 0.14, cz, 0.22, 0.28, d, hexJitter(col, 0.04, rng()));
+  stat.add('matte', cx + w * 0.46, by + h + 0.14, cz, 0.22, 0.28, d, hexJitter(col, 0.04, rng()));
+  for (let bz = -d * 0.3; bz <= d * 0.31; bz += 0.75) {
+    stat.add('wood', cx, by + h - 0.12, cz + bz, w + 0.36, 0.14, 0.14, 0x5c3c22);
+  }
+  stat.add('matte', cx + w * 0.5 - 0.05, by + 0.58, cz, 0.22, 1.15, 0.58, 0x2e2116);
+  if (hasAwning) {
+    stat.add('linen', cx + w * 0.5 + 0.65, by + 1.28, cz, 1.35, 0.09, d * 0.72, hexJitter(0xe6d8be, 0.03, rng()), 0, 0, -0.18);
+    stat.add('wood', cx + w * 0.5 + 1.2, by + 0.62, cz - d * 0.3, 0.11, 1.24, 0.11, 0x624024);
+    stat.add('wood', cx + w * 0.5 + 1.2, by + 0.62, cz + d * 0.3, 0.11, 1.24, 0.11, 0x624024);
+  }
+}
+buildMudHouse(3.2, 15.4, 3.4, 2.5, 1.9, true);
+buildMudHouse(3.2, 19.2, 3.6, 2.4, 1.85, false);
+buildMudHouse(7.8, 15.2, 3.8, 2.2, 1.8, true);
+buildMudHouse(12.8, 22.2, 3.4, 2.2, 1.75, true);
+buildMudHouse(7.6, 22.8, 3.2, 2.1, 1.7, false);
+
+const smokeEmitters = [];
+for (const ov of [{ x: 6.4, z: 18.2 }, { x: 8.1, z: 18.0 }, { x: 7.2, z: 19.8 }, { x: 9.6, z: 19.4 }, { x: 4.8, z: 22.2 }]) {
+  const by = getSurfaceInfo(ov.x, ov.z).y;
+  stat.add('matte', ov.x, by + 0.35, ov.z, 1.05, 0.7, 1.05, hexJitter(0xa25a37, 0.04, rng()));
+  stat.add('matte', ov.x, by + 0.85, ov.z, 0.75, 0.5, 0.75, hexJitter(0x904e2f, 0.04, rng()));
+  stat.add('ember', ov.x, by + 1.12, ov.z, 0.38, 0.18, 0.38, 0xff701a);
+  stat.add('matte', ov.x + 0.85, by + 0.32, ov.z + 0.4, 0.46, 0.62, 0.46, 0xb26f45);
+  stat.add('matte', ov.x + 0.85, by + 0.28, ov.z - 0.35, 0.42, 0.54, 0.42, 0xa2633c);
+  smokeEmitters.push({ x: ov.x, y: by + 1.25, z: ov.z, color: 0xf1e8dc, scale: 0.36, height: 7.8, count: 20, speed: 0.44 });
+}
+
+const granaryBaseX = 12.6, granaryBaseZ = 16.4, granY = getSurfaceInfo(granaryBaseX, granaryBaseZ).y;
+stat.add('matte', granaryBaseX + 1.2, granY + 0.45, granaryBaseZ - 1.9, 5.2, 0.9, 0.35, 0xbc8c5c);
+stat.add('matte', granaryBaseX + 1.2, granY + 0.45, granaryBaseZ + 2.3, 5.2, 0.9, 0.35, 0xbc8c5c);
+stat.add('matte', granaryBaseX - 1.3, granY + 0.45, granaryBaseZ + 0.2, 0.35, 0.9, 4.4, 0xbc8c5c);
+stat.add('matte', granaryBaseX + 3.7, granY + 0.45, granaryBaseZ + 0.2, 0.35, 0.9, 4.4, 0xbc8c5c);
+for (const [sx, sz] of [[0, -0.7], [1.6, -0.7], [3.1, -0.7], [0, 1.0], [1.6, 1.0], [3.1, 1.0]]) {
+  const x = granaryBaseX + sx, z = granaryBaseZ + sz, c = hexJitter(0xd2ab7c, 0.03, rng());
+  stat.add('matte', x, granY + 0.65, z, 1.25, 1.3, 1.25, c);
+  stat.add('matte', x, granY + 1.48, z, 1.02, 0.48, 1.02, c);
+  stat.add('matte', x, granY + 1.85, z, 0.68, 0.36, 0.68, c);
+  stat.add('matte', x, granY + 2.10, z, 0.32, 0.22, 0.32, 0x453526);
+}
+
+const penX = 17.6, penZ = 21.8, penY = getSurfaceInfo(penX, penZ).y;
+stat.add('matte', penX, penY + 0.4, penZ - 2.2, 5.2, 0.8, 0.3, 0xb28355);
+stat.add('matte', penX, penY + 0.4, penZ + 2.2, 5.2, 0.8, 0.3, 0xb28355);
+stat.add('matte', penX - 2.5, penY + 0.4, penZ, 0.3, 0.8, 4.6, 0xb28355);
+stat.add('matte', penX + 2.5, penY + 0.4, penZ - 1.2, 0.3, 0.8, 2.0, 0xb28355);
+stat.add('matte', penX + 2.5, penY + 0.4, penZ + 1.5, 0.3, 0.8, 1.4, 0xb28355);
+stat.add('matte', penX - 1.5, penY + 0.3, penZ - 1.2, 1.2, 0.6, 1.0, 0xd4b258);
+stat.add('matte', penX + 1.4, penY + 0.22, penZ - 1.4, 1.2, 0.4, 0.55, 0x8f816d);
+stat.add('foam',  penX + 1.4, penY + 0.41, penZ - 1.4, 0.96, 0.08, 0.35, 0x356957);
+
+const emberFlames = [];
+for (const fs of [
+  { x: -17.5, y: 1.8, z: 22.0 },
+  { x: -25.8, y: 1.8, z: 14.5 },
+  { x: PYR_CX + 3.8, y: PYR_TOP_Y + 0.02, z: PYR_CZ + 3.2 },
+]) {
+  stat.add('matte', fs.x, fs.y + 0.16, fs.z, 1.05, 0.32, 1.05, 0x544a3e);
+  stat.add('matte', fs.x, fs.y + 0.30, fs.z, 0.72, 0.18, 0.72, 0x221c18);
+  const pl = new THREE.PointLight(0xff761e, 1.9, 7.5, 1.8);
+  pl.position.set(fs.x, fs.y + 0.85, fs.z);
+  scene.add(pl);
+  for (let k = 0; k < 4; k++) {
+    emberFlames.push({ id: dynEmber.alloc(k % 2 === 0 ? 0xff7e20 : 0xffbe38), x: fs.x + (rng() - 0.5) * 0.35, y: fs.y + 0.42, z: fs.z + (rng() - 0.5) * 0.35, phase: rng() * 6.28, pl: k === 0 ? pl : null });
+  }
+  smokeEmitters.push({ x: fs.x, y: fs.y + 0.65, z: fs.z, color: 0xe2dcd4, scale: 0.32, height: 6.2, count: 16, speed: 0.54 });
+}
+
+// ============================================================================
+// 7. RIVERBANK VEGETATION: SWAYING DATE PALMS, PAPYRUS REEDS & EMMER WHEAT
+// ============================================================================
+const animatedPalms = [];
+function addDatePalm(x, z, height = 4.6) {
+  if (!isInsideIsland(x, z)) return;
+  const info = getSurfaceInfo(x, z);
+  if (info.type === 'water') return;
+  const by = info.y;
+  const leanX = (rng() - 0.5) * 0.9, leanZ = (rng() - 0.5) * 0.9;
+  const segs = Math.max(5, Math.round(height / 0.65));
+  let tx = x, ty = by, tz = z;
+  for (let i = 0; i < segs; i++) {
+    const t = i / segs;
+    tx = x + leanX * t * t;
+    ty = by + (i + 0.5) * (height / segs);
+    tz = z + leanZ * t * t;
+    const w = lerp(0.46, 0.28, t);
+    stat.add('wood', tx, ty, tz, w, height / segs + 0.08, w, hexJitter(i % 2 === 0 ? 0x765132 : 0x644327, 0.04, rng()));
+  }
+  const fronds = [];
+  for (let f = 0; f < 6; f++) {
+    const ang = (f / 6) * Math.PI * 2 + rng() * 0.35;
+    fronds.push({
+      seg1: dynSolid.alloc(hexJitter(pick([0x467630, 0x56873b, 0x396226], rng()), 0.04, rng())),
+      seg2: dynSolid.alloc(hexJitter(pick([0x5e903e, 0x4d7d34], rng()), 0.04, rng())),
+      ang, len: 1.42 + rng() * 0.45,
+    });
+  }
+  stat.add('matte', tx + 0.22, ty - 0.05, tz + 0.18, 0.28, 0.35, 0.28, 0xc77720);
+  stat.add('matte', tx - 0.22, ty - 0.05, tz - 0.16, 0.26, 0.32, 0.26, 0xb86618);
+  animatedPalms.push({ x: tx, y: ty + 0.35, z: tz, fronds, phase: rng() * 6.28 });
+}
+
+// Palms placed so BOTH the gilded capstone AND the inland canal remain 100% clear & open to camera!
+for (const [px, pz] of [
+  [-28.5, 29.0], [-25.8, 31.2], [-22.5, 29.0], [-19.8, 32.0], [-16.6, 29.6], [-13.6, 30.8], [-10.6, 29.4],
+  [1.4, 27.8], [4.5, 28.8], [8.8, 27.2], [12.5, 27.8], [16.8, 26.8], [21.0, 26.2], [23.8, 25.0],
+  // North side of canal + NE palm grove (keeps canal water gleaming in clear view!)
+  [13.0, 12.6], [19.8, 7.2], [27.5, 2.2],
+  [30.0, -2.5], [32.4, -5.2], [29.8, -8.8], [33.0, -11.5], [30.6, -15.0], [32.6, -18.5], [29.5, -21.2],
+  [5.8, 14.5], [10.4, 21.8], [15.8, 18.8],
+]) {
+  addDatePalm(px + (rng() - 0.5) * 0.65, pz + (rng() - 0.5) * 0.65, 3.8 + rng() * 2.0);
+}
+
+const animatedReeds = [];
+function addPapyrusClump(cx, cz, count = 4) {
+  const by = getSurfaceInfo(cx, cz).y;
+  if (by > 1.3 || by < -0.5) return;
+  for (let i = 0; i < count; i++) {
+    animatedReeds.push({
+      stalk: dynSolid.alloc(hexJitter(0x44752c, 0.04, rng())),
+      tuft:  dynSolid.alloc(hexJitter(0x6d9c42, 0.05, rng())),
+      x: cx + (rng() - 0.5) * 1.4, y: Math.max(0.05, by), z: cz + (rng() - 0.5) * 1.4,
+      h: 0.95 + rng() * 0.65, phase: rng() * 6.28,
+    });
+  }
+}
+for (let rx = -30; rx <= 26; rx += 2.1) {
+  const bz = nileWestBankZ(rx) - 0.55;
+  if (isInsideIsland(rx, bz) && !isQuayWall(rx, bz)) addPapyrusClump(rx, bz, 3 + Math.floor(rng() * 3));
+}
+for (let cx = 14.2; cx <= 23; cx += 2.6) addPapyrusClump(cx, 12.6, 2);
+
+for (let ix = -32; ix <= 22; ix += 1.45) {
+  for (let iz = 25.5; iz <= 33.5; iz += 1.45) {
+    if (!isInsideIsland(ix, iz)) continue;
+    const info = getSurfaceInfo(ix, iz);
+    if (info.type !== 'field') continue;
+    const plotX = ((Math.round(ix) + 40) % 7), plotZ = ((Math.round(iz) + 40) % 6);
+    if (plotX <= 1 || plotZ === 0) continue;
+    stat.add('matte', ix + (rng() - 0.5) * 0.3, info.y + 0.26, iz + (rng() - 0.5) * 0.3, 0.44, 0.52 + rng() * 0.28, 0.44, hexJitter(pick(PAL_WHEAT, rng()), 0.05, rng()));
+  }
+}
+
+// ============================================================================
+// 8. THE NILE IN FLOOD — RICH GREEN-BROWN WATER + ROARING WATERFALL CURTAIN & SOFT MIST!
+// ============================================================================
+const waterVerts = [], waterUvs = [], waterIndices = [];
+const wStep = 0.72, wMap = new Map();
+function getWVert(gx, gz) {
+  const k = gx * 10000 + gz;
+  let idx = wMap.get(k);
+  if (idx === undefined) {
+    idx = waterVerts.length / 3;
+    const x = GX_MIN + gx * wStep, z = GZ_MIN + gz * wStep;
+    waterVerts.push(x, 0.08, z);
+    waterUvs.push(x, z);
+    wMap.set(k, idx);
+  }
+  return idx;
+}
+const wCols = Math.ceil((GX_MAX - GX_MIN) / wStep);
+const wRows = Math.ceil((GZ_MAX - GZ_MIN) / wStep);
+for (let gz = 0; gz < wRows; gz++) {
+  for (let gx = 0; gx < wCols; gx++) {
+    const cx = GX_MIN + (gx + 0.5) * wStep, cz = GZ_MIN + (gz + 0.5) * wStep;
+    if (!isNileWater(cx, cz)) continue;
+    const a = getWVert(gx, gz), b = getWVert(gx + 1, gz), c = getWVert(gx, gz + 1), d = getWVert(gx + 1, gz + 1);
+    waterIndices.push(a, c, b, b, c, d);
+  }
+}
+const waterGeo = new THREE.BufferGeometry();
+waterGeo.setAttribute('position', new THREE.Float32BufferAttribute(waterVerts, 3));
+waterGeo.setAttribute('uv', new THREE.Float32BufferAttribute(waterUvs, 2));
+waterGeo.setIndex(waterIndices);
+waterGeo.computeVertexNormals();
+
+const waterMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: true,
+  uniforms: { uTime: { value: 0 }, uSunDir: { value: SUN_DIR.clone() } },
+  vertexShader: `
+    uniform float uTime;
+    varying vec3 vWorldPos;
+    void main() {
+      vec3 p = position;
+      float flow1 = sin(p.x * 0.58 - uTime * 2.5 + p.z * 0.28) * 0.055;
+      float flow2 = cos(p.z * 0.74 - uTime * 2.0 - p.x * 0.35) * 0.04;
+      float rimDropZ = smoothstep(37.4, 39.8, p.z) * 0.58;
+      float rimDropX = smoothstep(38.6, 41.2, p.x) * 0.52;
+      p.y += flow1 + flow2 - rimDropZ - rimDropX;
+      vec4 wp = modelMatrix * vec4(p, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uSunDir;
+    varying vec3 vWorldPos;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+
+    void main() {
+      vec2 p = vWorldPos.xz;
+      float n1 = vnoise(p * 0.45 + vec2(-uTime * 0.72, -uTime * 0.25));
+      float n2 = vnoise(p * 1.15 + vec2(-uTime * 1.15, uTime * 0.42));
+      float nx = (n1 - 0.5) * 0.24 + (n2 - 0.5) * 0.14;
+      float nz = (vnoise(p * 0.68 + vec2(3.1, -uTime * 0.85)) - 0.5) * 0.24;
+      vec3 N = normalize(vec3(nx, 1.0, nz));
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      vec3 H = normalize(uSunDir + V);
+
+      // Authentic rich green-brown Nile floodwater!
+      vec3 deepCol = vec3(0.06, 0.16, 0.11);
+      vec3 siltCol = vec3(0.21, 0.25, 0.12);
+      vec3 col = mix(deepCol, siltCol, smoothstep(0.20, 0.80, n1 * 0.68 + n2 * 0.32));
+
+      float ndl = max(dot(N, uSunDir), 0.0);
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+      vec3 skyRefl = mix(vec3(0.24, 0.42, 0.58), vec3(0.98, 0.76, 0.42), pow(max(dot(reflect(-V, N), uSunDir), 0.0), 3.0));
+      col = col * (0.55 + ndl * 0.68) + skyRefl * fresnel * 0.30;
+
+      // Sparkling early-morning golden specular glints on the floodwater!
+      float spec = pow(max(dot(N, H), 0.0), 78.0);
+      col += vec3(1.5, 1.05, 0.52) * spec * 1.45;
+
+      // White-green foaming crest accelerating over the waterfall lip!
+      float lipZ = smoothstep(36.8, 39.4, vWorldPos.z);
+      float lipX = smoothstep(38.2, 40.8, vWorldPos.x);
+      float lipCorner = smoothstep(46.0, 51.0, vWorldPos.x * 0.68 + vWorldPos.z * 0.78);
+      float lip = max(max(lipZ, lipX), lipCorner);
+      float foamStreaks = smoothstep(0.26, 0.72, vnoise(vec2(p.x * 1.0, p.y * 0.62 - uTime * 2.5)) + lip * 0.58);
+      float streak = smoothstep(0.72, 0.88, vnoise(vec2(p.x * 0.36 - uTime * 0.78, p.y * 0.88)));
+      col = mix(col, vec3(0.86, 0.93, 0.88), lip * foamStreaks * 0.88 + streak * 0.10);
+
+      gl_FragColor = vec4(col, 0.96);
+    }
+  `,
+});
+const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+waterMesh.receiveShadow = true;
+scene.add(waterMesh);
+
+// Waterfall Spouts seamlessly along EVERY outer edge of the Nile rim (zero gaps around the SE corner!)
+const waterfallSpouts = [];
+for (let iz = GZ_MIN; iz <= GZ_MAX; iz++) {
+  for (let ix = GX_MIN; ix <= GX_MAX; ix++) {
+    const idx = gIdx(ix, iz);
+    if (!gridInside[idx] || gridType[idx] !== 'water') continue;
+    const outZ = (iz + 1 > GZ_MAX) || !gridInside[gIdx(ix, iz + 1)];
+    const outX = (ix + 1 > GX_MAX) || !gridInside[gIdx(ix + 1, iz)];
+    if (outZ && outX) {
+      waterfallSpouts.push({ x: ix + 0.45, z: iz + 0.45, nx: 0.707, nz: 0.707 });
+    } else if (outZ && iz > 20) {
+      waterfallSpouts.push({ x: ix, z: iz + 0.55, nx: 0, nz: 1 });
+    } else if (outX && ix > 25 && iz > 12) {
+      waterfallSpouts.push({ x: ix + 0.55, z: iz, nx: 1, nz: 0 });
+    }
+  }
+}
+
+// 1) Cohesive sculpted cascading waterfall sheet (translucent green-aqua shader ribbon pouring over the lip!)
+const wfVerts = [], wfUvs = [], wfIdx = [];
+const wfMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+    }
+    void main() {
+      float y = vUv.y;
+      float s1 = vnoise(vec2(vUv.x * 1.4, y * 5.5 - uTime * 3.8));
+      float s2 = vnoise(vec2(vUv.x * 3.2 + 5.0, y * 10.0 - uTime * 5.4));
+      float foam = smoothstep(0.36, 0.78, s1 * 0.6 + s2 * 0.55 + (1.0 - y) * 0.28);
+      vec3 aqua = vec3(0.20, 0.44, 0.35);
+      vec3 crest = vec3(0.92, 0.96, 0.93);
+      vec3 col = mix(aqua, crest, foam * 0.85) * vec3(1.06, 1.01, 0.94);
+      float fadeTop = smoothstep(0.0, 0.06, y);
+      float fadeBot = 1.0 - smoothstep(0.45, 0.98, y + (s1 - 0.5) * 0.25);
+      float alpha = fadeTop * fadeBot * (0.46 + foam * 0.44);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `,
+});
+for (let i = 0; i < waterfallSpouts.length; i++) {
+  const sp = waterfallSpouts[i];
+  const baseV = wfVerts.length / 3;
+  const hDrop = 14.5 + hash2(Math.round(sp.x), Math.round(sp.z)) * 4.5;
+  const halfW = 0.64;
+  const tx = -sp.nz * halfW, tz = sp.nx * halfW;
+  const segs = 6;
+  for (let s = 0; s <= segs; s++) {
+    const v = s / segs;
+    const out = Math.pow(v, 0.65) * 1.55;
+    const y = 0.02 - v * v * hDrop;
+    wfVerts.push(sp.x + sp.nx * out - tx, y, sp.z + sp.nz * out - tz);
+    wfVerts.push(sp.x + sp.nx * out + tx, y, sp.z + sp.nz * out + tz);
+    wfUvs.push(i, v, i + 1, v);
+    if (s < segs) {
+      const r0 = baseV + s * 2, r1 = r0 + 2;
+      wfIdx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+    }
+  }
+}
+const wfGeo = new THREE.BufferGeometry();
+wfGeo.setAttribute('position', new THREE.Float32BufferAttribute(wfVerts, 3));
+wfGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wfUvs, 2));
+wfGeo.setIndex(wfIdx);
+const wfMesh = new THREE.Mesh(wfGeo, wfMat);
+wfMesh.frustumCulled = false;
+wfMesh.renderOrder = 2;
+scene.add(wfMesh);
+
+// 2) Sparkling animated voxel spray droplets tumbling through the waterfall sheet!
+const waterfallDrops = [];
+const WF_COLS = [0x3c7663, 0x629e8d, 0xb2dcd0, 0xecf7f3, 0xffffff];
+for (let i = 0; i < waterfallSpouts.length; i++) {
+  const sp = waterfallSpouts[i];
+  for (let k = 0; k < 5; k++) {
+    const id = dynFoam.alloc(hexJitter(pick(WF_COLS, k % 2 === 0 ? 0.65 + rng() * 0.35 : rng() * 0.6), 0.03, rng()));
+    waterfallDrops.push({
+      id, x: sp.x + (rng() - 0.5) * 0.8, z: sp.z + (rng() - 0.5) * 0.4,
+      nx: sp.nx, nz: sp.nz,
+      phase: (k / 5 + rng() * 0.16) % 1.0,
+      speed: 0.42 + rng() * 0.18,
+      fallDist: 14.5 + rng() * 5.0,
+      sx: 0.22 + rng() * 0.22,
+      sy: 0.72 + rng() * 1.05,
+    });
+  }
+}
+
+// 3) Soft sunlit mist sprites billowing around the waterfall crest & plunge (guaranteed 0-alpha margin!)
+function createSoftRadialTexture(r, g, b, maxA) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 54);
+  grad.addColorStop(0, `rgba(${r},${g},${b},${maxA})`);
+  grad.addColorStop(0.45, `rgba(${r},${g},${b},${maxA * 0.38})`);
+  grad.addColorStop(0.82, `rgba(${r},${g},${b},${maxA * 0.06})`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const wfMistTex = createSoftRadialTexture(252, 245, 234, 0.30);
+const wfMistMat = new THREE.MeshBasicMaterial({
+  map: wfMistTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+const wfMistSprites = [];
+const spriteGeo = new THREE.PlaneGeometry(1, 1);
+for (let i = 0; i < waterfallSpouts.length; i += 2) {
+  const sp = waterfallSpouts[i];
+  for (let k = 0; k < 2; k++) {
+    const m = new THREE.Mesh(spriteGeo, wfMistMat);
+    m.renderOrder = 3;
+    scene.add(m);
+    wfMistSprites.push({
+      mesh: m,
+      x: sp.x + sp.nx * (1.1 + rng() * 1.6),
+      z: sp.z + sp.nz * (1.1 + rng() * 1.6),
+      yStart: -1.5 - rng() * 11.5,
+      phase: rng(),
+      speed: 0.16 + rng() * 0.08,
+      baseScale: 4.2 + rng() * 4.2,
+    });
+  }
+}
+
+// ============================================================================
+// 9. TINY VOXEL PEOPLE (~3 VOXELS TALL) & LIVING WORLD!
+// ============================================================================
+const PAL_SKIN = [0xa45f39, 0x965532, 0xb26d47, 0x894c2c];
+const PAL_KILT = [0xf2e9d8, 0xe8ddc9, 0xf7efe0, 0xded1ba];
+const people = [];
+
+function createPerson(opts) {
+  const skin = hexJitter(pick(PAL_SKIN, rng()), 0.03, rng());
+  const kilt = opts.kiltColor ? new THREE.Color(opts.kiltColor) : hexJitter(pick(PAL_KILT, rng()), 0.025, rng());
+  const hair = opts.headcloth ? new THREE.Color(0xf0e6d2) : new THREE.Color(0x211914);
+  const p = {
+    role: opts.role,
+    kiltId:  dynLinen.alloc(kilt),
+    torsoId: dynSolid.alloc(skin),
+    headId:  dynSolid.alloc(skin),
+    hairId:  dynSolid.alloc(hair),
+    armLId:  dynSolid.alloc(skin),
+    armRId:  dynSolid.alloc(skin),
+    propId: -1, propPool: null,
+    phase: opts.phase !== undefined ? opts.phase : rng() * 6.28,
+    ...opts,
+  };
+  if (opts.prop === 'staff')         { p.propId = dynWood.alloc(0x634024); p.propPool = dynWood; }
+  else if (opts.prop === 'jar')      { p.propId = dynSolid.alloc(0xb8683e); p.propPool = dynSolid; }
+  else if (opts.prop === 'papyrus')  { p.propId = dynLinen.alloc(0xf5e8c8); p.propPool = dynLinen; }
+  else if (opts.prop === 'dolerite') { p.propId = dynSolid.alloc(0x423d39); p.propPool = dynSolid; }
+  else if (opts.prop === 'chisel')   { p.propId = dynWood.alloc(0x88562e); p.propPool = dynWood; }
+  else if (opts.prop === 'pole')     { p.propId = dynWood.alloc(0x76522e); p.propPool = dynWood; }
+  people.push(p);
+  return p;
+}
+
+function posePerson(p, x, y, z, yaw, lean, armLAng, armRAng, bob = 0, propTransform = null) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const by = y + bob;
+  dynLinen.set(p.kiltId, x, by + 0.24, z, 0.36, 0.46, 0.30, lean * 0.25, yaw, 0);
+  const tx = x + sy * Math.sin(lean) * 0.28, tz = z + cy * Math.sin(lean) * 0.28, ty = by + 0.64;
+  dynSolid.set(p.torsoId, tx, ty, tz, 0.38, 0.42, 0.28, lean, yaw, 0);
+  const hx = x + sy * Math.sin(lean) * 0.48, hz = z + cy * Math.sin(lean) * 0.48, hy = by + 0.99;
+  dynSolid.set(p.headId, hx, hy, hz, 0.29, 0.28, 0.29, lean * 0.5, yaw, 0);
+  dynSolid.set(p.hairId, hx, hy + 0.13, hz, 0.31, 0.11, 0.31, lean * 0.5, yaw, 0);
+  const sideX = cy * 0.24, sideZ = -sy * 0.24;
+  dynSolid.set(p.armLId, tx - sideX, ty + 0.04, tz - sideZ, 0.13, 0.36, 0.13, armLAng, yaw, 0);
+  dynSolid.set(p.armRId, tx + sideX, ty + 0.04, tz + sideZ, 0.13, 0.36, 0.13, armRAng, yaw, 0);
+  if (p.propId >= 0 && propTransform) p.propPool.set(p.propId, ...propTransform);
+}
+
+// Ramp Hauling Gangs (3 spaced sledges, taut ropes, water-pourer & atop-block clapper!)
+const rampTeams = [];
+for (let s = 0; s < 3; s++) {
+  const isTura = (s !== 1);
+  const blockPool = isTura ? dynTura : dynBlock;
+  const haulers = [];
+  for (let h = 0; h < 8; h++) {
+    haulers.push(createPerson({ role: 'hauler', side: h % 2 === 0 ? -1 : 1, rank: Math.floor(h / 2), phase: s * 1.6 + h * 0.18 }));
+  }
+  rampTeams.push({
+    sOffset: 0.07 + s * 0.33,
+    laneX: (s % 2 === 0 ? -0.35 : 0.35),
+    runnerL: dynWood.alloc(0x634022), runnerR: dynWood.alloc(0x634022), deck: dynWood.alloc(0x78502e),
+    blockPool, blockId: blockPool.alloc(isTura ? hexJitter(0xf4ead7, 0.02, rng()) : hexJitter(0xc4ab7d, 0.04, rng())),
+    ropeL: dynWood.alloc(0xae8b58), ropeR: dynWood.alloc(0xae8b58),
+    wetSand: dynSolid.alloc(0x684b30), waterStream: dynFoam.alloc(0xbce8f0),
+    haulers,
+    pourer:  createPerson({ role: 'pourer', prop: 'jar', phase: s * 2.1 }),
+    clapper: createPerson({ role: 'clapper', headcloth: true, kiltColor: 0xfbf3e2, phase: s * 1.6 }),
+  });
+}
+
+// Summit Lever Teams + Dust Puffs
+const leverTeams = [];
+for (const [i, lc] of [
+  { x: PYR_CX + 1.4, z: PYR_CZ - 0.6, yaw: 0.4 },
+  { x: PYR_CX - 1.2, z: PYR_CZ + 2.2, yaw: 1.55 },
+  { x: PYR_CX + 2.5, z: PYR_CZ + 1.8, yaw: -0.6 },
+].entries()) {
+  const workers = [];
+  for (let w = 0; w < 4; w++) workers.push(createPerson({ role: 'lever', phase: i * 1.9 + w * 0.3 }));
+  const dust = [];
+  for (let d = 0; d < 8; d++) {
+    dust.push({ id: dynSmoke.alloc(hexJitter(0xf4e4c8, 0.03, rng())), ang: (d / 8) * Math.PI * 2 + rng() * 0.4, ph: d / 8 });
+  }
+  leverTeams.push({
+    ...lc, y: PYR_TOP_Y,
+    blkId: dynBlock.alloc(hexJitter(pick(PAL_CORE_STONE, rng()), 0.04, rng())),
+    beam1: dynWood.alloc(0x6d4728), beam2: dynWood.alloc(0x633f21),
+    workers, dust, phase: i * 2.1,
+  });
+}
+
+const chipSpots = [], stoneDressers = [];
+for (const dc of [
+  { x: PYR_CX + 5.2, y: PYR_TOP_Y, z: PYR_CZ - 3.6, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 5.2, y: PYR_TOP_Y, z: PYR_CZ - 1.2, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 5.0, y: PYR_TOP_Y, z: PYR_CZ + 2.8, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 11.1, y: PYR_BASE_Y + 10.3, z: PYR_CZ - 4.3, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 11.1, y: PYR_BASE_Y + 10.3, z: PYR_CZ - 2.7, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 11.1, y: PYR_BASE_Y + 10.3, z: PYR_CZ + 1.8, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 11.1, y: PYR_BASE_Y + 10.3, z: PYR_CZ + 3.2, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 9.1,  y: PYR_BASE_Y + 13.1, z: PYR_CZ - 1.4, yaw: -Math.PI * 0.5 },
+  { x: PYR_CX + 9.1,  y: PYR_BASE_Y + 13.1, z: PYR_CZ - 0.1, yaw: -Math.PI * 0.5 },
+]) {
+  stoneDressers.push(createPerson({ role: 'dresser', prop: 'chisel', ...dc }));
+  chipSpots.push({ x: dc.x - 0.45, y: dc.y + 0.55, z: dc.z, count: 5 });
+}
+
+const quarrymen = [];
+for (let i = 0; i < 24; i++) {
+  const qb = quarryBlocks[i % quarryBlocks.length];
+  const ang = i * 2.39996;
+  const qx = qb.x + Math.cos(ang) * (qb.w * 0.55 + 0.32);
+  const qz = qb.z + Math.sin(ang) * (qb.d * 0.55 + 0.32);
+  const isDolerite = (i % 2 === 0);
+  quarrymen.push(createPerson({
+    role: 'quarryman', prop: isDolerite ? 'dolerite' : 'chisel', isDolerite,
+    x: qx, y: 1.8, z: qz, yaw: Math.atan2(qb.x - qx, qb.z - qz),
+  }));
+  if (i % 2 === 1) chipSpots.push({ x: (qx + qb.x) * 0.5, y: 2.35, z: (qz + qb.z) * 0.5, count: 4 });
+}
+const flyingChips = [];
+for (const cs of chipSpots) {
+  for (let k = 0; k < cs.count; k++) {
+    const ang = rng() * Math.PI * 2;
+    flyingChips.push({
+      id: dynLinen.alloc(hexJitter(0xfaf0dc, 0.03, rng())),
+      x: cs.x, y: cs.y, z: cs.z,
+      vx: Math.cos(ang) * (0.95 + rng() * 1.4), vy: 2.0 + rng() * 1.7, vz: Math.sin(ang) * (0.95 + rng() * 1.4),
+      phase: rng(), freq: 1.2 + rng() * 0.7,
+    });
+  }
+}
+
+const staticAnimPeople = [];
+for (const os of [
+  { x: PYR_CX + 0.2, y: PYR_TOP_Y, z: PYR_CZ + 4.4, yaw: Math.PI },
+  { x: RAMP_CX + 3.4, y: 4.5, z: RAMP_Z_BOT + 0.4, yaw: -Math.PI * 0.6 },
+  { x: -13.5, y: 3.4, z: 12.8, yaw: 0.4 },
+  { x: 24.8, y: 1.2, z: 15.8, yaw: Math.PI * 0.45 },
+  { x: 16.5, y: 5.0, z: -9.0, yaw: -Math.PI * 0.5 },
+  { x: 10.2, y: 2.2, z: 17.5, yaw: 0.3 },
+]) staticAnimPeople.push(createPerson({ role: 'overseer', prop: 'staff', headcloth: true, kiltColor: 0xf7efe0, ...os }));
+
+for (const ss of [
+  { x: PYR_CX - 3.6, y: PYR_TOP_Y, z: PYR_CZ + 3.8, yaw: 0.7 },
+  { x: CAP_X + 2.3, y: CAP_Y, z: CAP_Z + 0.2, yaw: -Math.PI * 0.5 },
+  { x: 24.4, y: 1.2, z: 12.8, yaw: 0.8 },
+  { x: -11.8, y: 3.4, z: 22.8, yaw: -1.2 },
+  { x: 11.4, y: 2.2, z: 15.2, yaw: 0.4 },
+]) staticAnimPeople.push(createPerson({ role: 'scribe', prop: 'papyrus', kiltColor: 0xf5ecdb, ...ss }));
+
+for (const [mx, mz] of [
+  [5.6, 18.4], [8.9, 18.2], [6.5, 20.4], [10.3, 19.6], [5.4, 21.5], [10.8, 16.2], [14.5, 19.6],
+  [4.8, 16.8], [6.4, 16.4], [9.2, 22.0], [11.6, 21.4], [14.2, 21.8], [16.5, 19.2],
+  [-16.8, 22.3], [-25.0, 14.8], [-12.8, 21.2], [-14.2, 14.4], [-26.5, 20.4],
+  [25.6, 14.4], [26.2, 15.0], [25.2, 16.5], [25.6, 18.8], [26.4, 19.4], [25.2, 20.6], [24.2, 18.0], [24.0, 19.8],
+  [23.2, 15.2], [23.8, 16.8], [26.5, 6.2], [24.8, 7.6],
+  [CAP_X - 2.3, CAP_Z - 0.3], [CAP_X - 2.1, CAP_Z + 1.1], [CAP_X + 2.1, CAP_Z - 1.0],
+  [17.4, -10.4], [18.5, -10.6], [13.2, -3.5], [16.5, -3.2], [14.5, -1.2], [16.2, -17.5],
+  [-24.0, 27.6], [-21.0, 28.4], [-17.5, 27.5], [-14.0, 28.0], [4.0, 26.8], [8.5, 27.4], [13.5, 26.6], [18.0, 26.4],
+  [14.2, 3.0], [17.5, 3.8], [20.8, 4.6], [26.0, 4.2], [26.0, 6.0],
+  [PYR_CX + 3.2, PYR_CZ + 3.5], [PYR_CX - 3.0, PYR_CZ - 1.5], [PYR_CX - 0.5, PYR_CZ - 3.8],
+]) {
+  const isSummit = (mx > PYR_CX - 6 && mx < PYR_CX + 6 && mz > PYR_CZ - 6 && mz < PYR_CZ + 6);
+  staticAnimPeople.push(createPerson({ role: 'worker', x: mx, y: isSummit ? PYR_TOP_Y : getSurfaceInfo(mx, mz).y, z: mz, yaw: rng() * Math.PI * 2 }));
+}
+
+const pathWalkers = [];
+function addWalkerStream(waypoints, count, role, prop, speed) {
+  for (let i = 0; i < count; i++) {
+    pathWalkers.push({ person: createPerson({ role, prop, phase: rng() * 6.28 }), waypoints, offset: i / count + rng() * 0.04, speed });
+  }
+}
+addWalkerStream([[16.0, 12.8], [10.0, 13.5], [2.0, 17.0], [-2.5, 24.5], [-10.0, 23.8], [-15.0, 22.0]], 14, 'waterCarrier', 'jar', 0.055);
+addWalkerStream([[14.0, 29.0], [11.0, 24.0], [8.0, 19.5], [4.5, 16.0], [1.5, 25.0]], 12, 'waterCarrier', 'jar', 0.062);
+addWalkerStream([[-12.0, 30.0], [-9.5, 26.5], [-2.0, 25.5], [-8.5, 25.2]], 10, 'waterCarrier', 'jar', 0.058);
+addWalkerStream([[23.0, 5.1], [17.2, 3.8], [11.5, 2.4]], 10, 'causewayWalker', null, 0.05);
+
+const donkeys = [];
+function createDonkey(waypoints, offset, speed) {
+  donkeys.push({
+    body: dynSolid.alloc(hexJitter(0x82786c, 0.04, rng())), head: dynSolid.alloc(hexJitter(0x756b5f, 0.04, rng())),
+    ears: dynSolid.alloc(0x635a50), packL: dynSolid.alloc(hexJitter(0xc6a068, 0.05, rng())),
+    packR: dynSolid.alloc(hexJitter(0xbc965e, 0.05, rng())), legF: dynSolid.alloc(0x5e564c), legB: dynSolid.alloc(0x5e564c),
+    driver: createPerson({ role: 'driver', prop: 'staff' }),
+    waypoints, offset, speed, phase: rng() * 6.28,
+  });
+}
+const donkeyRoute1 = [[22.5, 15.0], [18.0, 14.2], [11.5, 14.0], [4.0, 14.8], [-1.0, 25.5], [6.5, 25.2], [16.5, 25.0], [22.0, 23.0]];
+const donkeyRoute2 = [[-22.0, 26.8], [-13.0, 26.4], [-1.5, 27.6], [6.0, 26.5], [14.0, 25.5], [10.0, 22.8], [1.0, 23.8]];
+for (let i = 0; i < 7; i++) createDonkey(donkeyRoute1, i / 7, 0.036);
+for (let i = 0; i < 5; i++) createDonkey(donkeyRoute2, i / 5, 0.042);
+
+const oxTeams = [];
+const oxRoute = [[23.8, 18.2], [21.0, 14.8], [15.5, 13.6], [8.0, 13.2], [1.2, 14.0], [-1.2, 22.0], [-1.4, 26.0]];
+for (let i = 0; i < 3; i++) {
+  const isPinkGranite = (i === 1);
+  oxTeams.push({
+    ox1Body: dynSolid.alloc(i % 2 === 0 ? 0xe6dccb : 0x854d2c), ox1Head: dynSolid.alloc(i % 2 === 0 ? 0xd8ccb7 : 0x724123), ox1Horn: dynLinen.alloc(0xf2e8d4),
+    ox2Body: dynSolid.alloc(i % 2 === 0 ? 0x915633 : 0xe3d8c6), ox2Head: dynSolid.alloc(i % 2 === 0 ? 0x7d4829 : 0xd4c8b4), ox2Horn: dynLinen.alloc(0xf2e8d4),
+    yoke: dynWood.alloc(0x5e3c20), sledge: dynWood.alloc(0x6d4728),
+    cargoPool: isPinkGranite ? dynSolid : dynTura,
+    cargoId: (isPinkGranite ? dynSolid : dynTura).alloc(isPinkGranite ? 0xc67362 : 0xf2e7d4),
+    isPinkGranite, driver: createPerson({ role: 'oxDriver', prop: 'staff' }),
+    offset: 0.08 + i * 0.31, speed: 0.022,
+  });
+}
+
+const penCattle = [];
+for (let i = 0; i < 9; i++) {
+  const col = pick([0xeee4d2, 0x7c4526, 0x4f2f1c, 0xc49c70], rng());
+  penCattle.push({
+    body: dynSolid.alloc(hexJitter(col, 0.04, rng())), head: dynSolid.alloc(hexJitter(col, 0.04, rng())), horns: dynLinen.alloc(0xf5ecd8),
+    cx: penX + (rng() - 0.5) * 3.6, cz: penZ + (rng() - 0.5) * 3.0, y: penY, yaw: rng() * Math.PI * 2, phase: rng() * 6.28,
+  });
+}
+
+const barges = [];
+function createBarge(opts) {
+  const cargoItems = [];
+  if (opts.cargo === 'granite') {
+    cargoItems.push({ pool: dynSolid, id: dynSolid.alloc(0xc87260), dx: 0, dy: 0.72, dz: 0, sx: 0.96, sy: 0.86, sz: 5.0 });
+  } else {
+    for (let k = -1; k <= 1; k++) {
+      cargoItems.push({ pool: dynTura, id: dynTura.alloc(hexJitter(0xf6ecda, 0.015, rng())), dx: -0.45, dy: 0.65, dz: k * 1.15, sx: 0.82, sy: 0.75, sz: 0.95 });
+      cargoItems.push({ pool: dynTura, id: dynTura.alloc(hexJitter(0xefe4ce, 0.015, rng())), dx:  0.45, dy: 0.65, dz: k * 1.15, sx: 0.82, sy: 0.75, sz: 0.95 });
+    }
+  }
+  barges.push({
+    hullMid: dynWood.alloc(0x704828), hullBow: dynWood.alloc(0x633e22), hullStern: dynWood.alloc(0x633e22),
+    deck: dynWood.alloc(0x885d38), mast: dynWood.alloc(0x55361d), yardTop: dynWood.alloc(0x55361d), yardBot: dynWood.alloc(0x55361d),
+    sail: dynLinen.alloc(hexJitter(0xf5ecda, 0.02, rng())),
+    oar1: dynWood.alloc(0x52341b), oar2: dynWood.alloc(0x52341b),
+    cargoItems, crew: [createPerson({ role: 'sailor' }), createPerson({ role: 'sailor' })], ...opts,
+  });
+}
+
+// 2 Barges moored & unloading at Harbor Basin (white Tura limestone & huge pink Aswan granite beam!)
+createBarge({ moored: true, x: 29.0, z: 14.4, yaw: 0.08, cargo: 'tura', sailFurled: true });
+createBarge({ moored: true, x: 29.2, z: 19.6, yaw: -0.10, cargo: 'granite', sailFurled: true });
+// 2 Barges sailing smoothly along the deep Nile channel completely clear of banks, waterfall rim & moored barges!
+createBarge({
+  moored: false, cargo: 'tura', sailFurled: false, speed: 0.020, offset: 0.14,
+  path: [[-7, 35.0], [5, 34.0], [17, 32.8], [26.5, 30.2], [33.2, 24.5], [34.4, 15.0], [34.2, 7.6]],
+});
+createBarge({
+  moored: false, cargo: 'granite', sailFurled: false, speed: 0.018, offset: 0.56,
+  path: [[-5, 35.6], [7, 34.6], [19, 33.4], [28.0, 30.4], [34.0, 23.8], [35.0, 14.5], [34.8, 7.4]],
+});
+
+// Massive Pink Aswan Granite Beam being hauled ashore on timber rollers at Harbor Quay!
+stat.add('granite', 24.4, 1.85, 20.2, 4.5, 0.86, 0.94, 0xc97362, 0, 0.25, 0, true);
+for (let rx = -1.6; rx <= 1.61; rx += 0.8) {
+  stat.add('wood', 24.4 + rx, 1.32, 20.2 - rx * 0.25, 0.22, 0.22, 1.48, 0x624024, 0, 0.25, 0);
+}
+
+// Small Reed Fishing Boats (including one clearly floating inside the inland canal!)
+const reedBoats = [];
+for (const rc of [
+  { x: -7.5,  z: 33.0, yaw: 0.25, driftR: 1.3 },
+  { x: 1.5,   z: 32.6, yaw: -0.3, driftR: 1.4 },
+  { x: 12.5,  z: 32.2, yaw: 0.4,  driftR: 1.3 },
+  { x: 23.0,  z: 30.8, yaw: -0.5, driftR: 1.2 },
+  { x: 19.5,  z: 10.1, yaw: 0.05, driftR: 1.1 }, // gleaming inside the canal!
+  { x: 33.2,  z: 8.8,  yaw: 1.25, driftR: 1.2 },
+]) {
+  reedBoats.push({
+    hull: dynSolid.alloc(hexJitter(0xb0954d, 0.05, rng())), bow: dynSolid.alloc(0x9b823f), stern: dynSolid.alloc(0x9b823f),
+    fisher: createPerson({ role: 'fisher', prop: 'pole' }), ...rc, phase: rng() * 6.28,
+  });
+}
+
+// Ibises & Egrets in the reeds
+const wadingBirds = [];
+for (let i = 0; i < 20; i++) {
+  const rx = -24 + i * 2.6 + rng() * 1.2;
+  const rz = nileWestBankZ(rx) - 0.35 + (rng() - 0.5) * 0.9;
+  if (!isInsideIsland(rx, rz)) continue;
+  const isIbis = (i % 2 === 0);
+  wadingBirds.push({
+    body: dynLinen.alloc(0xf7f4ec), neck: dynLinen.alloc(0xf7f4ec),
+    beak: dynSolid.alloc(isIbis ? 0x221e1c : 0xe4a22c), legs: dynSolid.alloc(0x28221e),
+    x: rx, y: Math.max(0.05, getSurfaceInfo(rx, rz).y), z: rz, yaw: rng() * 6.28, phase: rng() * 6.28,
+  });
+}
+
+// Crocodile sliding off the muddy reed bank into the Nile (with crisp delicate splash droplets!)
+const croc = {
+  body: dynSolid.alloc(0x3a502c), head: dynSolid.alloc(0x435a32), snout: dynSolid.alloc(0x364a28),
+  tail1: dynSolid.alloc(0x314424), tail2: dynSolid.alloc(0x2b3c1f), ridge: dynSolid.alloc(0x25351b),
+  splashes: [dynFoam.alloc(0xeaf8f3), dynFoam.alloc(0xd8f0e8), dynFoam.alloc(0xeaf8f3), dynFoam.alloc(0xd8f0e8)],
+  startX: 4.5, startZ: nileWestBankZ(4.5) - 1.4,
+  endX: 7.2,   endZ: nileWestBankZ(4.5) + 3.2,
+};
+
+// Circling Kites (built as real local-hierarchy THREE.Groups so wings & body NEVER detach when banking!)
+const kiteMatDark = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.85 });
+const kiteMatMid  = new THREE.MeshStandardMaterial({ color: 0x5c3c26, roughness: 0.85 });
+const kites = [];
+for (let i = 0; i < 9; i++) {
+  const root = new THREE.Group();
+  const body = new THREE.Mesh(geoBox1, kiteMatDark);
+  body.scale.set(0.28, 0.22, 0.92);
+  root.add(body);
+  // Forked kite tail
+  const tailL = new THREE.Mesh(geoBox1, kiteMatDark);
+  tailL.position.set(-0.14, 0, -0.62); tailL.rotation.y = -0.22; tailL.scale.set(0.18, 0.08, 0.54);
+  const tailR = new THREE.Mesh(geoBox1, kiteMatDark);
+  tailR.position.set( 0.14, 0, -0.62); tailR.rotation.y =  0.22; tailR.scale.set(0.18, 0.08, 0.54);
+  root.add(tailL, tailR);
+  // Hinged left & right swept wings
+  const wingLPivot = new THREE.Group(); wingLPivot.position.set(-0.10, 0.03, 0.05);
+  const wL1 = new THREE.Mesh(geoBox1, kiteMatMid);
+  wL1.position.set(-0.46, 0, -0.05); wL1.rotation.y = 0.20; wL1.scale.set(1.02, 0.11, 0.42);
+  const wL2 = new THREE.Mesh(geoBox1, kiteMatDark);
+  wL2.position.set(-1.12, 0.02, -0.24); wL2.rotation.y = 0.40; wL2.scale.set(0.72, 0.09, 0.28);
+  wingLPivot.add(wL1, wL2);
+
+  const wingRPivot = new THREE.Group(); wingRPivot.position.set(0.10, 0.03, 0.05);
+  const wR1 = new THREE.Mesh(geoBox1, kiteMatMid);
+  wR1.position.set(0.46, 0, -0.05); wR1.rotation.y = -0.20; wR1.scale.set(1.02, 0.11, 0.42);
+  const wR2 = new THREE.Mesh(geoBox1, kiteMatDark);
+  wR2.position.set(1.12, 0.02, -0.24); wR2.rotation.y = -0.40; wR2.scale.set(0.72, 0.09, 0.28);
+  wingRPivot.add(wR1, wR2);
+
+  root.add(wingLPivot, wingRPivot);
+  scene.add(root);
+  kites.push({
+    root, wingLPivot, wingRPivot,
+    cx: PYR_CX + (rng() - 0.5) * 5,
+    cz: PYR_CZ + (rng() - 0.5) * 5,
+    radius: 14 + rng() * 13,
+    baseY: PYR_TOP_Y + 7.2 + rng() * 7.5,
+    speed: (0.28 + rng() * 0.16) * (i % 3 === 0 ? -1 : 1),
+    phase: (i / 9) * Math.PI * 2 + rng() * 0.4,
+    flapSeed: rng() * 6.28,
+  });
+}
+
+const smokeParticles = [];
+for (const em of smokeEmitters) {
+  for (let k = 0; k < em.count; k++) {
+    smokeParticles.push({
+      id: dynSmoke.alloc(hexJitter(em.color, 0.03, rng())),
+      x: em.x, y: em.y, z: em.z,
+      height: em.height, baseScale: em.scale, speed: em.speed,
+      phase: k / em.count, curlSeed: rng() * 6.28,
+    });
+  }
+}
+
+// ============================================================================
+// 10. DELICATE MORNING RIVER HAZE & SUNLIT AIRBORNE DUST MOTES
+// ============================================================================
+const hazeTex = createSoftRadialTexture(254, 236, 206, 0.11);
+const hazePlanes = [];
+const hazeMat = new THREE.MeshBasicMaterial({ map: hazeTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+for (let i = 0; i < 12; i++) {
+  const m = new THREE.Mesh(spriteGeo, hazeMat);
+  const hx = lerp(-14, 34, i / 12) + (rng() - 0.5) * 3;
+  const hz = nileWestBankZ(hx) + 4.2 + rng() * 3.5;
+  const hy = 1.1 + rng() * 1.2;
+  const sc = 9 + rng() * 8;
+  m.scale.set(sc * 1.5, sc * 0.40, 1);
+  m.position.set(hx, hy, hz);
+  scene.add(m);
+  hazePlanes.push({ mesh: m, bx: hx, by: hy, bz: hz, speed: 0.45 + rng() * 0.35, phase: rng() * 6.28 });
+}
+
+const DUST_COUNT = 480;
+const dustBase = new Float32Array(DUST_COUNT * 4);
+const dustPos  = new Float32Array(DUST_COUNT * 3);
+for (let i = 0; i < DUST_COUNT; i++) {
+  dustBase[i * 4 + 0] = (rng() - 0.5) * 82;
+  dustBase[i * 4 + 1] = 2.0 + rng() * 25.0;
+  dustBase[i * 4 + 2] = (rng() - 0.5) * 78;
+  dustBase[i * 4 + 3] = rng() * 6.28;
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dustTex = createSoftRadialTexture(255, 224, 165, 0.80);
+const dustMat = new THREE.PointsMaterial({
+  map: dustTex, size: 0.48, transparent: true, opacity: 0.56, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+const dustPoints = new THREE.Points(dustGeo, dustMat);
+dustPoints.frustumCulled = false;
+scene.add(dustPoints);
+
+stat.build();
+dynSolid.commitColors();
+dynLinen.commitColors();
+dynWood.commitColors();
+dynBlock.commitColors();
+dynTura.commitColors();
+dynFoam.commitColors();
+dynSmoke.commitColors();
+dynEmber.commitColors();
+
+Math.random = _origRandom;
+
+// ============================================================================
+// PATH INTERPOLATION & DETERMINISTIC POSE(t)
+// ============================================================================
+function samplePath(pts, uRaw, closed = false) {
+  const n = pts.length, segCount = closed ? n : (n - 1);
+  const u = ((uRaw % 1) + 1) % 1;
+  const f = u * segCount, idx = Math.floor(f) % segCount, frac = f - Math.floor(f);
+  const a = pts[idx], b = pts[(idx + 1) % n];
+  return { x: lerp(a[0], b[0], frac), z: lerp(a[1], b[1], frac), yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+}
+
+function getRoadY(x, z) {
+  if (x >= 11.0 && x <= 23.5 && z >= 1.5 && z <= 6.8) {
+    const t = clamp((x - 11.4) / (22.8 - 11.4), 0, 1);
+    if (Math.abs(z - lerp(2.4, 5.1, t)) < 1.8) return lerp(5.18, 1.58, t);
+  }
+  return getSurfaceInfo(x, z).y;
+}
+
+function pose(t) {
+  waterMat.uniforms.uTime.value = t;
+  wfMat.uniforms.uTime.value = t;
+
+  for (const fr of floatingRocks) {
+    const dy = Math.sin(t * fr.speed + fr.phase) * 0.42;
+    dynSolid.set(fr.id, fr.x, fr.y + dy, fr.z, fr.sx, fr.sy, fr.sz,
+      Math.sin(t * 0.25 + fr.phase) * 0.14, t * 0.18 + fr.phase, 0);
+  }
+
+  for (const palm of animatedPalms) {
+    const gust = Math.sin(t * 1.4 + palm.phase) * 0.08 + Math.sin(t * 2.7 + palm.phase * 1.3) * 0.03;
+    for (const f of palm.fronds) {
+      const ca = Math.cos(f.ang), sa = Math.sin(f.ang);
+      const droop1 = 0.28 + gust, droop2 = 0.72 + gust * 1.6;
+      const l1 = f.len * 0.55, l2 = f.len * 0.52;
+      const x1 = palm.x + sa * l1 * 0.5, y1 = palm.y + 0.18 - Math.sin(droop1) * l1 * 0.25, z1 = palm.z + ca * l1 * 0.5;
+      dynSolid.set(f.seg1, x1, y1, z1, 0.34, 0.14, l1, droop1, f.ang, 0);
+      dynSolid.set(f.seg2, palm.x + sa * (l1 + l2 * 0.42), y1 - Math.sin(droop2) * l2 * 0.62, palm.z + ca * (l1 + l2 * 0.42), 0.28, 0.11, l2, droop2, f.ang, 0);
+    }
+  }
+  for (const rd of animatedReeds) {
+    const sway = Math.sin(t * 1.9 + rd.phase) * 0.12;
+    dynSolid.set(rd.stalk, rd.x, rd.y + rd.h * 0.5, rd.z, 0.12, rd.h, 0.12, sway, 0, sway * 0.6);
+    dynSolid.set(rd.tuft, rd.x + sway * 0.35, rd.y + rd.h + 0.08, rd.z + sway * 0.35, 0.34, 0.22, 0.34, sway, 0, 0);
+  }
+
+  for (const wd of waterfallDrops) {
+    const p = (wd.phase + t * wd.speed) % 1.0;
+    const fallY = 0.02 - p * p * wd.fallDist;
+    const outDist = Math.pow(p, 0.65) * 1.85;
+    const fadeScale = (p > 0.78) ? lerp(1.0, 0.10, (p - 0.78) / 0.22) : 1.0;
+    dynFoam.set(wd.id, wd.x + wd.nx * outDist, fallY, wd.z + wd.nz * outDist, wd.sx * fadeScale, wd.sy * (0.75 + p * 1.2) * fadeScale, wd.sx * fadeScale);
+  }
+
+  // Ramp Hauling Gangs
+  const heaveFreq = 2.3;
+  for (const rt of rampTeams) {
+    const rhythm = Math.sin(t * heaveFreq * Math.PI * 2 + rt.sOffset * 10.0);
+    const progress = (rt.sOffset + t * 0.032 + Math.sin(t * heaveFreq * Math.PI * 2) * 0.0016) % 1.0;
+    const sz = lerp(RAMP_Z_BOT - 0.8, RAMP_Z_TOP + 3.0, progress);
+    const sy = getRampY(sz) + 0.14;
+    const sx = RAMP_CX + rt.laneX;
+    const tilt = RAMP_SLOPE_ANGLE;
+
+    dynWood.set(rt.runnerL, sx - 0.66, sy + 0.12, sz, 0.24, 0.24, 2.35, tilt, 0, 0);
+    dynWood.set(rt.runnerR, sx + 0.66, sy + 0.12, sz, 0.24, 0.24, 2.35, tilt, 0, 0);
+    dynWood.set(rt.deck,    sx, sy + 0.26, sz, 1.68, 0.15, 2.05, tilt, 0, 0);
+    rt.blockPool.set(rt.blockId, sx, sy + 0.88, sz - 0.02, 1.38, 1.10, 1.48, tilt, 0, 0);
+
+    const ropeLen = 4.9, rMidZ = sz - 1.15 - ropeLen * 0.5, rMidY = getRampY(rMidZ) + 0.56;
+    dynWood.set(rt.ropeL, sx - 0.64, rMidY, rMidZ, 0.08, 0.08, ropeLen, tilt, 0, 0);
+    dynWood.set(rt.ropeR, sx + 0.64, rMidY, rMidZ, 0.08, 0.08, ropeLen, tilt, 0, 0);
+
+    const wZ = sz - 1.65;
+    dynSolid.set(rt.wetSand, sx, getRampY(wZ) + 0.09, wZ, 1.5, 0.07, 1.5, tilt, 0, 0);
+
+    for (const h of rt.haulers) {
+      const hz = sz - 2.35 - h.rank * 0.96;
+      if (hz < RAMP_Z_TOP - 0.35) { posePerson(h, 0, -999, 0, Math.PI, 0, 0, 0); continue; }
+      const hy = getRampY(hz) + 0.12, hx = sx + h.side * 0.76;
+      const step = Math.sin(t * heaveFreq * Math.PI * 2 + h.rank * 0.35);
+      posePerson(h, hx, hy, hz, Math.PI, 0.38 + rhythm * 0.16, -0.78 + step * 0.25, -0.78 - step * 0.25, Math.abs(step) * 0.05);
+    }
+
+    const pz = sz - 1.35, py = getRampY(pz) + 0.14, px = sx - 0.12;
+    posePerson(rt.pourer, px, py, pz, Math.PI, 0.50 + Math.sin(t * 3.1 + rt.pourer.phase) * 0.08, -0.95, -0.95, 0,
+      [px, py + 0.50, pz - 0.38, 0.27, 0.34, 0.27, 0.88, 0, 0]);
+    const streamPulse = 0.85 + Math.sin(t * 14 + rt.sOffset * 20) * 0.15;
+    dynFoam.set(rt.waterStream, px, py + 0.26, pz - 0.48, 0.10, 0.44 * streamPulse, 0.10, 0.25, 0, 0);
+
+    const clapPhase = Math.abs(Math.sin(t * heaveFreq * Math.PI + rt.sOffset * 5.0));
+    posePerson(rt.clapper, sx, sy + 1.42, sz - 0.12, Math.PI, -0.04, -1.25 + clapPhase * 0.68, -1.25 + clapPhase * 0.68, clapPhase * 0.06);
+  }
+
+  for (const lt of leverTeams) {
+    const rock = Math.sin(t * 3.2 + lt.phase);
+    dynBlock.set(lt.blkId, lt.x, lt.y + 0.44 + Math.max(0, rock) * 0.08, lt.z, 1.25, 0.86, 1.15, rock * 0.09, lt.yaw, rock * 0.05);
+    const cy = Math.cos(lt.yaw), sy = Math.sin(lt.yaw);
+    dynWood.set(lt.beam1, lt.x + sy * 1.1, lt.y + 0.65 - rock * 0.18, lt.z + cy * 1.1, 0.13, 0.13, 2.5, 0.28 - rock * 0.22, lt.yaw, 0);
+    dynWood.set(lt.beam2, lt.x - sy * 1.1, lt.y + 0.65 + rock * 0.16, lt.z - cy * 1.1, 0.13, 0.13, 2.4, -0.25 + rock * 0.20, lt.yaw, 0);
+    for (let i = 0; i < lt.workers.length; i++) {
+      const side = i < 2 ? 1 : -1, off = (i % 2 === 0 ? -0.42 : 0.42);
+      const wx = lt.x + side * sy * 1.75 + cy * off, wz = lt.z + side * cy * 1.75 - sy * off;
+      const push = side * rock;
+      posePerson(lt.workers[i], wx, lt.y, wz, lt.yaw + (side > 0 ? Math.PI : 0), 0.25 + push * 0.22, -0.9 - push * 0.45, -0.9 - push * 0.45, 0);
+    }
+    for (const dp of lt.dust) {
+      const p = (dp.ph + t * 0.48 + lt.phase * 0.1) % 1.0;
+      const r = 0.6 + p * 1.8, sc = Math.sin(p * Math.PI) * 0.82;
+      if (sc < 0.06) dynSmoke.hide(dp.id);
+      else dynSmoke.set(dp.id, lt.x + Math.cos(dp.ang) * r - p * 0.7, lt.y + 0.24 + p * 1.65, lt.z + Math.sin(dp.ang) * r, sc, sc * 0.82, sc);
+    }
+  }
+
+  for (const sd of stoneDressers) {
+    const strike = Math.sin(t * 7.5 + sd.phase);
+    posePerson(sd, sd.x, sd.y, sd.z, sd.yaw, 0.34, -0.65, -0.85 - Math.max(0, strike) * 0.95, 0,
+      [sd.x - 0.32, sd.y + 0.65 + Math.max(0, strike) * 0.18, sd.z, 0.11, 0.28, 0.11, 0.6, sd.yaw, 0]);
+  }
+  for (const qm of quarrymen) {
+    const slam = Math.sin(t * (qm.isDolerite ? 4.8 : 7.8) + qm.phase);
+    const cy = Math.cos(qm.yaw), sy = Math.sin(qm.yaw), lift = Math.max(0, slam);
+    if (qm.isDolerite) {
+      posePerson(qm, qm.x, qm.y, qm.z, qm.yaw, 0.38 - lift * 0.26, -0.6 - lift * 1.8, -0.6 - lift * 1.8, 0,
+        [qm.x + sy * 0.36, qm.y + 0.45 + lift * 0.85, qm.z + cy * 0.36, 0.24, 0.24, 0.24, 0, 0, 0]);
+    } else {
+      posePerson(qm, qm.x, qm.y, qm.z, qm.yaw, 0.42, -0.75, -0.7 - lift * 1.1, 0,
+        [qm.x + sy * 0.34, qm.y + 0.56 + lift * 0.22, qm.z + cy * 0.34, 0.1, 0.26, 0.1, 0.4, qm.yaw, 0]);
+    }
+  }
+  for (const fc of flyingChips) {
+    const p = (fc.phase + t * fc.freq) % 1.0;
+    if (p > 0.62) { dynLinen.hide(fc.id); continue; }
+    const u = p / 0.62, sc = (1 - u * 0.42) * 0.16;
+    dynLinen.set(fc.id, fc.x + fc.vx * u, fc.y + fc.vy * u - 3.6 * u * u, fc.z + fc.vz * u, sc, sc, sc, u * 6, u * 4, 0);
+  }
+
+  for (const sp of staticAnimPeople) {
+    const cy = Math.cos(sp.yaw), sy = Math.sin(sp.yaw);
+    if (sp.role === 'overseer') {
+      posePerson(sp, sp.x, sp.y, sp.z, sp.yaw + Math.sin(t * 0.7 + sp.phase) * 0.25, 0.04, -0.25 + Math.sin(t * 2.1 + sp.phase) * 0.4, -0.45, 0,
+        [sp.x + cy * 0.36 + sy * 0.12, sp.y + 0.82, sp.z - sy * 0.36 + cy * 0.12, 0.08, 1.65, 0.08, 0.08, sp.yaw, 0]);
+    } else if (sp.role === 'scribe') {
+      posePerson(sp, sp.x, sp.y - 0.12, sp.z, sp.yaw, 0.34, -0.75, -0.78 + Math.sin(t * 5.2 + sp.phase) * 0.22, 0,
+        [sp.x + sy * 0.42, sp.y + 0.56, sp.z + cy * 0.42, 0.36, 0.05, 0.44, 0.4, sp.yaw, 0]);
+    } else {
+      const act = Math.sin(t * 3.4 + sp.phase);
+      posePerson(sp, sp.x, sp.y, sp.z, sp.yaw + Math.sin(t * 0.9 + sp.phase) * 0.2, 0.16 + act * 0.1, -0.45 + act * 0.4, -0.45 - act * 0.4, Math.abs(act) * 0.03);
+    }
+  }
+
+  for (const pw of pathWalkers) {
+    const raw = (pw.offset + t * pw.speed) % 2.0;
+    const u = raw <= 1.0 ? raw : (2.0 - raw);
+    const pos = samplePath(pw.waypoints, u * 0.999);
+    const yaw = raw > 1.0 ? (pos.yaw + Math.PI) : pos.yaw;
+    const py = getRoadY(pos.x, pos.z), walk = Math.sin(t * 6.8 + pw.person.phase);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    if (pw.person.role === 'waterCarrier') {
+      posePerson(pw.person, pos.x, py, pos.z, yaw, 0.1, walk * 0.45, -1.45, Math.abs(walk) * 0.05,
+        [pos.x + cy * 0.24, py + 1.06 + Math.abs(walk) * 0.05, pos.z - sy * 0.24, 0.26, 0.36, 0.26, 0, yaw, 0.14]);
+    } else {
+      posePerson(pw.person, pos.x, py, pos.z, yaw, 0.08, walk * 0.5, -walk * 0.5, Math.abs(walk) * 0.05);
+    }
+  }
+
+  for (const dk of donkeys) {
+    const pos = samplePath(dk.waypoints, dk.offset + t * dk.speed, true);
+    const y = getSurfaceInfo(pos.x, pos.z).y, step = Math.sin(t * 5.6 + dk.phase), bob = Math.abs(step) * 0.04;
+    const cy = Math.cos(pos.yaw), sy = Math.sin(pos.yaw);
+    dynSolid.set(dk.body,  pos.x, y + 0.56 + bob, pos.z, 0.44, 0.44, 0.96, 0, pos.yaw, 0);
+    dynSolid.set(dk.head,  pos.x + sy * 0.58, y + 0.80 + bob, pos.z + cy * 0.58, 0.28, 0.30, 0.42, 0.25, pos.yaw, 0);
+    dynSolid.set(dk.ears,  pos.x + sy * 0.52, y + 1.05 + bob, pos.z + cy * 0.52, 0.24, 0.26, 0.10, -0.1, pos.yaw, 0);
+    dynSolid.set(dk.packL, pos.x - cy * 0.30, y + 0.64 + bob, pos.z + sy * 0.30, 0.26, 0.36, 0.56, 0, pos.yaw, 0.15);
+    dynSolid.set(dk.packR, pos.x + cy * 0.30, y + 0.64 + bob, pos.z - sy * 0.30, 0.26, 0.36, 0.56, 0, pos.yaw, -0.15);
+    dynSolid.set(dk.legF,  pos.x + sy * 0.28, y + 0.22, pos.z + cy * 0.28, 0.34, 0.42, 0.16, step * 0.32, pos.yaw, 0);
+    dynSolid.set(dk.legB,  pos.x - sy * 0.28, y + 0.22, pos.z - cy * 0.28, 0.34, 0.42, 0.16, -step * 0.32, pos.yaw, 0);
+    const dx = pos.x + cy * 0.72 - sy * 0.2, dz = pos.z - sy * 0.72 - cy * 0.2, dy = getSurfaceInfo(dx, dz).y;
+    posePerson(dk.driver, dx, dy, dz, pos.yaw, 0.08, step * 0.4, -0.45, Math.abs(step) * 0.04,
+      [dx + cy * 0.25, dy + 0.72, dz - sy * 0.25, 0.07, 1.35, 0.07, 0.2, pos.yaw, 0]);
+  }
+
+  for (const ot of oxTeams) {
+    const pos = samplePath(oxRoute, ((ot.offset + t * ot.speed) % 1.0) * 0.995, false);
+    const cy = Math.cos(pos.yaw), sy = Math.sin(pos.yaw), oy = getSurfaceInfo(pos.x, pos.z).y;
+    const stride = Math.sin(t * 3.6 + ot.offset * 15), bob = Math.abs(stride) * 0.04;
+    for (const side of [-1, 1]) {
+      const ox = pos.x + cy * side * 0.68, oz = pos.z - sy * side * 0.68;
+      dynSolid.set(side < 0 ? ot.ox1Body : ot.ox2Body, ox, oy + 0.66 + bob, oz, 0.68, 0.66, 1.48, 0, pos.yaw, 0);
+      dynSolid.set(side < 0 ? ot.ox1Head : ot.ox2Head, ox + sy * 0.85, oy + 0.78 + bob, oz + cy * 0.85, 0.42, 0.42, 0.52, 0.18, pos.yaw, 0);
+      dynLinen.set(side < 0 ? ot.ox1Horn : ot.ox2Horn, ox + sy * 0.82, oy + 1.04 + bob, oz + cy * 0.82, 0.92, 0.12, 0.14, 0, pos.yaw, 0);
+    }
+    dynWood.set(ot.yoke, pos.x + sy * 0.55, oy + 1.04, pos.z + cy * 0.55, 1.75, 0.14, 0.16, 0, pos.yaw, 0);
+    const sx = pos.x - sy * 2.15, sz = pos.z - cy * 2.15, syBase = getSurfaceInfo(sx, sz).y;
+    dynWood.set(ot.sledge, sx, syBase + 0.18, sz, 1.5, 0.24, 2.3, 0, pos.yaw, 0);
+    ot.cargoPool.set(ot.cargoId, sx, syBase + 0.72, sz, ot.isPinkGranite ? 0.95 : 1.18, 0.85, ot.isPinkGranite ? 2.1 : 1.35, 0, pos.yaw, 0);
+    const hx = pos.x + cy * 1.45, hz = pos.z - sy * 1.45, hy = getSurfaceInfo(hx, hz).y;
+    posePerson(ot.driver, hx, hy, hz, pos.yaw, 0.12, stride * 0.45, -0.5, bob,
+      [hx + cy * 0.22, hy + 0.75, hz - sy * 0.22, 0.07, 1.45, 0.07, 0.25, pos.yaw, 0]);
+  }
+
+  for (const ct of penCattle) {
+    const graze = Math.sin(t * 1.3 + ct.phase), cy = Math.cos(ct.yaw), sy = Math.sin(ct.yaw);
+    dynSolid.set(ct.body,  ct.cx, ct.y + 0.58, ct.cz, 0.62, 0.58, 1.28, 0, ct.yaw, 0);
+    dynSolid.set(ct.head,  ct.cx + sy * 0.74, ct.y + 0.64 + graze * 0.14, ct.cz + cy * 0.74, 0.36, 0.36, 0.44, 0.35 - graze * 0.25, ct.yaw, 0);
+    dynLinen.set(ct.horns, ct.cx + sy * 0.72, ct.y + 0.88 + graze * 0.14, ct.cz + cy * 0.72, 0.78, 0.1, 0.12, 0, ct.yaw, 0);
+  }
+
+  for (const bg of barges) {
+    let bx, bz, yaw;
+    if (bg.moored) { bx = bg.x; bz = bg.z; yaw = bg.yaw; }
+    else { const pos = samplePath(bg.path, bg.offset + t * bg.speed, false); bx = pos.x; bz = pos.z; yaw = pos.yaw; }
+    const bob = Math.sin(t * 1.65 + bx * 0.2) * 0.08, roll = Math.sin(t * 1.3 + bz * 0.2) * 0.035;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), by = 0.14 + bob;
+    dynWood.set(bg.hullMid,   bx, by + 0.22, bz, 2.35, 0.68, 5.4, 0, yaw, roll);
+    dynWood.set(bg.hullBow,   bx + sy * 3.15, by + 0.62, bz + cy * 3.15, 1.55, 0.62, 1.55, -0.45, yaw, roll);
+    dynWood.set(bg.hullStern, bx - sy * 3.15, by + 0.72, bz - cy * 3.15, 1.65, 0.66, 1.55, 0.52, yaw, roll);
+    dynWood.set(bg.deck,      bx, by + 0.48, bz, 2.05, 0.16, 4.9, 0, yaw, roll);
+    dynWood.set(bg.mast,      bx + sy * 0.4, by + 2.75, bz + cy * 0.4, 0.20, 4.5, 0.20, 0, yaw, roll);
+    if (bg.sailFurled) {
+      dynWood.set(bg.yardTop, bx + sy * 0.4, by + 4.4, bz + cy * 0.4, 3.6, 0.14, 0.14, 0, yaw, roll);
+      dynWood.set(bg.yardBot, bx + sy * 0.4, by + 4.1, bz + cy * 0.4, 3.4, 0.12, 0.12, 0, yaw, roll);
+      dynLinen.set(bg.sail,   bx + sy * 0.4, by + 4.25, bz + cy * 0.4, 3.3, 0.42, 0.36, 0, yaw, roll);
+    } else {
+      const billow = Math.sin(t * 2.1 + bg.offset * 10) * 0.18;
+      dynWood.set(bg.yardTop, bx + sy * 0.45, by + 4.65, bz + cy * 0.45, 4.1, 0.15, 0.15, 0, yaw, roll);
+      dynWood.set(bg.yardBot, bx + sy * 0.45, by + 1.95, bz + cy * 0.45, 3.9, 0.14, 0.14, 0, yaw, roll);
+      dynLinen.set(bg.sail,   bx + sy * (0.72 + billow * 0.3), by + 3.32, bz + cy * (0.72 + billow * 0.3), 3.85, 2.62, 0.26, 0.12 + billow * 0.15, yaw, roll);
+    }
+    const steer = Math.sin(t * 1.5 + bx) * 0.14;
+    dynWood.set(bg.oar1, bx - sy * 3.45 - cy * 0.85, by + 0.55, bz - cy * 3.45 + sy * 0.85, 0.14, 0.16, 3.6, 0.52, yaw + steer, 0);
+    dynWood.set(bg.oar2, bx - sy * 3.45 + cy * 0.85, by + 0.55, bz - cy * 3.45 - sy * 0.85, 0.14, 0.16, 3.6, 0.52, yaw - steer, 0);
+    for (const ci of bg.cargoItems) {
+      ci.pool.set(ci.id, bx + cy * ci.dx + sy * ci.dz, by + ci.dy, bz - sy * ci.dx + cy * ci.dz, ci.sx, ci.sy, ci.sz, 0, yaw, roll);
+    }
+    posePerson(bg.crew[0], bx - sy * 2.1, by + 0.55, bz - cy * 2.1, yaw, 0.12, -0.5 + steer, -0.5 - steer, 0);
+    posePerson(bg.crew[1], bx + sy * 2.1, by + 0.55, bz + cy * 2.1, yaw, 0.08, -0.3, -0.3, 0);
+  }
+
+  for (const rb of reedBoats) {
+    const bx = rb.x + Math.sin(t * 0.45 + rb.phase) * rb.driftR;
+    const bz = rb.z + Math.cos(t * 0.35 + rb.phase) * rb.driftR * 0.45;
+    const by = 0.08 + Math.sin(t * 2.3 + rb.phase) * 0.06;
+    const yaw = rb.yaw + Math.sin(t * 0.5 + rb.phase) * 0.18, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    dynSolid.set(rb.hull,  bx, by + 0.14, bz, 0.72, 0.28, 2.35, 0, yaw, 0);
+    dynSolid.set(rb.bow,   bx + sy * 1.35, by + 0.34, bz + cy * 1.35, 0.46, 0.26, 0.7, -0.52, yaw, 0);
+    dynSolid.set(rb.stern, bx - sy * 1.35, by + 0.34, bz - cy * 1.35, 0.46, 0.26, 0.7, 0.52, yaw, 0);
+    const poleAct = Math.sin(t * 2.4 + rb.phase);
+    posePerson(rb.fisher, bx, by + 0.25, bz, yaw + 0.4, 0.15 + poleAct * 0.12, -0.7 + poleAct * 0.4, -0.7 - poleAct * 0.3, 0,
+      [bx + cy * 0.4, by + 0.95, bz - sy * 0.4, 0.07, 2.3, 0.07, 0.35 + poleAct * 0.25, yaw, 0]);
+  }
+
+  for (const wb of wadingBirds) {
+    const peck = Math.pow(Math.max(0, Math.sin(t * 1.7 + wb.phase)), 3.0), cy = Math.cos(wb.yaw), sy = Math.sin(wb.yaw);
+    dynSolid.set(wb.legs, wb.x, wb.y + 0.24, wb.z, 0.16, 0.46, 0.12, 0, wb.yaw, 0);
+    dynLinen.set(wb.body, wb.x, wb.y + 0.52 - peck * 0.1, wb.z, 0.26, 0.24, 0.46, peck * 0.65, wb.yaw, 0);
+    dynLinen.set(wb.neck, wb.x + sy * (0.22 + peck * 0.12), wb.y + 0.74 - peck * 0.36, wb.z + cy * (0.22 + peck * 0.12), 0.12, 0.34, 0.12, 0.15 + peck * 1.1, wb.yaw, 0);
+    dynSolid.set(wb.beak, wb.x + sy * (0.36 + peck * 0.16), wb.y + 0.80 - peck * 0.55, wb.z + cy * (0.36 + peck * 0.16), 0.07, 0.07, 0.30, 0.25 + peck * 0.85, wb.yaw, 0);
+  }
+
+  {
+    const slide = smoothstep(0.0, 0.78, (0.08 + t / DURATION) % 1.0);
+    const cx = lerp(croc.startX, croc.endX, slide), cz = lerp(croc.startZ, croc.endZ, slide);
+    const inWater = smoothstep(0.28, 0.62, slide), cy = lerp(0.58, 0.10, inWater), pitch = (1 - inWater) * 0.18;
+    const yaw = Math.atan2(croc.endX - croc.startX, croc.endZ - croc.startZ) + Math.sin(t * 2.8) * 0.08;
+    const wag = Math.sin(t * 4.2) * 0.22, cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    dynSolid.set(croc.body,  cx, cy + 0.18, cz, 0.76, 0.38, 1.95, pitch, yaw, 0);
+    dynSolid.set(croc.ridge, cx, cy + 0.38, cz - cosY * 0.1, 0.38, 0.16, 1.72, pitch, yaw, 0);
+    dynSolid.set(croc.head,  cx + sinY * 1.25, cy + 0.18 - pitch * 0.4, cz + cosY * 1.25, 0.58, 0.32, 0.75, pitch, yaw, 0);
+    dynSolid.set(croc.snout, cx + sinY * 1.90, cy + 0.13 - pitch * 0.6, cz + cosY * 1.90, 0.38, 0.22, 0.82, pitch, yaw, 0);
+    dynSolid.set(croc.tail1, cx - sinY * 1.40, cy + 0.16 + pitch * 0.4, cz - cosY * 1.40, 0.48, 0.28, 1.20, pitch, yaw + wag, 0);
+    dynSolid.set(croc.tail2, cx - sinY * 2.35, cy + 0.12 + pitch * 0.6, cz - cosY * 2.35, 0.28, 0.18, 1.10, pitch, yaw + wag * 1.7, 0);
+    // Crisp small sparkling V-wake foam streaks flanking the swimming crocodile (no giant grey rectangle!)
+    for (let k = 0; k < croc.splashes.length; k++) {
+      const side = (k % 2 === 0 ? -1 : 1);
+      const back = Math.floor(k / 2) * 1.1;
+      const pulse = (t * 1.4 + k * 0.27) % 1.0;
+      const sc = inWater * Math.sin(pulse * Math.PI) * 0.55;
+      if (sc < 0.08) dynFoam.hide(croc.splashes[k]);
+      else {
+        const sx = cx + sinY * (0.9 - back) + cosY * side * (0.62 + pulse * 0.55);
+        const sz = cz + cosY * (0.9 - back) - sinY * side * (0.62 + pulse * 0.55);
+        dynFoam.set(croc.splashes[k], sx, 0.12, sz, sc * 0.55, 0.08, sc * 1.45, 0, yaw + side * 0.32, 0);
+      }
+    }
+  }
+
+  // Seamless hierarchical soaring kites (wings & forked tails stay locked together at every bank angle!)
+  for (const kt of kites) {
+    const ang = kt.phase + t * kt.speed, dir = kt.speed >= 0 ? 1 : -1;
+    const x = kt.cx + Math.cos(ang) * kt.radius, z = kt.cz + Math.sin(ang) * kt.radius;
+    const y = kt.baseY + Math.sin(ang * 2.0 + kt.flapSeed) * 1.2;
+    const yaw = Math.atan2(-Math.sin(ang) * dir, Math.cos(ang) * dir), bank = -0.34 * dir;
+    const flap = Math.sin(t * 1.1 + kt.flapSeed) > 0.58 ? Math.sin(t * 11.0 + kt.flapSeed) * 0.38 : 0.08;
+    kt.root.position.set(x, y, z);
+    kt.root.rotation.order = 'YXZ';
+    kt.root.rotation.set(0, yaw, bank);
+    kt.wingLPivot.rotation.z = -flap;
+    kt.wingRPivot.rotation.z =  flap;
+  }
+
+  for (const em of emberFlames) {
+    const flick = 0.65 + 0.35 * Math.sin(t * 13.0 + em.phase) * Math.cos(t * 7.3 + em.phase);
+    dynEmber.set(em.id, em.x, em.y + flick * 0.12, em.z, 0.20, 0.24 + flick * 0.22, 0.20);
+    if (em.pl) em.pl.intensity = 1.5 + flick * 0.75;
+  }
+  for (const sp of smokeParticles) {
+    const p = (sp.phase + t * sp.speed * 0.18) % 1.0;
+    const sy = sp.y + p * sp.height;
+    const sx = sp.x - p * 3.2 + Math.sin(p * 6.5 + sp.curlSeed) * (0.26 + p * 0.42);
+    const sz = sp.z + p * 0.75 + Math.cos(p * 5.2 + sp.curlSeed) * (0.22 + p * 0.34);
+    const sc = sp.baseScale * (0.42 + p * 1.42) * Math.sin(p * Math.PI);
+    if (sc < 0.05) dynSmoke.hide(sp.id);
+    else dynSmoke.set(sp.id, sx, sy, sz, sc, sc * 0.9, sc, p * 1.5, p * 2.0, 0);
+  }
+
+  const dAttr = dustGeo.attributes.position;
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const bx = dustBase[i * 4 + 0], by = dustBase[i * 4 + 1], bz = dustBase[i * 4 + 2], ph = dustBase[i * 4 + 3];
+    let x = bx - t * 0.85 + Math.sin(t * 0.6 + ph) * 0.9;
+    x = ((x + 41) % 82 + 82) % 82 - 41;
+    dAttr.setXYZ(i, x, by + Math.sin(t * 0.8 + ph * 1.7) * 0.65, bz + Math.cos(t * 0.55 + ph) * 0.85);
+  }
+  dAttr.needsUpdate = true;
+
+  dynSolid.commitMatrices();
+  dynLinen.commitMatrices();
+  dynWood.commitMatrices();
+  dynBlock.commitMatrices();
+  dynTura.commitMatrices();
+  dynFoam.commitMatrices();
+  dynSmoke.commitMatrices();
+  dynEmber.commitMatrices();
+
+  // CAMERA: Wide full-island establishing shot (entire floating slab + tapered spikes + waterfall
+  // framed in open sky!), smoothly orbiting 25° while gently pushing in toward the working platform!
+  const u = clamp(t / DURATION, 0, 1);
+  const camU = u * 0.84 + (u * u * (3 - 2 * u)) * 0.16;
+
+  const az   = lerp(27.0 * Math.PI / 180, 52.0 * Math.PI / 180, camU); // Exact 25° orbit!
+  const dist = lerp(150.0, 88.0, camU);                                 // Full floating island -> pyramid platform push-in!
+  const elev = lerp(20.5 * Math.PI / 180, 20.5 * Math.PI / 180, camU);
+
+  const tgtX = lerp(0.5, PYR_CX + 3.0, camU);
+  const tgtY = lerp(-3.2, PYR_TOP_Y - 5.2, camU);
+  const tgtZ = lerp(3.5, PYR_CZ + 5.0, camU);
+
+  const horiz = dist * Math.cos(elev);
+  camera.position.set(
+    tgtX + Math.sin(az) * horiz,
+    tgtY + Math.sin(elev) * dist,
+    tgtZ + Math.cos(az) * horiz
+  );
+  camera.lookAt(tgtX, tgtY, tgtZ);
+  camera.updateMatrixWorld();
+
+  // Orient waterfall mist sprites & river haze planes toward camera!
+  for (const wm of wfMistSprites) {
+    const p = (wm.phase + t * wm.speed) % 1.0;
+    const sc = wm.baseScale * Math.sin(p * Math.PI) * 1.15;
+    wm.mesh.position.set(
+      wm.x - p * 4.5 + Math.sin(p * 6.28 + wm.phase * 9) * 0.6,
+      wm.yStart + p * 6.8,
+      wm.z + p * 1.0
+    );
+    wm.mesh.scale.set(sc * 1.25, sc * 0.9, 1);
+    wm.mesh.lookAt(camera.position);
+  }
+  for (const hp of hazePlanes) {
+    hp.mesh.position.set(
+      hp.bx - Math.sin(t * 0.22 * hp.speed + hp.phase) * 2.4,
+      hp.by + Math.sin(t * 0.5 + hp.phase) * 0.22,
+      hp.bz + Math.cos(t * 0.2 + hp.phase) * 1.1
+    );
+    hp.mesh.lookAt(camera.position);
+  }
+}
+
+// ============================================================================
+// DETERMINISTIC RENDER API & LIVE PLAYBACK
+// ============================================================================
+let manualMode = CAPTURE_MODE;
+let rafId = 0;
+
+window.renderAt = function renderAt(t) {
+  manualMode = true;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  pose(Number(t) || 0);
+  composer.render();
+};
+
+window.__setSize = function setSize(w, h) {
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  gtaoPass.setSize(w, h);
+  bloomPass.setSize(w, h);
+};
+
+window.addEventListener('resize', () => {
+  if (CAPTURE_MODE) return;
+  window.__setSize(window.innerWidth, window.innerHeight);
+  if (manualMode) composer.render();
+});
+
+window.__GIZA_READY__ = true;
+
+if (!CAPTURE_MODE) {
+  let startMs = performance.now();
+  function animate(now) {
+    if (manualMode) return;
+    rafId = requestAnimationFrame(animate);
+    pose(((now - startMs) / 1000) % DURATION);
+    composer.render();
+  }
+  pose(0);
+  composer.render();
+  rafId = requestAnimationFrame(animate);
+} else {
+  pose(0);
+  composer.render();
+}
+</script>
+</body>
+</html>

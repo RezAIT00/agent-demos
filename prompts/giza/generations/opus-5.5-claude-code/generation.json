@@ -1,0 +1,52 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "date": "2026-12-02",
+  "harness": "Claude Code 2.1.334 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-opus-5-5",
+  "model_reported": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 62,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-02T21:20:45Z",
+    "turn_cancelled_by_t3_code_server_restart": "2026-12-02T21:56:18Z",
+    "automatic_resume": "2026-12-02T21:56:20Z",
+    "context_compacted": "2026-12-02T22:05:39Z",
+    "final_reply": "2026-12-02T22:23:08Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.170.0",
+  "renderer": "procedural three.js voxel scene (about 98,000 exposed terrain voxels drawn as 44-triangle chamfered cubes, a 70,000-slot instanced mesh for moving figures), GTAOPass with seeded noise, bloom through a custom MSRenderPass, an 8192x4096 shadow map and ACES; the capture renders without MSAA at 3840x2160, reads the pixels back and averages each 3x3 block down to 1280x720 in JavaScript, then pipes raw RGBA into ffmpeg; captured with playwright-core 1.65.2 driving headless Edge 158 through ANGLE (Direct3D 11) with --force_high_performance_gpu",
+  "render_seconds": 42.2,
+  "render_note": "40.2 s render, 42.2 s including startup (agent's figures)",
+  "scene_stats": {
+    "people_per_frame": 344,
+    "pyramid_courses": 25,
+    "sledge_gangs": 9,
+    "mastabas": 54,
+    "queens_pyramids": 3,
+    "palms": 96,
+    "exposed_terrain_voxels": 97790,
+    "html_lines": 2118,
+    "html_bytes": 133209
+  },
+  "video": {
+    "file": "giza.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 16, preset slow, faststart",
+    "audio": null,
+    "size_bytes": 28670026
+  },
+  "determinism": "four fixes were needed: bloom moved to a custom MSRenderPass, warm-up renders before capture, capture without MSAA, and GTAOPass noise built from a seeded PRNG. After them, repeated renders in one session differed by 0 bytes, three separate browser processes gave identical frames, and two full renders produced byte-identical MP4s (agent's checks). Live playback keeps 4x MSAA and is not claimed to be bit-exact",
+  "skills_loaded": [
+    "demo-giza (installed on the PC): loaded with the Skill tool in the agent's first minute. The log shows the call succeeding but not the text it returned. The skill's PROMPT.md is the same text as prompt.md; SKILL.md adds run steps such as the output-folder naming and reporting the build time"
+  ],
+  "follow_up_messages": [
+    "(automatic, from T3 Code after its server restarted) T3 Code restarted and resumed this turn. Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it."
+  ],
+  "not_in_repo": "render/node_modules (npm install in render/ restores playwright-core)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Paris 1888 and Rome AD 79 demo prompts, and saved as the demo-giza skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" The agent spent about 24 minutes planning before writing its first file. A T3 Code server restart cancelled the turn at 21:56:18Z, two minutes after it had written the first version of giza.html, and T3 Code resumed it two seconds later with the message above; Claude Code also compacted its context automatically at 22:05:39Z. Its first test render ran on the PC's integrated AMD GPU; adding --force_high_performance_gpu moved it to the RTX 3090. It listed the parent demos folder once, which showed the other generations' folder names, and its next reasoning says it would stay in its own folder; it never opened them. It wrote patch scripts, raw frame dumps, a duplicate MP4 and a contact sheet to its Claude Code scratchpad outside the output folder. The log shows no subagents and no web search (only three.js and npm checks, and downloads of five three.js r170 addon sources to read their APIs). Every turn reports claude-opus-5-5. The agent reported about 1 h 02 min; build_time_minutes is wall-clock from the prompt to the final reply (62 min 23 s), including the restart. Four generations started within 45 seconds of each other on the same PC, so they shared the GPU. The agent's files are copied unchanged; they contain no local user paths."
+}

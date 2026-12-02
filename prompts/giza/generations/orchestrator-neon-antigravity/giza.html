@@ -1,0 +1,3329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giza 2560 BC — Voxel Diorama</title>
+  <link rel="icon" href="data:," />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ============================================================================
+// 1. DETERMINISTIC SEEDED PRNG & NOISE HELPERS
+// ============================================================================
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(25600401);
+Math.random = rand;
+
+function hash2(x, z) {
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+function valueNoise2(x, z) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz);
+  const b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1);
+  const d = hash2(ix + 1, iz + 1);
+  return (a * (1 - ux) + b * ux) * (1 - uz) + (c * (1 - ux) + d * ux) * uz;
+}
+
+function fbm2(x, z, oct = 4) {
+  let v = 0;
+  let amp = 0.5;
+  let freq = 1.0;
+  for (let i = 0; i < oct; i++) {
+    v += amp * valueNoise2(x * freq, z * freq);
+    freq *= 2.03;
+    amp *= 0.5;
+  }
+  return v;
+}
+
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+// ============================================================================
+// 2. RENDERER, SCENE, CAMERA & POST-PROCESSING
+// ============================================================================
+const params = new URLSearchParams(window.location.search);
+const isCaptureMode = params.has('capture');
+
+const width = window.innerWidth || 1280;
+const height = window.innerHeight || 720;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(isCaptureMode ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(width, height, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+// Record WebGL GPU info for verification
+{
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  window.__gpuInfo = dbg ? {
+    vendor: gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL),
+    renderer: gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL),
+  } : {
+    vendor: gl.getParameter(gl.VENDOR),
+    renderer: gl.getParameter(gl.RENDERER),
+  };
+}
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2('#d8c4a8', 0.00072);
+
+const camera = new THREE.PerspectiveCamera(34, width / height, 2.0, 750);
+
+// ============================================================================
+// 3. EARLY-MORNING SKY DOME & PMREM ENVIRONMENT
+// ============================================================================
+const sunDir = new THREE.Vector3(168, 55, -22).normalize();
+
+const skyUniforms = {
+  uSunDir: { value: sunDir.clone() },
+};
+
+function createSkyMesh() {
+  const skyGeo = new THREE.SphereGeometry(540, 48, 32);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: skyUniforms,
+    vertexShader: /* glsl */`
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec3 vWorldDir;
+      uniform vec3 uSunDir;
+      void main() {
+        vec3 d = normalize(vWorldDir);
+        float y = d.y;
+        vec3 zenith = vec3(0.14, 0.30, 0.62);
+        vec3 midSky = vec3(0.45, 0.64, 0.85);
+        vec3 horizon = vec3(0.95, 0.77, 0.56);
+        vec3 lowerHaze = vec3(0.36, 0.44, 0.58);
+        vec3 abyss = vec3(0.11, 0.16, 0.27);
+
+        vec3 col;
+        if (y >= 0.0) {
+          float h1 = smoothstep(0.0, 0.16, y);
+          float h2 = smoothstep(0.14, 0.72, y);
+          col = mix(horizon, midSky, h1);
+          col = mix(col, zenith, h2);
+        } else {
+          float b1 = smoothstep(0.0, -0.18, y);
+          float b2 = smoothstep(-0.15, -0.58, y);
+          col = mix(horizon, lowerHaze, b1);
+          col = mix(col, abyss, b2);
+        }
+
+        // Low morning sun glow & atmospheric scatter
+        float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+        col += vec3(1.0, 0.74, 0.40) * pow(sunDot, 7.0) * 0.46;
+        col += vec3(1.0, 0.88, 0.65) * pow(sunDot, 48.0) * 0.58;
+        col += vec3(1.0, 0.96, 0.86) * smoothstep(0.9985, 0.9998, sunDot) * 2.4;
+
+        // Subtle warm morning mist band along horizon
+        float mistBand = exp(-abs(y) * 12.0);
+        col = mix(col, vec3(0.96, 0.82, 0.62), mistBand * 0.28);
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(skyGeo, skyMat);
+  mesh.userData.noAO = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+const skyDome = createSkyMesh();
+scene.add(skyDome);
+
+// Generate matching PMREM environment lighting
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(createSkyMesh());
+  const envLight = new THREE.DirectionalLight('#ffd7a1', 3.5);
+  envLight.position.copy(sunDir).multiplyScalar(100);
+  envScene.add(envLight);
+  const envRT = pmrem.fromScene(envScene, 0.04);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.68;
+  pmrem.dispose();
+}
+
+// ============================================================================
+// 4. LIGHTING RIG (LOW EAST WARM SUN + BLUE SKY SHADOW FILL)
+// ============================================================================
+const sunLight = new THREE.DirectionalLight('#ffc982', 4.45);
+sunLight.position.set(168, 55, -22);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(4096, 4096);
+sunLight.shadow.camera.left = -92;
+sunLight.shadow.camera.right = 92;
+sunLight.shadow.camera.top = 82;
+sunLight.shadow.camera.bottom = -82;
+sunLight.shadow.camera.near = 40;
+sunLight.shadow.camera.far = 340;
+sunLight.shadow.bias = -0.00035;
+sunLight.shadow.normalBias = 0.065;
+sunLight.shadow.radius = 2.2;
+scene.add(sunLight);
+
+const hemiLight = new THREE.HemisphereLight('#73a8eb', '#b88249', 0.82);
+scene.add(hemiLight);
+
+const coolFill = new THREE.DirectionalLight('#6c9ad8', 0.42);
+coolFill.position.set(-115, 44, 72);
+scene.add(coolFill);
+
+// ============================================================================
+// 5. COMPOSER (RenderPass -> GTAOPass -> UnrealBloomPass -> OutputPass)
+// ============================================================================
+const rtWidth = width;
+const rtHeight = height;
+const composerRT = new THREE.WebGLRenderTarget(rtWidth, rtHeight, {
+  type: THREE.HalfFloatType,
+  samples: 0,
+});
+const composer = new EffectComposer(renderer, composerRT);
+composer.setPixelRatio(1);
+composer.setSize(rtWidth, rtHeight);
+
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const gtaoPass = new GTAOPass(scene, camera, rtWidth, rtHeight);
+gtaoPass.output = GTAOPass.OUTPUT.Default;
+gtaoPass.blendIntensity = 0.74;
+gtaoPass.updateGtaoMaterial({
+  radius: 2.3,
+  distanceExponent: 1.45,
+  thickness: 1.4,
+  distanceFallOff: 0.92,
+  scale: 1.05,
+  samples: 16,
+  screenSpaceRadius: false,
+});
+gtaoPass.updatePdMaterial({
+  lumaPhi: 10,
+  depthPhi: 2,
+  normalPhi: 3,
+  radius: 4,
+  rings: 2,
+  samples: 16,
+});
+
+// Exclude transparent / atmospheric / water objects from G-buffer AO pass
+const origOverrideVisibility = gtaoPass.overrideVisibility.bind(gtaoPass);
+gtaoPass.overrideVisibility = function () {
+  const cache = this._visibilityCache;
+  this.scene.traverse((obj) => {
+    cache.set(obj, obj.visible);
+    if (
+      obj.isPoints ||
+      obj.isLine ||
+      obj.userData.noAO ||
+      (obj.material && !Array.isArray(obj.material) && obj.material.transparent)
+    ) {
+      obj.visible = false;
+    }
+  });
+};
+composer.addPass(gtaoPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(rtWidth, rtHeight),
+  0.34, // strength
+  0.55, // radius
+  0.98  // HDR threshold for white-gold sunlit casing & gilded capstone
+);
+composer.addPass(bloomPass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// ============================================================================
+// 6. AUTHORITATIVE ISLAND TERRAIN PROFILE & SHARED HELPERS
+// ============================================================================
+const WATER_Y = -3.8;
+const PLATEAU_Y = 4.0;
+const FLOODPLAIN_Y = -2.4;
+
+function islandContourRadius(x, z) {
+  const nx = x / 63.0;
+  const nz = (z - 2.0) / 56.0;
+  let r = Math.hypot(nx, nz);
+  // Craggy rocky headland & cove variation around floating rim
+  const wob = 0.088 * Math.sin(x * 0.095 + 0.6) * Math.cos(z * 0.105 - 0.3)
+            + 0.065 * (fbm2(x * 0.055 + 10.0, z * 0.055 + 20.0, 3) - 0.5);
+  r -= wob;
+  // Clean straight spillway shelf along south rim (X: -14..+21, Z ~ 54.8)
+  if (x >= -15 && x <= 22 && z > 36) {
+    const blend = smoothstep(36, 50, z) * smoothstep(-16, -9, x) * (1 - smoothstep(16, 23, x));
+    const straightR = (z - 2.0) / 53.2;
+    r = lerp(r, Math.max(Math.abs(nx) * 0.72, straightR), blend * 0.92);
+  }
+  return r;
+}
+
+function getPlateauMask(x, z) {
+  // Plateau spans North & West/Center:
+  // East edge: X = 31 (north of Z=-8), 29 (-8..13), 26 (13..30)
+  // South edge: Z = 16.5 (X < -21.5), Z = 35.8 (-21.5 <= X <= 2.5 for ramp/capstone), Z = 30.2 (X > 2.5 for quarry)
+  const eastLim = z < -8 ? 31.0 : z < 13 ? 29.0 : 26.2;
+  let southLim;
+  if (x < -21.5) southLim = 16.5;
+  else if (x <= 2.5) southLim = 35.8;
+  else southLim = 30.2;
+
+  const dx = eastLim - x;
+  const dz = southLim - z;
+  return Math.min(dx, dz); // > 0 inside plateau, <= 0 outside
+}
+
+function getIslandProfile(x, z) {
+  const r = islandContourRadius(x, z);
+  const inside = r < 1.0;
+  if (!inside) {
+    return { inside: false, surfaceY: -40, type: 'void', bottomY: -40 };
+  }
+
+  // Waterfall spillway rim check
+  const inWaterfallX = x >= -12.0 && x <= 20.0;
+  const inWaterfallZone = inWaterfallX && z >= 52.0;
+
+  // Water channels
+  const southShoreZ = 46.6 + 0.85 * Math.sin(x * 0.095) + 0.45 * Math.cos(x * 0.21);
+  const inSouthNile = z >= southShoreZ;
+  const inEastNile = x >= 51.0 + 0.8 * Math.sin(z * 0.11);
+  const inHarbor = x >= 38.0 && x <= 51.8 && z >= 6.0 && z <= 29.5;
+  const inCanal = x >= 5.0 && x <= 39.2 && z >= 32.5 && z <= 37.5;
+
+  if (inSouthNile || inEastNile || inHarbor || inCanal) {
+    let bedY = -6.8;
+    if (inWaterfallZone) {
+      // Depress spillway sill cleanly below water sheet so rock never pokes through waterfall lip
+      bedY = lerp(-6.4, -5.3, smoothstep(52.0, 54.6, z));
+    } else if (inSouthNile) {
+      bedY = lerp(-5.0, -6.9, smoothstep(southShoreZ, southShoreZ + 3.2, z));
+    } else if (inEastNile) {
+      bedY = lerp(-5.0, -6.9, smoothstep(51.0, 54.0, x));
+    }
+    return {
+      inside: true,
+      surfaceY: bedY,
+      type: inHarbor ? 'harbor' : inCanal ? 'canal' : 'nile',
+      isWater: true,
+      bottomY: computeBottomY(x, z, r),
+    };
+  }
+
+  // Canal-to-plateau haulage slope (X = 1.5..5.0, Z = 32.2..37.8)
+  if (x >= 1.5 && x <= 5.0 && z >= 32.2 && z <= 37.8) {
+    const u = smoothstep(5.0, 1.5, x);
+    return {
+      inside: true,
+      surfaceY: lerp(-2.1, PLATEAU_Y, u),
+      type: 'haulage_ramp',
+      isWater: false,
+      bottomY: computeBottomY(x, z, r),
+    };
+  }
+
+  // Quarry stepped pit (X = 4.5..24.5, Z = 13.5..28.5)
+  if (x >= 4.5 && x <= 24.5 && z >= 13.5 && z <= 28.5) {
+    const qx = Math.min(x - 4.5, 24.5 - x);
+    const qz = Math.min(z - 13.5, 28.5 - z);
+    const dEdge = Math.min(qx, qz);
+    let qY = 1.8;
+    if (dEdge > 4.0) qY = -2.1;
+    else if (dEdge > 1.8) qY = 0.0;
+    return {
+      inside: true,
+      surfaceY: qY,
+      type: 'quarry',
+      isWater: false,
+      bottomY: computeBottomY(x, z, r),
+    };
+  }
+
+  // Plateau vs Escarpment vs Floodplain
+  const pMask = getPlateauMask(x, z);
+  let surfaceY;
+  let type;
+
+  if (pMask >= 0.0) {
+    // Keep monument zones level at +4.0, subtle natural ledges on far NW plateau
+    const nearMonuments = (x > -42 && x < 30 && z > -34 && z < 38);
+    if (nearMonuments) {
+      surfaceY = PLATEAU_Y;
+    } else {
+      const n = fbm2(x * 0.07 + 3, z * 0.07 + 9, 3);
+      surfaceY = PLATEAU_Y + (n > 0.68 ? 1.0 : 0.0);
+    }
+    type = 'plateau';
+  } else if (pMask > -4.2) {
+    // Stepped limestone cliff escarpment
+    const tEsc = -pMask / 4.2;
+    const step = Math.floor(tEsc * 3.0) / 3.0;
+    surfaceY = lerp(PLATEAU_Y, FLOODPLAIN_Y, step);
+    type = 'escarpment';
+  } else {
+    // Riverbank floodplain
+    const bankDist = Math.min(
+      Math.max(0, southShoreZ - z),
+      Math.max(0, 51.0 - x)
+    );
+    const gentle = (fbm2(x * 0.08 + 5, z * 0.08 + 1, 2) - 0.5) * 0.35;
+    surfaceY = FLOODPLAIN_Y + gentle;
+    if (bankDist < 2.2) {
+      surfaceY = lerp(-3.35, surfaceY, bankDist / 2.2);
+    }
+    type = 'floodplain';
+  }
+
+  return {
+    inside: true,
+    surfaceY,
+    type,
+    isWater: false,
+    bottomY: computeBottomY(x, z, r),
+  };
+}
+
+function computeBottomY(x, z, r) {
+  // Taper thickness toward island rim while keeping jagged rock spikes prominent underneath
+  const edgeFade = smoothstep(1.0, 0.28, r);
+  const baseDepth = -11.5 - 7.5 * edgeFade;
+
+  // Multi-scale ridged spike noise creating dramatic jagged rock spires
+  const n1 = Math.abs(fbm2(x * 0.115 + 17.3, z * 0.115 - 8.1, 3) - 0.5) * 2.0;
+  const n2 = Math.abs(fbm2(x * 0.25 - 4.7, z * 0.25 + 13.9, 2) - 0.5) * 2.0;
+  const spire = Math.pow(clamp(1.0 - n1, 0, 1), 1.45) * 16.5
+              + Math.pow(clamp(1.0 - n2, 0, 1), 1.85) * 8.0;
+
+  const centerBias = smoothstep(1.0, 0.10, Math.hypot((x + 4) / 62, z / 55));
+  return baseDepth - spire * (0.48 + 0.72 * centerBias) * (0.45 + 0.55 * edgeFade);
+}
+
+function surfaceHeightAt(x, z) {
+  const p = getIslandProfile(x, z);
+  return p.inside ? p.surfaceY : FLOODPLAIN_Y;
+}
+
+// ============================================================================
+// 7. SHARED INSTANCED MESH BUILDER UTILITY
+// ============================================================================
+function createVoxelPool(geometry, material, capacity, castShadow = true, receiveShadow = true) {
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
+  mesh.count = 0;
+  scene.add(mesh);
+  return mesh;
+}
+
+const _dummy = new THREE.Object3D();
+const _mat4 = new THREE.Matrix4();
+const _pos = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _scale = new THREE.Vector3();
+const _euler = new THREE.Euler();
+const _color = new THREE.Color();
+
+function pushBox(list, x, y, z, sx, sy, sz, colorHex, ry = 0, rx = 0, rz = 0) {
+  list.push({ x, y, z, sx, sy, sz, c: colorHex, rx, ry, rz });
+}
+
+function buildStaticInstancedFromList(list, geometry, material, castShadow = true, receiveShadow = true) {
+  const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    _euler.set(b.rx || 0, b.ry || 0, b.rz || 0);
+    _quat.setFromEuler(_euler);
+    _pos.set(b.x, b.y, b.z);
+    _scale.set(b.sx, b.sy, b.sz);
+    _mat4.compose(_pos, _quat, _scale);
+    mesh.setMatrixAt(i, _mat4);
+    _color.set(b.c);
+    mesh.setColorAt(i, _color);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+const unitRoundedGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.08);
+const fineRoundedGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.14);
+const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+// ============================================================================
+// 8. FLOATING STRATIFIED BEDROCK ISLAND & HARBOR/CANAL QUAYS
+// ============================================================================
+const terrainBlocks = [];
+const stoneMasonryBlocks = [];
+
+function getStratumColor(y, x, z) {
+  const jitter = (hash2(Math.round(x * 2), Math.round(z * 2) + Math.round(y * 3)) - 0.5) * 0.06;
+  const bedWave = Math.sin(x * 0.07 + z * 0.05) * 0.45;
+  const yy = y + bedWave;
+
+  let hex;
+  if (yy >= -3.0) {
+    // Pale Giza limestone beds
+    const band = Math.floor((yy + 6) * 0.85) % 4;
+    const pal = ['#e5d7b8', '#d9c8a3', '#ceb990', '#ece0c4'];
+    hex = pal[Math.abs(band)];
+  } else if (yy >= -9.8) {
+    // Golden sandstone strata
+    const band = Math.floor((yy + 12) * 0.9) % 3;
+    const pal = ['#d19c55', '#bf8742', '#ad7336'];
+    hex = pal[Math.abs(band)];
+  } else if (yy >= -16.2) {
+    // Dark Nile-mud & river-silt bands with pale mineral seam
+    if (Math.abs(yy + 13.0) < 0.7) {
+      hex = '#8a7256';
+    } else {
+      const band = Math.floor((yy + 20) * 1.1) % 3;
+      const pal = ['#544032', '#423328', '#332820'];
+      hex = pal[Math.abs(band)];
+    }
+  } else {
+    // Deep jagged rock spikes
+    const band = Math.floor(Math.abs(yy)) % 3;
+    const pal = ['#3d3028', '#2f2520', '#4a3a2f'];
+    hex = pal[band];
+  }
+  _color.set(hex);
+  _color.offsetHSL(0, 0, jitter);
+  return _color.getHex();
+}
+
+function buildIslandTerrain() {
+  const STEP = 1.6;
+  const YSTEP = 1.5;
+  const minX = -66, maxX = 66;
+  const minZ = -56, maxZ = 60;
+  const nx = Math.floor((maxX - minX) / STEP) + 1;
+  const nz = Math.floor((maxZ - minZ) / STEP) + 1;
+
+  const gridTop = new Float32Array(nx * nz);
+  const gridBot = new Float32Array(nx * nz);
+  const gridIn = new Uint8Array(nx * nz);
+  const gridType = new Array(nx * nz);
+
+  for (let iz = 0; iz < nz; iz++) {
+    const z = minZ + iz * STEP;
+    for (let ix = 0; ix < nx; ix++) {
+      const x = minX + ix * STEP;
+      const idx = iz * nx + ix;
+      const p = getIslandProfile(x, z);
+      gridIn[idx] = p.inside ? 1 : 0;
+      gridTop[idx] = p.surfaceY;
+      gridBot[idx] = p.bottomY;
+      gridType[idx] = p.type;
+    }
+  }
+
+  for (let iz = 0; iz < nz; iz++) {
+    const z = minZ + iz * STEP;
+    for (let ix = 0; ix < nx; ix++) {
+      const x = minX + ix * STEP;
+      const idx = iz * nx + ix;
+      if (!gridIn[idx]) continue;
+
+      const topY = gridTop[idx];
+      const botY = gridBot[idx];
+      const type = gridType[idx];
+
+      // Determine lowest neighbor top and highest neighbor bottom to cull interior
+      let minNbTop = topY;
+      let maxNbBot = botY;
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      for (const [dx, dz] of dirs) {
+        const jx = ix + dx;
+        const jz = iz + dz;
+        if (jx < 0 || jx >= nx || jz < 0 || jz >= nz || !gridIn[jz * nx + jx]) {
+          minNbTop = botY;
+          maxNbBot = topY;
+        } else {
+          const jIdx = jz * nx + jx;
+          if (gridTop[jIdx] < minNbTop) minNbTop = gridTop[jIdx];
+          if (gridBot[jIdx] > maxNbBot) maxNbBot = gridBot[jIdx];
+        }
+      }
+
+      // Top surface block aligned strictly so its top face is at topY
+      let topColor;
+      if (type === 'floodplain') {
+        // Riverbank fertile silt-sand near water, warm desert alluvium inland
+        const wet = topY < -2.7;
+        const pF = wet ? ['#6a5a44', '#5c4e3b', '#75634b'] : ['#c7b085', '#bda479', '#b0966c'];
+        topColor = pF[Math.floor(hash2(ix, iz) * pF.length)];
+      } else if (type === 'nile' || type === 'harbor' || type === 'canal') {
+        topColor = '#4c4134';
+      } else if (type === 'plateau') {
+        // Subtle worn limestone haul road & sandy wind-drift variation on plateau
+        const onHaulRoad = z > 29.0 && z < 35.8 && x > -16.0 && x < 4.0;
+        const drift = hash2(ix * 3, iz * 3);
+        if (onHaulRoad) topColor = drift > 0.5 ? '#e6d6b4' : '#dccaa3';
+        else topColor = drift > 0.72 ? '#ded0b2' : getStratumColor(topY, x, z);
+      } else {
+        topColor = getStratumColor(topY, x, z);
+      }
+
+      pushBox(terrainBlocks, x, topY - YSTEP * 0.5, z, STEP * 1.02, YSTEP, STEP * 1.02, topColor);
+
+      // Vertical cliff/escarpment wall voxels down to minNbTop
+      if (minNbTop < topY - YSTEP * 0.6) {
+        for (let y = topY - YSTEP * 1.5; y >= minNbTop - YSTEP * 0.3; y -= YSTEP) {
+          pushBox(terrainBlocks, x, y, z, STEP * 1.01, YSTEP * 1.02, STEP * 1.01, getStratumColor(y, x, z));
+        }
+      }
+
+      // Underside strata & jagged spikes up to maxNbBot
+      const spikeStart = Math.min(maxNbBot, topY - YSTEP * 1.5);
+      for (let y = botY + YSTEP * 0.5; y <= spikeStart; y += YSTEP) {
+        // Taper spike width near bottom tip
+        const distFromTip = y - botY;
+        const taper = distFromTip < 3.5 ? lerp(0.45, 0.96, distFromTip / 3.5) : 1.01;
+        pushBox(terrainBlocks, x, y, z, STEP * taper, YSTEP * 1.04, STEP * taper, getStratumColor(y, x, z));
+      }
+    }
+  }
+
+  // Detached tiny floating bedrock shards underneath the jagged spikes
+  const crumbs = [
+    [-22, -31, 8, 1.4, 2.0, 1.3],
+    [14, -33, -4, 1.6, 2.4, 1.5],
+    [-6, -34, -18, 1.2, 1.8, 1.1],
+    [28, -29, 22, 1.5, 2.1, 1.4],
+    [-38, -27, 14, 1.3, 1.7, 1.2],
+    [4, -33, 30, 1.4, 2.2, 1.3],
+    [36, -24, -14, 1.2, 1.6, 1.1],
+    [-16, -32, 26, 1.1, 1.8, 1.1],
+    [18, -30, 36, 1.3, 1.7, 1.2],
+    [-29, -28, -10, 1.2, 1.9, 1.1],
+    [42, -22, 10, 1.1, 1.5, 1.0],
+    [-2, -35, 6, 1.1, 1.7, 1.0],
+  ];
+  for (const [cx, cy, cz, sx, sy, sz] of crumbs) {
+    pushBox(terrainBlocks, cx, cy, cz, sx, sy, sz, '#47372c', 0.3, 0.12, -0.1);
+  }
+
+  // Dressed stone quay walls around Harbor Basin and Canal
+  const quayPal = ['#dfd1b6', '#d1c0a0', '#c5b291'];
+  // Harbor walls (X = 37.4, Z = 5.4..30.0; North wall Z = 5.4, X = 37.4..52.2; South wall Z = 30.0, X = 37.4..52.2)
+  for (let z = 5.5; z <= 30.0; z += 1.2) {
+    if (z < 32.0 || z > 37.8) {
+      for (let y = -4.8; y <= -2.1; y += 0.9) {
+        pushBox(stoneMasonryBlocks, 37.6, y, z, 1.25, 0.92, 1.22, quayPal[Math.floor(hash2(z, y) * 3)]);
+      }
+    }
+  }
+  for (let x = 37.6; x <= 51.4; x += 1.2) {
+    for (let y = -4.8; y <= -2.1; y += 0.9) {
+      pushBox(stoneMasonryBlocks, x, y, 5.6, 1.22, 0.92, 1.25, quayPal[Math.floor(hash2(x, y) * 3)]);
+      pushBox(stoneMasonryBlocks, x, y, 30.0, 1.22, 0.92, 1.25, quayPal[Math.floor(hash2(x + 9, y) * 3)]);
+    }
+  }
+  // Stone quay bollards & landing stairs on Harbor west wall
+  for (let z = 8; z <= 28; z += 4.0) {
+    pushBox(stoneMasonryBlocks, 36.8, -1.5, z, 0.6, 0.7, 0.6, '#c4b190');
+  }
+  // Canal stone retaining walls (Z = 32.0 and Z = 38.0, X = 5..38)
+  for (let x = 5.0; x <= 38.0; x += 1.25) {
+    for (let y = -4.8; y <= -2.1; y += 0.9) {
+      pushBox(stoneMasonryBlocks, x, y, 32.1, 1.26, 0.92, 1.15, quayPal[Math.floor(hash2(x, y + 3) * 3)]);
+      pushBox(stoneMasonryBlocks, x, y, 37.9, 1.26, 0.92, 1.15, quayPal[Math.floor(hash2(x + 4, y) * 3)]);
+    }
+  }
+  // Canal west dead-end quay wall (X = 4.8)
+  for (let z = 32.1; z <= 37.9; z += 1.15) {
+    for (let y = -4.8; y <= -2.1; y += 0.9) {
+      pushBox(stoneMasonryBlocks, 4.8, y, z, 1.15, 0.92, 1.16, '#d9cab0');
+    }
+  }
+}
+
+buildIslandTerrain();
+
+const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.90, metalness: 0.0 });
+const masonryMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.02 });
+buildStaticInstancedFromList(terrainBlocks, unitRoundedGeo, terrainMat, true, true);
+buildStaticInstancedFromList(stoneMasonryBlocks, unitRoundedGeo, masonryMat, true, true);
+
+// ============================================================================
+// 9. HERO: GREAT PYRAMID OF KHUFU (2/3 BUILT, INDIVIDUAL BLOCK COURSES, RAMP & PYRAMIDION)
+// ============================================================================
+const PYR_CX = -12;
+const PYR_CZ = -10;
+const PYR_BASE_Y = PLATEAU_Y;
+const PYR_BASE_HALF = 21.0; // 42x42 footprint
+const TOP_PLAT_HALF = 7.2;  // 14.4x14.4 working platform
+
+const polishedCasingBlocks = [];
+const roughCasingBlocks = [];
+const coreBlocks = [];
+const rampTimberBlocks = [];
+const mudbrickBlocks = [];
+
+let pyrTopY = PYR_BASE_Y;
+
+function buildGreatPyramid() {
+  // Dressed limestone foundation pavement apron around the base
+  for (let x = PYR_CX - 23; x <= PYR_CX + 23; x += 2.0) {
+    for (let z = PYR_CZ - 23; z <= PYR_CZ + 23; z += 2.0) {
+      const dx = Math.abs(x - PYR_CX);
+      const dz = Math.abs(z - PYR_CZ);
+      if (dx > 19.5 || dz > 19.5) {
+        pushBox(coreBlocks, x, PYR_BASE_Y + 0.06, z, 1.95, 0.28, 1.95, '#e2d4b8');
+      }
+    }
+  }
+
+  // Course heights: 15 complete courses, varying height (thicker at bottom, thinner higher up)
+  const courseHeights = [
+    1.45, 1.38, 1.32, 1.28, 1.24, 1.22, 1.18, 1.16, // Courses 0..7: Polished Tura casing
+    1.14, 1.12, 1.10, 1.08, 1.06,                   // Courses 8..12: Rough undressed casing
+    1.05, 1.04                                      // Courses 13..14: Exposed yellow-grey core
+  ];
+
+  const totalH = courseHeights.reduce((a, b) => a + b, 0); // ~17.82 -> top Y = 21.82
+  pyrTopY = PYR_BASE_Y + totalH;
+
+  // Inner dark recessed shadow core frustum (blocks sky leaks through mortar gaps)
+  const frustumGeo = new THREE.CylinderGeometry(
+    TOP_PLAT_HALF * 1.32,
+    PYR_BASE_HALF * 1.35,
+    totalH - 0.3,
+    4,
+    1
+  );
+  frustumGeo.rotateY(Math.PI / 4);
+  const frustumMat = new THREE.MeshStandardMaterial({ color: '#473b2c', roughness: 0.95 });
+  const innerCore = new THREE.Mesh(frustumGeo, frustumMat);
+  innerCore.position.set(PYR_CX, PYR_BASE_Y + (totalH - 0.3) * 0.5, PYR_CZ);
+  innerCore.castShadow = true;
+  innerCore.receiveShadow = true;
+  scene.add(innerCore);
+
+  const polishedPal = ['#fffcf2', '#faf3e2', '#f5ecda', '#fff8e8'];
+  const roughPal = ['#e6d9bf', '#dacab0', '#d0bfa2', '#ebe0ca'];
+  const corePal = ['#bfa982', '#ae9a77', '#9f8f71', '#cbb68e', '#b6a07b'];
+
+  let curY = PYR_BASE_Y;
+  for (let c = 0; c < courseHeights.length; c++) {
+    const ch = courseHeights[c];
+    const frac0 = (curY - PYR_BASE_Y) / totalH;
+    const half = lerp(PYR_BASE_HALF, TOP_PLAT_HALF, frac0);
+    const cy = curY + ch * 0.5;
+    const isPolished = c <= 7;
+    const isRough = c >= 8 && c <= 12;
+
+    // Build all 4 perimeter rings + inner backing stone ring for authentic stepped joints
+    const blockDepth = isPolished ? 1.38 : 1.48;
+    const targetList = isPolished ? polishedCasingBlocks : isRough ? roughCasingBlocks : coreBlocks;
+    const pal = isPolished ? polishedPal : isRough ? roughPal : corePal;
+
+    // 4 faces around perimeter
+    for (let side = 0; side < 4; side++) {
+      // Stagger running bond per course
+      const stagger = (c % 2) * 0.85;
+      const span = half * 2 - blockDepth;
+      let s = -half + blockDepth * 0.5 + (stagger % 1.4);
+
+      while (s < half - blockDepth * 0.45) {
+        const bw = clamp(
+          (isPolished ? 1.85 : 1.72) + (hash2(c * 19 + side, Math.round(s * 3)) - 0.5) * 0.52,
+          1.25,
+          2.35
+        );
+        const endS = Math.min(s + bw, half - blockDepth * 0.2);
+        const actualW = endS - s;
+        if (actualW < 0.7) break;
+        const midS = (s + endS) * 0.5;
+
+        let bx, bz, sx, sz;
+        const posOff = half - blockDepth * 0.5;
+        const outJit = isPolished
+          ? (hash2(c * 7 + side, Math.round(s * 5)) - 0.5) * 0.04
+          : isRough
+            ? (hash2(c * 7 + side, Math.round(s * 5)) - 0.5) * 0.24
+            : (hash2(c * 7 + side, Math.round(s * 5)) - 0.5) * 0.18;
+        const hJit = isPolished ? 0.015 : 0.06;
+        const bh = ch * (0.94 - hash2(side + c, Math.round(midS * 2)) * hJit);
+        const gap = isPolished ? 0.955 : 0.92;
+
+        if (side === 0) { // +Z South
+          bx = PYR_CX + midS; bz = PYR_CZ + posOff + outJit;
+          sx = actualW * gap; sz = blockDepth;
+        } else if (side === 1) { // +X East
+          bx = PYR_CX + posOff + outJit; bz = PYR_CZ - midS;
+          sx = blockDepth; sz = actualW * gap;
+        } else if (side === 2) { // -Z North
+          bx = PYR_CX - midS; bz = PYR_CZ - posOff - outJit;
+          sx = actualW * gap; sz = blockDepth;
+        } else { // -X West
+          bx = PYR_CX - posOff - outJit; bz = PYR_CZ + midS;
+          sx = blockDepth; sz = actualW * gap;
+        }
+
+        // Occasional missing rough casing stone revealing yellow-grey backing core block behind it
+        const skipCasing = isRough && hash2(c * 31 + side * 13, Math.round(midS * 4)) > 0.87;
+        if (!skipCasing) {
+          const col = pal[Math.floor(hash2(c * 11 + side, Math.round(midS * 7)) * pal.length)];
+          pushBox(targetList, bx, cy, bz, sx, bh, sz, col);
+        } else {
+          // Backing core block slightly inset
+          const inset = 0.45;
+          const bbx = side === 1 ? bx - inset : side === 3 ? bx + inset : bx;
+          const bbz = side === 0 ? bz - inset : side === 2 ? bz + inset : bz;
+          pushBox(coreBlocks, bbx, cy, bbz, sx * 0.96, bh * 0.96, sz * 0.96, corePal[1]);
+        }
+
+        s = endS;
+      }
+    }
+
+    // Add backing core blocks on courses 12..14 so top corners/ledges never expose inner core frustum
+    if (c >= 12) {
+      const innerHalf = half - blockDepth * 1.1;
+      for (let x = PYR_CX - innerHalf; x <= PYR_CX + innerHalf; x += 1.8) {
+        for (let z = PYR_CZ - innerHalf; z <= PYR_CZ + innerHalf; z += 1.8) {
+          if (Math.abs(x - PYR_CX) > innerHalf - 2.0 || Math.abs(z - PYR_CZ) > innerHalf - 2.0) {
+            pushBox(coreBlocks, x, cy, z, 1.72, ch * 0.94, 1.72, corePal[Math.floor(hash2(x, z + c) * corePal.length)]);
+          }
+        }
+      }
+    }
+
+    curY += ch;
+  }
+
+  // Flat top working platform pavement (individual core blocks across 14.4x14.4)
+  const platStep = 1.6;
+  for (let x = PYR_CX - TOP_PLAT_HALF + 0.8; x <= PYR_CX + TOP_PLAT_HALF - 0.8; x += platStep) {
+    for (let z = PYR_CZ - TOP_PLAT_HALF + 0.8; z <= PYR_CZ + TOP_PLAT_HALF - 0.8; z += platStep) {
+      const col = corePal[Math.floor(hash2(Math.round(x), Math.round(z)) * corePal.length)];
+      pushBox(coreBlocks, x, pyrTopY - 0.35, z, 1.52, 0.72, 1.52, col);
+    }
+  }
+
+  // Partial 16th course currently being laid (~55% laid on West & North side of platform, leaving East/South open for lever teams!)
+  const c16H = 1.0;
+  const c16Y = pyrTopY + c16H * 0.5;
+  const c16Half = TOP_PLAT_HALF - 0.65;
+  for (let x = PYR_CX - c16Half + 0.7; x <= PYR_CX + c16Half - 0.7; x += 1.65) {
+    for (let z = PYR_CZ - c16Half + 0.7; z <= PYR_CZ + c16Half - 0.7; z += 1.65) {
+      // Diagonal construction front: West & North laid, South-East actively under assembly
+      const frontMetric = (x - PYR_CX) * 0.7 + (z - PYR_CZ) * 0.5;
+      if (frontMetric < 0.8) {
+        const col = corePal[Math.floor(hash2(Math.round(x * 3), Math.round(z * 3)) * corePal.length)];
+        pushBox(coreBlocks, x, c16Y, z, 1.54, c16H * 0.95, 1.54, col);
+      }
+    }
+  }
+
+  // Staggered wooden scaffolding bays along rough/polished casing transition (Courses 7, 8, 9)
+  const scaffBays = [
+    { face: 'east', yOff: 9.0, s0: -8.5, s1: -3.0 },
+    { face: 'east', yOff: 10.4, s0: -1.5, s1: 5.5 },
+    { face: 'east', yOff: 11.6, s0: 6.5, s1: 11.5 },
+    { face: 'south', yOff: 10.3, s0: 2.0, s1: 10.5 },
+  ];
+  for (const bay of scaffBays) {
+    const sy = PYR_BASE_Y + bay.yOff;
+    const sh = lerp(PYR_BASE_HALF, TOP_PLAT_HALF, bay.yOff / totalH) + 0.82;
+    for (let s = bay.s0; s <= bay.s1; s += 2.1) {
+      if (bay.face === 'east') {
+        pushBox(rampTimberBlocks, PYR_CX + sh, sy, PYR_CZ + s, 1.32, 0.2, 1.98, '#7c5534');
+        pushBox(rampTimberBlocks, PYR_CX + sh + 0.42, sy - 0.72, PYR_CZ + s, 0.18, 1.45, 0.18, '#664327', 0, 0, -0.46);
+      } else {
+        pushBox(rampTimberBlocks, PYR_CX + s, sy, PYR_CZ + sh, 1.98, 0.2, 1.32, '#7c5534');
+        pushBox(rampTimberBlocks, PYR_CX + s, sy - 0.72, PYR_CZ + sh + 0.42, 0.18, 1.45, 0.18, '#664327', 0, 0.46, 0);
+      }
+    }
+  }
+
+  // Massive Mudbrick-and-Rubble Supply Ramp climbing South face
+  // Offset slightly west (X = -14.5) so East half of South face & whole East face stay unobstructed
+  const rampCX = -14.5;
+  const rampZTop = PYR_CZ + TOP_PLAT_HALF + 0.8; // -2.0
+  const rampZBot = 30.8;
+  const rampSteps = 34;
+  const mudPal = ['#a87d52', '#9b7048', '#8f6540', '#b4895d'];
+
+  for (let i = 0; i <= rampSteps; i++) {
+    const u = i / rampSteps; // 0 = bottom, 1 = top
+    const z = lerp(rampZBot, rampZTop, u);
+    const deckY = lerp(PYR_BASE_Y, pyrTopY, u);
+    const deckHalfW = lerp(4.4, 3.1, u);
+    const baseHalfW = deckHalfW + (deckY - PYR_BASE_Y) * 0.24;
+
+    // Stepped mudbrick-rubble core underneath deck down to plateau (layered masonry courses)
+    const stepH = Math.max(0.6, deckY - PYR_BASE_Y);
+    if (deckY > PYR_BASE_Y + 0.15) {
+      const tiers = Math.max(2, Math.round(stepH / 2.2));
+      for (let tr = 0; tr < tiers; tr++) {
+        const tf0 = tr / tiers;
+        const tf1 = (tr + 1) / tiers;
+        const th = stepH / tiers;
+        const ty = PYR_BASE_Y + (tf0 + tf1) * 0.5 * stepH;
+        const tw = lerp(baseHalfW, deckHalfW * 1.05, tf0) * 2 + (tr % 2 === 0 ? 0.15 : -0.15);
+        pushBox(
+          mudbrickBlocks,
+          rampCX, ty, z,
+          tw, th * 0.96, 1.14,
+          mudPal[(i + tr) % mudPal.length]
+        );
+      }
+    }
+
+    // Pale wetted sandy clay ramp roadbed
+    pushBox(
+      mudbrickBlocks,
+      rampCX, deckY - 0.15, z,
+      deckHalfW * 2, 0.34, 1.15,
+      '#d9c39a'
+    );
+
+    // Low mudbrick parapet curbing along ramp edges
+    pushBox(mudbrickBlocks, rampCX - deckHalfW + 0.25, deckY + 0.22, z, 0.48, 0.45, 1.12, '#996d46');
+    pushBox(mudbrickBlocks, rampCX + deckHalfW - 0.25, deckY + 0.22, z, 0.48, 0.45, 1.12, '#996d46');
+  }
+
+  // Rubble talus blocks scattered along ramp foot flanks
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = 14 + (i * 1.45);
+    const rx = rampCX + side * (5.2 + hash2(i, 91) * 1.6);
+    pushBox(coreBlocks, rx, PYR_BASE_Y + 0.35, z, 1.1, 0.7, 1.0, mudPal[i % 4], i * 0.4);
+  }
+
+  // Timber sleepers laid transversely across the ramp track
+  const slopeAngle = Math.atan2(pyrTopY - PYR_BASE_Y, rampZBot - rampZTop);
+  const sleeperCount = 28;
+  for (let i = 0; i < sleeperCount; i++) {
+    const u = (i + 0.3) / sleeperCount;
+    const z = lerp(rampZBot, rampZTop + 0.4, u);
+    const y = lerp(PYR_BASE_Y, pyrTopY, u) + 0.08;
+    const w = lerp(5.4, 4.1, u);
+    pushBox(rampTimberBlocks, rampCX, y, z, w, 0.16, 0.34, '#6b4728', 0, slopeAngle, 0);
+  }
+}
+
+buildGreatPyramid();
+
+// Three distinct materials for Great Pyramid block readability
+const polishedCasingMat = new THREE.MeshStandardMaterial({
+  roughness: 0.20,
+  metalness: 0.05,
+  emissive: '#fff0c4',
+  emissiveIntensity: 0.11,
+});
+const roughCasingMat = new THREE.MeshStandardMaterial({ roughness: 0.80, metalness: 0.0 });
+const coreStoneMat = new THREE.MeshStandardMaterial({ roughness: 0.90, metalness: 0.0 });
+const rampMudMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.0 });
+const timberMat = new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.02 });
+
+buildStaticInstancedFromList(polishedCasingBlocks, unitRoundedGeo, polishedCasingMat, true, true);
+buildStaticInstancedFromList(roughCasingBlocks, unitRoundedGeo, roughCasingMat, true, true);
+buildStaticInstancedFromList(coreBlocks, unitRoundedGeo, coreStoneMat, true, true);
+buildStaticInstancedFromList(mudbrickBlocks, unitRoundedGeo, rampMudMat, true, true);
+buildStaticInstancedFromList(rampTimberBlocks, unitRoundedGeo, timberMat, true, true);
+
+// Gilded Capstone (Pyramidion) on ceremonial timber sledge at foot of ramp (X = -4.5, Z = 33.6, Y = 4.0)
+const capstoneGroup = new THREE.Group();
+capstoneGroup.position.set(-4.5, PYR_BASE_Y, 33.6);
+capstoneGroup.rotation.y = 0.24;
+{
+  // Ceremonial sledge runners & crossbeams
+  const sMat = new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.8 });
+  for (const sx of [-1.2, 1.2]) {
+    const rMesh = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.28, 3.8, 1, 0.06), sMat);
+    rMesh.position.set(sx, 0.14, 0);
+    rMesh.castShadow = true;
+    rMesh.receiveShadow = true;
+    capstoneGroup.add(rMesh);
+  }
+  for (const sz of [-1.1, 0, 1.1]) {
+    const cMesh = new THREE.Mesh(new RoundedBoxGeometry(2.8, 0.2, 0.34, 1, 0.05), sMat);
+    cMesh.position.set(0, 0.34, sz);
+    cMesh.castShadow = true;
+    capstoneGroup.add(cMesh);
+  }
+  // Stepped/faceted voxel gilded pyramidion (electrum/gold leaf)
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: '#ffe470',
+    metalness: 0.94,
+    roughness: 0.12,
+    emissive: '#ffb830',
+    emissiveIntensity: 0.85,
+  });
+  const tiers = [
+    [2.5, 0.55, 0.72],
+    [1.95, 0.55, 1.27],
+    [1.42, 0.55, 1.82],
+    [0.92, 0.55, 2.37],
+    [0.46, 0.50, 2.88],
+  ];
+  for (const [w, h, py] of tiers) {
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, w, 1, 0.07), goldMat);
+    m.position.set(0, py, 0);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    capstoneGroup.add(m);
+  }
+  // Sharp gleaming apex tip
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.58, 4), goldMat);
+  tip.rotation.y = Math.PI / 4;
+  tip.position.set(0, 3.36, 0);
+  tip.castShadow = true;
+  capstoneGroup.add(tip);
+}
+scene.add(capstoneGroup);
+
+// ============================================================================
+// 10. KHUFU'S COMPLEX (3 QUEENS' PYRAMIDS, MASTABAS, CAUSEWAY & VALLEY TEMPLE)
+// ============================================================================
+const complexLimestone = [];
+const complexAccent = [];
+const graniteBlocks = [];
+
+function buildQueenPyramid(cx, cz, halfBase, courses, finishedStage) {
+  const baseY = surfaceHeightAt(cx, cz);
+  const ch = 0.88;
+  for (let c = 0; c < courses; c++) {
+    const h = halfBase - c * 0.62;
+    if (h < 0.7) break;
+    const cy = baseY + c * ch + ch * 0.5;
+    const step = 1.15;
+    for (let x = -h + 0.55; x <= h - 0.55; x += step) {
+      for (let z = -h + 0.55; z <= h - 0.55; z += step) {
+        if (Math.abs(x) > h - 1.1 || Math.abs(z) > h - 1.1 || c === courses - 1) {
+          const isWhite = finishedStage === 2 || (finishedStage === 1 && c < 3);
+          const col = isWhite ? '#f5ebd6' : '#c6b18b';
+          pushBox(complexLimestone, cx + x, cy, cz + z, 1.08, ch * 0.94, 1.08, col);
+        }
+      }
+    }
+  }
+  if (finishedStage === 1) {
+    // Small mudbrick construction ramp against south side of G1-b
+    for (let i = 0; i < 6; i++) {
+      const u = i / 5;
+      const rz = cz + halfBase + 2.8 - u * (halfBase + 1.2);
+      const rh = lerp(0.5, courses * ch * 0.85, u);
+      pushBox(complexAccent, cx, baseY + rh * 0.5, rz, 1.6, rh, 0.95, '#a87d52');
+    }
+  }
+}
+
+function buildMastaba(cx, cz, w, d, h) {
+  const baseY = surfaceHeightAt(cx, cz);
+  // Lower battered limestone body
+  pushBox(complexLimestone, cx, baseY + h * 0.42, cz, w, h * 0.84, d, '#dfd1b6');
+  // Upper slightly inset flat-topped parapet tier
+  pushBox(complexLimestone, cx, baseY + h * 0.92, cz, w * 0.90, h * 0.24, d * 0.90, '#eee2ca');
+  // Dark mudbrick/shadow roof slab & recessed offering chapel niche on East face
+  pushBox(complexAccent, cx, baseY + h * 1.05, cz, w * 0.76, 0.16, d * 0.76, '#9c8364');
+  pushBox(complexAccent, cx + w * 0.49, baseY + h * 0.35, cz + d * 0.2, 0.25, h * 0.6, d * 0.26, '#5c4b39');
+}
+
+function buildKhufuComplex() {
+  // 3 Queens' Pyramids at different stages along North-East plateau (X = 21)
+  buildQueenPyramid(21.0, -29.0, 4.0, 6, 2); // G1-a: nearly finished white limestone
+  buildQueenPyramid(21.0, -20.5, 3.8, 4, 1); // G1-b: half built with ramp
+  buildQueenPyramid(21.0, -12.5, 3.6, 2, 0); // G1-c: early 2 foundation courses
+
+  // Western Cemetery Mastabas (3 neat N-S rows)
+  const westCols = [-52.5, -45.5, -38.5];
+  const westRows = [-31.0, -22.5, -14.0, -5.5, 3.0, 11.5];
+  for (const mx of westCols) {
+    for (const mz of westRows) {
+      if (mx === -38.5 && mz > 6) continue; // clear near ramp side
+      const jx = (hash2(mx, mz) - 0.5) * 0.5;
+      const mh = 1.85 + hash2(mx + 2, mz) * 0.45;
+      buildMastaba(mx + jx, mz, 3.9, 6.2, mh);
+    }
+  }
+
+  // Eastern Cemetery Mastabas (north of causeway)
+  for (const mx of [27.5]) {
+    for (const mz of [-28.0, -19.5]) {
+      buildMastaba(mx, mz, 3.5, 5.6, 1.75);
+    }
+  }
+
+  // Mortuary Temple at East face of Great Pyramid (X = 9.5..15.5, Z = -12..-5)
+  const mtY = PLATEAU_Y;
+  pushBox(complexLimestone, 12.2, mtY + 0.5, -8.5, 5.5, 1.0, 7.0, '#e8dcc3');
+  for (const pz of [-11.2, -5.8]) {
+    pushBox(complexLimestone, 12.2, mtY + 1.45, pz, 5.2, 1.3, 1.1, '#f0e4cd');
+  }
+  // Courtyard pillars
+  for (const px of [10.8, 13.6]) {
+    for (const pz of [-10.0, -7.0]) {
+      pushBox(graniteBlocks, px, mtY + 1.5, pz, 0.55, 1.7, 0.55, '#c77f6f');
+    }
+  }
+
+  // Raised Parapet Causeway from Mortuary Temple (15, -6) down to Valley Temple (40.5, 1.5)
+  const cwSteps = 26;
+  const cwYaw = -Math.atan2(7.5, 25.5);
+  const cwSpan = Math.hypot(25.5, 7.5);
+  for (let i = 0; i <= cwSteps; i++) {
+    const u = i / cwSteps;
+    const x = lerp(15.0, 40.5, u);
+    const z = lerp(-6.0, 1.5, u);
+    const uPrev = Math.max(0, (i - 0.5) / cwSteps);
+    const uNext = Math.min(1, (i + 0.5) / cwSteps);
+    const yFn = (uu) => uu < 0.44 ? PLATEAU_Y + 0.4 : lerp(PLATEAU_Y + 0.4, FLOODPLAIN_Y + 1.2, smoothstep(0.44, 1.0, uu));
+    const deckY = yFn(u);
+    const slopePitch = Math.atan2(yFn(uNext) - yFn(uPrev), (uNext - uPrev) * cwSpan);
+    const groundY = surfaceHeightAt(x, z);
+    const colH = Math.max(0.7, deckY - groundY + 0.1);
+
+    // Solid supporting pier underneath
+    pushBox(complexLimestone, x, groundY + colH * 0.5, z, 1.35, colH, 3.15, '#d8c9ab', cwYaw);
+    // Continuous pitched roadbed slab & parapet walls along slope
+    pushBox(complexLimestone, x, deckY, z, 1.55, 0.36, 3.25, '#e8dbc2', cwYaw, 0, slopePitch);
+    const nx = -Math.sin(cwYaw) * 1.38;
+    const nz = Math.cos(cwYaw) * 1.38;
+    pushBox(complexLimestone, x + nx, deckY + 0.48, z + nz, 1.52, 0.82, 0.44, '#f2e8d2', cwYaw, 0, slopePitch);
+    pushBox(complexLimestone, x - nx, deckY + 0.48, z - nz, 1.52, 0.82, 0.44, '#f2e8d2', cwYaw, 0, slopePitch);
+  }
+
+  // Valley Temple at Harbor edge (X = 41..48, Z = -2..+5.5, Y = -2.4)
+  const vtY = FLOODPLAIN_Y;
+  // Stone platform terrace overlooking harbor
+  pushBox(complexLimestone, 44.2, vtY + 0.5, 1.8, 7.5, 1.1, 7.6, '#e0d1b4');
+  // Twin monumental battered pylons facing harbor
+  pushBox(complexLimestone, 46.2, vtY + 2.3, -0.5, 2.2, 3.6, 2.6, '#f0e4cd');
+  pushBox(complexLimestone, 46.2, vtY + 2.3, 4.1, 2.2, 3.6, 2.6, '#f0e4cd');
+  // Red granite doorway jambs & lintel
+  pushBox(graniteBlocks, 46.5, vtY + 2.1, 1.8, 1.4, 2.6, 1.8, '#c57766');
+  // Rear pillared hall
+  pushBox(complexLimestone, 42.2, vtY + 1.9, 1.8, 3.6, 2.8, 6.2, '#e5d8bd');
+  // Harbor landing steps from Valley Temple down to water
+  for (let s = 0; s < 4; s++) {
+    pushBox(complexLimestone, 48.2 + s * 0.55, vtY + 0.35 - s * 0.45, 1.8, 0.7, 0.5, 3.2, '#d6c6a7');
+  }
+}
+
+buildKhufuComplex();
+
+// ============================================================================
+// 11. STEPPED QUARRY WITH HALF-FREED BLOCKS & TOOL-SHARPENING FIRES
+// ============================================================================
+const quarryBlocks = [];
+const firePositions = [];
+
+function buildQuarry() {
+  // Quarry spans X = 4.5..24.5, Z = 13.5..28.5
+  // Half-freed limestone blocks still attached at their base, separated by cut channels
+  const spots = [
+    [8.2, 17.5, 2.2, 1.6, 2.2],
+    [11.5, 17.5, 2.1, 1.5, 2.1],
+    [14.8, 17.6, 2.3, 1.6, 2.0],
+    [18.2, 17.5, 2.0, 1.5, 2.2],
+    [9.4, 21.6, 2.3, 1.5, 2.1],
+    [13.0, 21.8, 2.2, 1.6, 2.3],
+    [16.8, 21.6, 2.1, 1.5, 2.0],
+    [20.2, 21.4, 2.2, 1.6, 2.1],
+    [11.2, 25.4, 2.0, 1.4, 2.0],
+    [15.4, 25.5, 2.2, 1.5, 2.0],
+  ];
+  for (let i = 0; i < spots.length; i++) {
+    const [bx, bz, sx, sy, sz] = spots[i];
+    const fy = surfaceHeightAt(bx, bz);
+    // Narrow base pedestal connecting block to bedrock (shows it is still attached at bottom!)
+    pushBox(quarryBlocks, bx, fy + 0.2, bz, sx * 0.62, 0.45, sz * 0.62, '#c8b48e');
+    // Main half-freed block above cut trenches
+    pushBox(quarryBlocks, bx, fy + 0.3 + sy * 0.5, bz, sx, sy, sz, '#dfd0b1');
+    // Tiny timber splitting wedges hammered into the top/side kerf
+    if (i % 2 === 0) {
+      pushBox(rampTimberBlocks, bx - sx * 0.42, fy + sy + 0.3, bz, 0.2, 0.35, 0.25, '#734b28');
+      pushBox(rampTimberBlocks, bx + sx * 0.42, fy + sy + 0.3, bz + 0.3, 0.2, 0.35, 0.25, '#734b28');
+    }
+  }
+
+  // Freed stacked blocks awaiting haulage on quarry rim (Z = 29.2)
+  for (let i = 0; i < 4; i++) {
+    const bx = 7.5 + i * 3.4;
+    const fy = surfaceHeightAt(bx, 29.2);
+    pushBox(quarryBlocks, bx, fy + 0.65, 29.2, 2.0, 1.3, 1.7, '#e4d6b8');
+  }
+
+  // Tool-sharpening firepits (1 in quarry, 1 at ramp west apron, 1 small brazier on top platform)
+  const fires = [
+    [21.6, surfaceHeightAt(21.6, 24.8), 24.8],
+    [-21.2, PLATEAU_Y, 31.8],
+    [PYR_CX + 5.2, pyrTopY, PYR_CZ + 4.8],
+  ];
+  const emberMat = new THREE.MeshStandardMaterial({
+    color: '#ff661a',
+    emissive: '#ff5500',
+    emissiveIntensity: 2.2,
+    roughness: 0.4,
+  });
+  for (const [fx, fy, fz] of fires) {
+    firePositions.push({ x: fx, y: fy, z: fz });
+    // Stone ring & charcoal bed
+    pushBox(quarryBlocks, fx, fy + 0.1, fz, 1.1, 0.22, 1.1, '#4a413b');
+    const em = new THREE.Mesh(new RoundedBoxGeometry(0.65, 0.22, 0.65, 1, 0.05), emberMat);
+    em.position.set(fx, fy + 0.22, fz);
+    scene.add(em);
+  }
+}
+
+buildQuarry();
+buildStaticInstancedFromList(complexLimestone, unitRoundedGeo, masonryMat, true, true);
+buildStaticInstancedFromList(complexAccent, unitRoundedGeo, rampMudMat, true, true);
+buildStaticInstancedFromList(graniteBlocks, unitRoundedGeo, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }), true, true);
+buildStaticInstancedFromList(quarryBlocks, unitRoundedGeo, coreStoneMat, true, true);
+
+// ============================================================================
+// 12. WORKERS' TOWN, BAKERIES, BREWERIES, GRANARIES, CATTLE PENS & RIVERBANK FLORA
+// ============================================================================
+const townMudBlocks = [];
+const townWoodBlocks = [];
+const floraTrunkBlocks = [];
+const floraLeafBlocks = []; // static reed bases & pen hay; swaying fronds & wheat are animated!
+const ovenSmokePositions = [];
+
+function buildMudbrickHouse(cx, cz, w, d, h, hasCanopy = false) {
+  const fy = surfaceHeightAt(cx, cz);
+  pushBox(townMudBlocks, cx, fy + h * 0.5, cz, w, h, d, '#b68c60');
+  // Slight recessed dark doorway
+  pushBox(townWoodBlocks, cx + w * 0.49, fy + h * 0.35, cz, 0.2, h * 0.62, d * 0.28, '#4a3524');
+  // Mud roof parapet rim
+  pushBox(townMudBlocks, cx, fy + h + 0.14, cz, w * 0.94, 0.22, d * 0.94, '#9b744d');
+  if (hasCanopy) {
+    pushBox(townWoodBlocks, cx, fy + h * 0.9, cz + d * 0.65, w * 0.85, 0.12, 1.3, '#c8b28c');
+    pushBox(townWoodBlocks, cx - w * 0.35, fy + h * 0.45, cz + d * 1.1, 0.15, h * 0.9, 0.15, '#6b4728');
+    pushBox(townWoodBlocks, cx + w * 0.35, fy + h * 0.45, cz + d * 1.1, 0.15, h * 0.9, 0.15, '#6b4728');
+  }
+}
+
+function buildWorkersTown() {
+  // Mud-brick workers' village in South-West floodplain (X = -48..-22, Z = 20..34)
+  const houses = [
+    [-46.5, 21.8, 4.8, 3.8, 2.1, true],
+    [-40.2, 21.8, 5.0, 3.6, 2.2, false],
+    [-33.8, 21.8, 4.6, 3.8, 2.0, true],
+    [-27.5, 22.0, 4.8, 3.5, 2.0, false],
+    [-46.2, 28.5, 4.6, 3.6, 2.1, false],
+    [-40.0, 28.8, 4.8, 3.8, 2.2, true],
+    [-33.5, 28.5, 5.2, 3.4, 2.0, false],
+    [-26.8, 28.8, 4.4, 3.6, 1.9, true],
+  ];
+  for (const [hx, hz, hw, hd, hh, cap] of houses) {
+    buildMudbrickHouse(hx, hz, hw, hd, hh, cap);
+  }
+
+  // Bakeries & Breweries compound (X = -38..-27, Z = 37..39.5) in sunlit foreground
+  const ovens = [
+    [-37.5, 37.6],
+    [-35.0, 38.0],
+    [-32.5, 37.6],
+    [-30.0, 38.0],
+    [-27.6, 37.6],
+  ];
+  for (const [ox, oz] of ovens) {
+    const fy = surfaceHeightAt(ox, oz);
+    pushBox(townMudBlocks, ox, fy + 0.65, oz, 1.7, 1.3, 1.7, '#b57b4e');
+    pushBox(townMudBlocks, ox, fy + 1.45, oz, 1.1, 0.65, 1.1, '#9e673e');
+    ovenSmokePositions.push({ x: ox, y: fy + 1.9, z: oz });
+  }
+  // Brewery mudbrick enclosure & ceramic beer vats
+  const brY = surfaceHeightAt(-36, 40.0);
+  pushBox(townMudBlocks, -35.8, brY + 0.55, 40.0, 6.2, 1.1, 2.2, '#be8f60');
+  for (let vx = -38.2; vx <= -33.4; vx += 1.1) {
+    pushBox(townWoodBlocks, vx, brY + 1.25, 40.0, 0.65, 0.7, 0.65, '#995234');
+  }
+
+  // Domed Granaries (walled silo compound at X = -25.5..-19.5, Z = 36.6..39.8)
+  const grY = surfaceHeightAt(-22.5, 38.2);
+  pushBox(townMudBlocks, -22.5, grY + 0.4, 38.2, 6.0, 0.8, 4.4, '#c49868');
+  const silos = [[-24.2, 37.2], [-21.8, 37.2], [-24.2, 39.2], [-21.8, 39.2], [-20.2, 38.2]];
+  for (const [sx, sz] of silos) {
+    pushBox(townMudBlocks, sx, grY + 1.4, sz, 1.55, 1.9, 1.55, '#d1a87a');
+    pushBox(townMudBlocks, sx, grY + 2.55, sz, 1.10, 0.7, 1.10, '#dbb688');
+    pushBox(townMudBlocks, sx, grY + 3.0, sz, 0.56, 0.35, 0.56, '#e5c69a');
+  }
+
+  // Cattle Pens (X = -18.5..-10.5, Z = 38.6..43.8) in sunlit foreground south of ramp!
+  const penY = surfaceHeightAt(-14.5, 41.2);
+  for (const zf of [38.6, 43.8]) {
+    pushBox(townWoodBlocks, -14.5, penY + 0.6, zf, 8.0, 0.16, 0.16, '#6e4a29');
+    pushBox(townWoodBlocks, -14.5, penY + 0.3, zf, 8.0, 0.16, 0.16, '#6e4a29');
+  }
+  for (const xf of [-18.5, -10.5]) {
+    pushBox(townWoodBlocks, xf, penY + 0.6, 41.2, 0.16, 0.16, 5.2, '#6e4a29');
+    pushBox(townWoodBlocks, xf, penY + 0.3, 41.2, 0.16, 0.16, 5.2, '#6e4a29');
+  }
+  for (let xf = -18.5; xf <= -10.5; xf += 1.6) {
+    pushBox(townWoodBlocks, xf, penY + 0.42, 38.6, 0.2, 0.85, 0.2, '#5c3c20');
+    pushBox(townWoodBlocks, xf, penY + 0.42, 43.8, 0.2, 0.85, 0.2, '#5c3c20');
+  }
+  // Hay trough & hay bales
+  pushBox(floraLeafBlocks, -12.2, penY + 0.35, 39.8, 1.8, 0.55, 0.8, '#d4b457');
+  pushBox(floraLeafBlocks, -16.8, penY + 0.35, 42.4, 1.4, 0.55, 0.9, '#cca94d');
+
+  // Cattle inside the pen (~12 spotted/brown/white voxel cattle)
+  const cattleCoords = [
+    [-17.2, 39.8, 0.3, '#7a4629'], [-15.4, 40.2, 1.2, '#ede6d8'],
+    [-13.6, 40.9, -0.5, '#59331e'], [-12.0, 41.8, 2.2, '#b37544'],
+    [-16.0, 42.1, -1.3, '#3b2518'], [-14.2, 42.6, 0.7, '#d9cbb4'],
+    [-12.5, 42.8, 1.8, '#874f2c'], [-17.4, 41.4, 0.1, '#a6683a'],
+    [-14.8, 39.6, -2.0, '#613821'], [-13.0, 39.5, 1.5, '#f2ede2'],
+    [-11.5, 40.6, -0.9, '#7a4629'], [-15.8, 41.1, 2.6, '#c49668'],
+  ];
+  for (const [cx, cz, ry, col] of cattleCoords) {
+    const cy = surfaceHeightAt(cx, cz);
+    pushBox(townWoodBlocks, cx, cy + 0.55, cz, 0.55, 0.52, 0.98, col, ry);
+    const hx = cx + Math.sin(ry) * 0.58;
+    const hz = cz + Math.cos(ry) * 0.58;
+    pushBox(townWoodBlocks, hx, cy + 0.72, hz, 0.38, 0.36, 0.42, col, ry);
+    pushBox(floraLeafBlocks, hx, cy + 0.94, hz, 0.52, 0.1, 0.1, '#ebe2cf', ry);
+  }
+
+  // East Dock Warehouse / Customs House near Harbor & Canal (X = 28..35, Z = 20..28)
+  buildMudbrickHouse(31.5, 25.5, 5.2, 4.2, 2.1, true);
+  buildMudbrickHouse(32.5, 19.5, 4.4, 3.8, 1.9, false);
+}
+
+buildWorkersTown();
+
+// ============================================================================
+// 13. DATE-PALM GROVES, EMMER WHEAT FIELDS & PAPYRUS REEDS (WITH WIND SWAY)
+// ============================================================================
+const animatedPalms = [];
+const animatedWheat = [];
+const animatedReeds = [];
+
+function buildFlora() {
+  // Clustered date-palm groves (leaving canal, harbor quay & crocodile mudbank open!)
+  const palmSpots = [
+    // South-west riverbank grove
+    [-51, 39], [-48, 42], [-45, 43], [-42, 41], [-34, 43], [-31, 41], [-27, 43],
+    // Town & west grove
+    [-51, 20], [-50, 26], [-49, 32], [-47, 36], [-21, 24], [-21, 30],
+    // East bank grove around Valley Temple & North-East floodplain
+    [35, -6], [41, -11], [45, -15], [47, -19], [44, -24], [39, -22], [35, -28],
+    [48, -9], [47, -2], [42, -31], [37, -14],
+    // Harbor-south & South-east palm cluster (leaving X=20..27 Z=42..47 open for croco!)
+    [48, 33], [46, 37], [43, 41], [39, 43], [35, 42], [16, 42], [11, 43],
+    // A couple near West cattle/fields
+    [-6, 42], [-2, 43], [32, 39], [36, 39],
+  ];
+
+  for (let i = 0; i < palmSpots.length; i++) {
+    const [px, pz] = palmSpots[i];
+    const p = getIslandProfile(px, pz);
+    if (!p.inside || p.isWater) continue;
+    const py = p.surfaceY;
+    const h = 4.2 + hash2(px, pz) * 2.2;
+    const leanAng = hash2(px + 3, pz) * Math.PI * 2;
+    const leanAmt = 0.4 + hash2(px, pz + 7) * 0.65;
+    const segs = 6;
+    let topX = px, topZ = pz, topY = py;
+    for (let s = 0; s < segs; s++) {
+      const u = (s + 0.5) / segs;
+      const sx = px + Math.cos(leanAng) * leanAmt * u * u;
+      const sz = pz + Math.sin(leanAng) * leanAmt * u * u;
+      const sy = py + u * h;
+      const w = lerp(0.46, 0.28, u);
+      pushBox(floraTrunkBlocks, sx, sy, sz, w, h / segs * 1.15, w, s % 2 === 0 ? '#785233' : '#654327');
+      if (s === segs - 1) {
+        topX = sx; topZ = sz; topY = py + h;
+      }
+    }
+    animatedPalms.push({
+      x: topX, y: topY, z: topZ,
+      phase: hash2(px * 2, pz * 3) * Math.PI * 2,
+      scale: lerp(0.85, 1.2, hash2(px, pz)),
+    });
+  }
+
+  // Emmer Wheat Fields (irrigated mud-diked green-gold fields along South riverbank & East bank)
+  const wheatPatches = [
+    { x0: -43, x1: -28, z0: 40.5, z1: 43.4 },
+    { x0: -6, x1: 14, z0: 39.2, z1: 44.0 },
+    { x0: 29, x1: 40, z0: 39.5, z1: 44.6 },
+    { x0: 32, x1: 36.8, z0: -26, z1: -11 },
+  ];
+  for (const patch of wheatPatches) {
+    for (let x = patch.x0; x <= patch.x1; x += 1.2) {
+      for (const dz of [patch.z0, patch.z1]) {
+        const pd = getIslandProfile(x, dz);
+        if (pd.inside && !pd.isWater) {
+          pushBox(townMudBlocks, x, pd.surfaceY + 0.1, dz, 1.25, 0.25, 0.35, '#7e6346');
+        }
+      }
+    }
+
+    for (let x = patch.x0 + 0.6; x <= patch.x1 - 0.6; x += 0.85) {
+      for (let z = patch.z0 + 0.6; z <= patch.z1 - 0.6; z += 0.85) {
+        const p = getIslandProfile(x, z);
+        if (!p.inside || p.isWater) continue;
+        const jx = (hash2(x * 3, z * 3) - 0.5) * 0.35;
+        const jz = (hash2(x * 5, z * 2) - 0.5) * 0.35;
+        const h = 0.65 + hash2(x, z) * 0.45;
+        const isGold = hash2(x * 7, z * 7) > 0.35;
+        animatedWheat.push({
+          x: x + jx, y: p.surfaceY, z: z + jz, h,
+          col: isGold ? '#8ea842' : '#5e8c3a',
+          headCol: isGold ? '#d4b84e' : '#96b348',
+          phase: (x + z) * 0.4,
+        });
+      }
+    }
+  }
+
+  // Dense Papyrus Reed clumps strictly along shallow waterline margins (never floating in deep water!)
+  const addReedCluster = (cx, cz, count) => {
+    for (let i = 0; i < count; i++) {
+      const ang = hash2(cx + i, cz) * Math.PI * 2;
+      const rad = hash2(cx, cz + i * 2) * 0.85;
+      const rx = cx + Math.cos(ang) * rad;
+      const rz = cz + Math.sin(ang) * rad;
+      const p = getIslandProfile(rx, rz);
+      if (!p.inside || p.isWater) continue;
+      animatedReeds.push({
+        x: rx, y: p.surfaceY - 0.05, z: rz,
+        h: 1.25 + hash2(rx, rz) * 0.85,
+        phase: hash2(rx * 3, rz * 3) * Math.PI * 2,
+      });
+    }
+  };
+
+  for (let x = -50; x <= 44; x += 2.6) {
+    if (x > -13.5 && x < 26.5) continue; // keep waterfall lip & hero crocodile bank open!
+    const shoreZ = 46.6 + 0.85 * Math.sin(x * 0.095) + 0.45 * Math.cos(x * 0.21);
+    addReedCluster(x, shoreZ - 0.8, 7);
+  }
+  for (let z = -34; z <= 42; z += 3.2) {
+    const eastX = 51.0 + 0.8 * Math.sin(z * 0.11);
+    addReedCluster(eastX - 0.8, z, 6);
+  }
+}
+
+buildFlora();
+
+buildStaticInstancedFromList(townMudBlocks, unitRoundedGeo, rampMudMat, true, true);
+buildStaticInstancedFromList(townWoodBlocks, unitRoundedGeo, timberMat, true, true);
+buildStaticInstancedFromList(floraTrunkBlocks, unitRoundedGeo, timberMat, true, true);
+buildStaticInstancedFromList(floraLeafBlocks, unitRoundedGeo, new THREE.MeshStandardMaterial({ roughness: 0.88 }), true, true);
+
+// Animated palm fronds (6 fronds + 2 date clusters per palm)
+const palmFrondPool = createVoxelPool(
+  unitRoundedGeo,
+  new THREE.MeshStandardMaterial({ roughness: 0.72 }),
+  animatedPalms.length * 14,
+  true, true
+);
+// Animated wheat stalks & heads
+const wheatPool = createVoxelPool(
+  unitBoxGeo,
+  new THREE.MeshStandardMaterial({ roughness: 0.85 }),
+  animatedWheat.length * 2,
+  false, true
+);
+// Animated papyrus reeds (stalk + umbel tuft)
+const reedPool = createVoxelPool(
+  unitBoxGeo,
+  new THREE.MeshStandardMaterial({ roughness: 0.78 }),
+  animatedReeds.length * 2,
+  false, true
+);
+
+// ============================================================================
+// 14. NILE FLOODWATER, BROAD WATERFALL, HAZE, SMOKE, DUST & STONE CHIPS
+// ============================================================================
+const waterUniforms = {
+  uTime: { value: 0 },
+  uSunDir: { value: sunDir.clone() },
+};
+
+function buildNileWaterSurface() {
+  // Build custom geometry covering only inside-island water cells at Y = WATER_Y
+  const STEP = 1.0;
+  const minX = -65, maxX = 65;
+  const minZ = 4, maxZ = 58;
+  const cols = Math.floor((maxX - minX) / STEP);
+  const rows = Math.floor((maxZ - minZ) / STEP);
+
+  const positions = [];
+  const uvs = [];
+  const shoreDists = [];
+  const indices = [];
+  const vertMap = new Int32Array((cols + 1) * (rows + 1)).fill(-1);
+
+  const isWaterCell = (x, z) => {
+    const p = getIslandProfile(x, z);
+    return p.inside && p.isWater;
+  };
+
+  for (let iz = 0; iz < rows; iz++) {
+    for (let ix = 0; ix < cols; ix++) {
+      const cx = minX + (ix + 0.5) * STEP;
+      const cz = minZ + (iz + 0.5) * STEP;
+      if (!isWaterCell(cx, cz)) continue;
+
+      const corners = [
+        [ix, iz],
+        [ix + 1, iz],
+        [ix + 1, iz + 1],
+        [ix, iz + 1],
+      ];
+      const cIdx = [];
+      for (const [vx, vz] of corners) {
+        const key = vz * (cols + 1) + vx;
+        if (vertMap[key] === -1) {
+          const wx = minX + vx * STEP;
+          const wz = minZ + vz * STEP;
+          // Approximate shore proximity
+          let nearLand = 0;
+          for (const [ox, oz] of [[-1.1, 0], [1.1, 0], [0, -1.1], [0, 1.1]]) {
+            if (!isWaterCell(wx + ox, wz + oz)) nearLand += 0.25;
+          }
+          vertMap[key] = positions.length / 3;
+          positions.push(wx, WATER_Y, wz);
+          uvs.push(wx * 0.08, wz * 0.08);
+          shoreDists.push(nearLand);
+        }
+        cIdx.push(vertMap[key]);
+      }
+      indices.push(cIdx[0], cIdx[2], cIdx[1], cIdx[0], cIdx[3], cIdx[2]);
+    }
+  }
+
+  // Also add East Nile north of Z=4 (from Z=-48..5, X=50..64)
+  const eMinX = 49, eMaxX = 65, eMinZ = -48, eMaxZ = 5;
+  const eCols = Math.floor((eMaxX - eMinX) / STEP);
+  const eRows = Math.floor((eMaxZ - eMinZ) / STEP);
+  const eMap = new Int32Array((eCols + 1) * (eRows + 1)).fill(-1);
+  for (let iz = 0; iz < eRows; iz++) {
+    for (let ix = 0; ix < eCols; ix++) {
+      const cx = eMinX + (ix + 0.5) * STEP;
+      const cz = eMinZ + (iz + 0.5) * STEP;
+      if (!isWaterCell(cx, cz)) continue;
+      const corners = [[ix, iz], [ix + 1, iz], [ix + 1, iz + 1], [ix, iz + 1]];
+      const cIdx = [];
+      for (const [vx, vz] of corners) {
+        const key = vz * (eCols + 1) + vx;
+        if (eMap[key] === -1) {
+          const wx = eMinX + vx * STEP;
+          const wz = eMinZ + vz * STEP;
+          let nearLand = 0;
+          for (const [ox, oz] of [[-1.1, 0], [1.1, 0], [0, -1.1], [0, 1.1]]) {
+            if (!isWaterCell(wx + ox, wz + oz)) nearLand += 0.25;
+          }
+          eMap[key] = positions.length / 3;
+          positions.push(wx, WATER_Y, wz);
+          uvs.push(wx * 0.08, wz * 0.08);
+          shoreDists.push(nearLand);
+        }
+        cIdx.push(eMap[key]);
+      }
+      indices.push(cIdx[0], cIdx[2], cIdx[1], cIdx[0], cIdx[3], cIdx[2]);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('aShore', new THREE.Float32BufferAttribute(shoreDists, 1));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    uniforms: waterUniforms,
+    vertexShader: /* glsl */`
+      attribute float aShore;
+      varying vec3 vWorldPos;
+      varying float vShore;
+      uniform float uTime;
+      void main() {
+        vec3 p = position;
+        // Subtle animated flood ripples
+        float w = sin(p.x * 0.65 - uTime * 2.1 + p.z * 0.25) * 0.055
+                + cos(p.z * 0.75 + uTime * 1.7) * 0.04;
+        p.y += w * (1.0 - aShore * 0.5);
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vShore = aShore;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec3 vWorldPos;
+      varying float vShore;
+      uniform float uTime;
+      uniform vec3 uSunDir;
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        // Linear-space flooded Nile green-brown silt palette (processed through ACES + sRGB)
+        vec3 deepNile = vec3(0.018, 0.044, 0.018);
+        vec3 midNile  = vec3(0.046, 0.072, 0.026);
+        vec3 siltEdge = vec3(0.115, 0.085, 0.032);
+
+        // Flow pattern westward toward waterfall
+        float flow = sin(p.x * 0.55 + uTime * 1.9 + sin(p.y * 0.35) * 1.5)
+                   + cos(p.y * 0.65 - uTime * 1.4 + p.x * 0.2);
+        float siltBand = smoothstep(-1.4, 1.4, flow);
+        vec3 baseCol = mix(deepNile, midNile, siltBand);
+        baseCol = mix(baseCol, siltEdge, clamp(vShore * 0.88, 0.0, 0.80));
+
+        // Perturbed normal for crisp morning sun glints
+        float nx = cos(p.x * 1.8 + uTime * 2.5) * 0.14 + sin(p.y * 2.3 - uTime * 2.0) * 0.09;
+        float nz = sin(p.y * 1.9 - uTime * 2.2) * 0.14 + cos(p.x * 2.1 + uTime * 1.8) * 0.09;
+        vec3 N = normalize(vec3(nx, 1.0, nz));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+        vec3 H = normalize(L + V);
+
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        vec3 skyRef = mix(vec3(0.14, 0.28, 0.46), vec3(0.55, 0.36, 0.18), 0.45);
+        vec3 col = mix(baseCol, skyRef, fresnel * 0.38);
+
+        // Specular sun sparkle
+        float spec = pow(max(dot(N, H), 0.0), 68.0);
+        col += vec3(0.95, 0.78, 0.45) * spec * 1.4;
+
+        // Crocodile splash & wake rings near (X=24.0, Z=47.4)
+        float crocoDist = length(p - vec2(24.0, 47.4));
+        float wake = sin(crocoDist * 4.5 - uTime * 5.0) * exp(-crocoDist * 0.38);
+        col += vec3(0.28, 0.28, 0.22) * max(wake, 0.0) * 0.65;
+
+        // Waterfall lip white foam
+        float lipFoam = smoothstep(50.8, 54.6, p.y) * smoothstep(-13.5, -8.5, p.x) * (1.0 - smoothstep(16.5, 21.5, p.x));
+        float foamNoise = 0.5 + 0.5 * sin(p.x * 2.4 + uTime * 4.0);
+        col = mix(col, vec3(0.68, 0.72, 0.70), lipFoam * (0.62 + 0.32 * foamNoise));
+
+        // Shoreline gentle froth
+        float edgeFoam = smoothstep(0.35, 0.85, vShore) * (0.4 + 0.4 * sin(p.x * 1.5 + p.y * 1.5 - uTime * 2.5));
+        col = mix(col, vec3(0.45, 0.44, 0.34), edgeFoam * 0.32);
+
+        gl_FragColor = vec4(col, 0.96);
+      }
+    `,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.userData.noAO = true;
+  scene.add(mesh);
+}
+
+buildNileWaterSurface();
+
+// Broad Waterfall Curtain spilling off the South rim (X = -12..+20, Z ~ 55.4)
+function buildWaterfallCurtain() {
+  const wfGeo = new THREE.PlaneGeometry(32.5, 31.0, 32, 24);
+  const pos = wfGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i); // +15.5 (top) to -15.5 (bottom)
+    const u = (15.5 - y) / 31.0; // 0 at lip -> 1 at bottom
+    const zPush = Math.sin(Math.min(u * 3.2, Math.PI * 0.5)) * 2.6;
+    pos.setZ(i, zPush);
+  }
+  wfGeo.computeVertexNormals();
+
+  const wfMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: waterUniforms,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      varying vec3 vWp;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWp = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      varying vec3 vWp;
+      uniform float uTime;
+      void main() {
+        float flow1 = sin(vUv.x * 38.0 + sin(vUv.y * 8.0 + uTime * 3.5)) * 0.5 + 0.5;
+        float flow2 = sin(vUv.x * 74.0 - uTime * 1.2 + vUv.y * 22.0 + uTime * 6.5) * 0.5 + 0.5;
+        float streak = smoothstep(0.22, 0.90, flow1 * 0.55 + flow2 * 0.55);
+
+        vec3 waterCol = mix(vec3(0.20, 0.34, 0.32), vec3(0.86, 0.89, 0.88), streak);
+        waterCol = mix(waterCol, vec3(0.95, 0.84, 0.68), 0.18);
+
+        float alpha = smoothstep(0.02, 0.32, vUv.y) * smoothstep(1.0, 0.96, vUv.y) * (0.50 + 0.45 * streak);
+        alpha += smoothstep(0.86, 1.0, vUv.y) * 0.42;
+        gl_FragColor = vec4(waterCol, clamp(alpha, 0.0, 0.92));
+      }
+    `,
+  });
+  const wfMesh = new THREE.Mesh(wfGeo, wfMat);
+  wfMesh.position.set(4.0, WATER_Y - 15.2, 55.4);
+  wfMesh.userData.noAO = true;
+  scene.add(wfMesh);
+
+  // Smooth horizontal frothy spillway crest bridge seamlessly covering cliff rim (Z = 52.6..55.6)
+  const lipGeo = new THREE.PlaneGeometry(32.5, 3.2);
+  lipGeo.rotateX(-Math.PI / 2);
+  const lipMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: waterUniforms,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      uniform float uTime;
+      void main() {
+        float streak = sin(vUv.x * 46.0 + sin(vUv.y * 6.0 - uTime * 4.5)) * 0.5 + 0.5;
+        vec3 col = mix(vec3(0.32, 0.44, 0.40), vec3(0.90, 0.92, 0.90), smoothstep(0.25, 0.85, streak));
+        float a = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.85, vUv.y) * 0.85 + (1.0 - vUv.y) * 0.2;
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.95));
+      }
+    `,
+  });
+  const lipMesh = new THREE.Mesh(lipGeo, lipMat);
+  lipMesh.position.set(4.0, WATER_Y + 0.04, 54.0);
+  lipMesh.userData.noAO = true;
+  scene.add(lipMesh);
+}
+
+buildWaterfallCurtain();
+
+// Procedural soft radial texture for waterfall mist (replaces blocky mist boxes!)
+function createSoftMistTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+  g.addColorStop(0.0, 'rgba(255, 248, 236, 0.85)');
+  g.addColorStop(0.45, 'rgba(246, 238, 226, 0.42)');
+  g.addColorStop(1.0, 'rgba(240, 230, 215, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Waterfall plunging voxel droplets & soft billowing mist cloud
+const wfDropCount = 380;
+const wfDropPool = createVoxelPool(
+  unitBoxGeo,
+  new THREE.MeshStandardMaterial({
+    color: '#e6f5f2',
+    emissive: '#cce5e0',
+    emissiveIntensity: 0.22,
+    roughness: 0.2,
+    transparent: true,
+    opacity: 0.82,
+  }),
+  wfDropCount,
+  false, false
+);
+wfDropPool.userData.noAO = true;
+
+const wfDropData = Array.from({ length: wfDropCount }, (_, i) => ({
+  x: -11.5 + hash2(i, 1) * 31.0,
+  phase: hash2(i, 2),
+  speed: 0.38 + hash2(i, 3) * 0.24,
+  size: 0.24 + hash2(i, 4) * 0.38,
+  zOff: (hash2(i, 5) - 0.5) * 1.2,
+}));
+
+const wfMistCount = 150;
+const wfMistGeo = new THREE.BufferGeometry();
+const wfMistPos = new Float32Array(wfMistCount * 3);
+wfMistGeo.setAttribute('position', new THREE.BufferAttribute(wfMistPos, 3));
+const wfMistPoints = new THREE.Points(
+  wfMistGeo,
+  new THREE.PointsMaterial({
+    map: createSoftMistTexture(),
+    color: '#fff6ea',
+    size: 16.5,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+    sizeAttenuation: true,
+  })
+);
+wfMistPoints.userData.noAO = true;
+wfMistPoints.frustumCulled = false;
+scene.add(wfMistPoints);
+const wfMistData = Array.from({ length: wfMistCount }, (_, i) => ({
+  x: -12.5 + hash2(i, 11) * 33.5,
+  yOff: hash2(i, 12) * 17,
+  phase: hash2(i, 13),
+  speed: 0.22 + hash2(i, 14) * 0.16,
+}));
+
+// Morning River Haze sheets hovering over the Nile & Canal
+function buildRiverHaze() {
+  const hazeGeo = new THREE.PlaneGeometry(1, 1);
+  hazeGeo.rotateX(-Math.PI / 2);
+  const hazeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: waterUniforms,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      uniform float uTime;
+      void main() {
+        vec2 c = vUv - 0.5;
+        float r = smoothstep(0.5, 0.08, length(c));
+        float w = 0.5 + 0.5 * sin(vUv.x * 12.0 + uTime * 0.45) * cos(vUv.y * 10.0 - uTime * 0.35);
+        float a = r * (0.06 + 0.05 * w);
+        gl_FragColor = vec4(0.68, 0.54, 0.36, a);
+      }
+    `,
+  });
+  const hazePlacements = [
+    [-25, -2.5, 50, 44, 18],
+    [15, -2.4, 50, 48, 18],
+    [52, -2.3, 18, 26, 46],
+    [45, -2.4, -18, 24, 34],
+    [25, -2.6, 35, 32, 12],
+  ];
+  for (const [hx, hy, hz, sx, sz] of hazePlacements) {
+    const hm = new THREE.Mesh(hazeGeo, hazeMat);
+    hm.position.set(hx, hy, hz);
+    hm.scale.set(sx, 1, sz);
+    hm.userData.noAO = true;
+    scene.add(hm);
+  }
+}
+buildRiverHaze();
+
+// Airborne golden morning dust motes (constrained strictly above the island plateau/river)
+const dustMoteCount = 300;
+const dustMoteGeo = new THREE.BufferGeometry();
+const dustMotePos = new Float32Array(dustMoteCount * 3);
+const dustMoteBase = [];
+for (let i = 0; dustMoteBase.length < dustMoteCount; i++) {
+  const x = (hash2(i, 21) - 0.5) * 96;
+  const z = (hash2(i, 23) - 0.5) * 82;
+  if (islandContourRadius(x, z) >= 0.86) continue;
+  dustMoteBase.push({
+    x,
+    y: 2.0 + hash2(i, 22) * 22.0,
+    z,
+    vx: -0.45 - hash2(i, 24) * 0.35,
+    vy: 0.12 + hash2(i, 25) * 0.22,
+    phase: hash2(i, 26) * Math.PI * 2,
+  });
+}
+dustMoteGeo.setAttribute('position', new THREE.BufferAttribute(dustMotePos, 3));
+const dustMotes = new THREE.Points(
+  dustMoteGeo,
+  new THREE.PointsMaterial({
+    color: '#ffe3a8',
+    size: 0.42,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+  })
+);
+dustMotes.userData.noAO = true;
+scene.add(dustMotes);
+
+// Smoke puffs (ovens + tool fires), Work Dust puffs (lever teams & sledges), Flying Stone Chips
+const smokePool = createVoxelPool(
+  fineRoundedGeo,
+  new THREE.MeshStandardMaterial({
+    color: '#ece6dd',
+    roughness: 1.0,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  }),
+  120,
+  false, false
+);
+smokePool.userData.noAO = true;
+
+const smokeSources = [
+  ...ovenSmokePositions.map((p, i) => ({ ...p, rate: 0.28 + i * 0.02, spread: 0.9, height: 10.5 })),
+  ...firePositions.map((p, i) => ({ ...p, rate: 0.34 + i * 0.03, spread: 0.7, height: 8.5 })),
+];
+
+const workDustPool = createVoxelPool(
+  fineRoundedGeo,
+  new THREE.MeshStandardMaterial({
+    color: '#e8d7b8',
+    roughness: 1.0,
+    transparent: true,
+    opacity: 0.44,
+    depthWrite: false,
+  }),
+  64,
+  false, false
+);
+workDustPool.userData.noAO = true;
+
+const chipPool = createVoxelPool(
+  unitBoxGeo,
+  new THREE.MeshStandardMaterial({ color: '#f7efe0', roughness: 0.5 }),
+  120,
+  true, false
+);
+
+// ============================================================================
+// 15. HERO WORK: SUPPLY RAMP SLEDGES, ROPES, WATER POURERS, CLAPPERS & WORKERS
+// ============================================================================
+// Shared instanced pools for ~360 tiny voxel people (~1.42 units tall -> ~3-4 voxels!)
+const MAX_PEOPLE = 420;
+const legMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+const kiltMat = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+const torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+const headMat = new THREE.MeshStandardMaterial({ roughness: 0.78 });
+const propWoodMat = new THREE.MeshStandardMaterial({ color: '#6b4728', roughness: 0.82 });
+const propGoldMat = new THREE.MeshStandardMaterial({ color: '#d8b468', roughness: 0.6 });
+
+const pLeftLeg = createVoxelPool(unitRoundedGeo, legMat, MAX_PEOPLE, true, true);
+const pRightLeg = createVoxelPool(unitRoundedGeo, legMat, MAX_PEOPLE, true, true);
+const pKilt = createVoxelPool(unitRoundedGeo, kiltMat, MAX_PEOPLE, true, true);
+const pTorso = createVoxelPool(unitRoundedGeo, torsoMat, MAX_PEOPLE, true, true);
+const pHead = createVoxelPool(unitRoundedGeo, headMat, MAX_PEOPLE, true, true);
+const pHair = createVoxelPool(unitRoundedGeo, headMat, MAX_PEOPLE, true, true);
+const pLeftArm = createVoxelPool(unitRoundedGeo, legMat, MAX_PEOPLE, true, true);
+const pRightArm = createVoxelPool(unitRoundedGeo, legMat, MAX_PEOPLE, true, true);
+
+// Props attached to workers (staffs, chisels/hammers, shoulder water jars, papyrus boards, lever poles)
+const propStaffPool = createVoxelPool(unitBoxGeo, propWoodMat, 60, true, false);
+const propJarPool = createVoxelPool(unitRoundedGeo, new THREE.MeshStandardMaterial({ color: '#b56743', roughness: 0.65 }), 50, true, false);
+const propToolPool = createVoxelPool(unitBoxGeo, new THREE.MeshStandardMaterial({ color: '#c88048', metalness: 0.5, roughness: 0.4 }), 100, true, false);
+const propPapyrusPool = createVoxelPool(unitBoxGeo, new THREE.MeshStandardMaterial({ color: '#ede2be', roughness: 0.8 }), 24, true, false);
+const propLeverPool = createVoxelPool(unitBoxGeo, propWoodMat, 24, true, true);
+
+// Dynamic sledges, hauled blocks, pulling ropes & poured water droplets
+const sledgeWoodPool = createVoxelPool(unitRoundedGeo, propWoodMat, 32, true, true);
+const sledgeStonePool = createVoxelPool(unitRoundedGeo, coreStoneMat, 12, true, true);
+const ropePool = createVoxelPool(unitBoxGeo, new THREE.MeshStandardMaterial({ color: '#dcc084', roughness: 0.85 }), 32, false, true);
+const pourDropPool = createVoxelPool(
+  unitBoxGeo,
+  new THREE.MeshStandardMaterial({ color: '#cdebf2', emissive: '#9fd5e3', emissiveIntensity: 0.2, roughness: 0.2 }),
+  48,
+  false, false
+);
+
+// Helper to write one person into the shared pools
+function emitPerson(idx, propCounters, x, y, z, yaw, opts = {}) {
+  const {
+    stride = 0,
+    lean = 0,
+    lArmX = 0, lArmZ = 0.12,
+    rArmX = 0, rArmZ = -0.12,
+    skin = '#b56a43',
+    kilt = '#f2ece0',
+    hair = '#1e1916',
+    scale = 1.0,
+    prop = null, // 'staff' | 'jar' | 'chisel' | 'dolerite' | 'papyrus' | 'lever'
+    leverTilt = 0,
+  } = opts;
+
+  const s = scale;
+  const sinY = Math.sin(yaw);
+  const cosY = Math.cos(yaw);
+  const toWorld = (lx, ly, lz) => [
+    x + lx * cosY + lz * sinY,
+    y + ly * s,
+    z - lx * sinY + lz * cosY,
+  ];
+
+  const writePart = (pool, px, py, pz, sx, sy, sz, rx, ry, rz, col) => {
+    _euler.set(rx, ry, rz, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(px, py, pz);
+    _scale.set(sx * s, sy * s, sz * s);
+    _mat4.compose(_pos, _quat, _scale);
+    pool.setMatrixAt(idx, _mat4);
+    _color.set(col);
+    pool.setColorAt(idx, _color);
+  };
+
+  // Legs (animated stride)
+  let [wx, wy, wz] = toWorld(-0.11 * s, 0.25, Math.sin(stride) * 0.08 * s);
+  writePart(pLeftLeg, wx, wy, wz, 0.16, 0.48, 0.17, stride * 0.8, yaw, 0, skin);
+
+  [wx, wy, wz] = toWorld(0.11 * s, 0.25, -Math.sin(stride) * 0.08 * s);
+  writePart(pRightLeg, wx, wy, wz, 0.16, 0.48, 0.17, -stride * 0.8, yaw, 0, skin);
+
+  // White linen kilt
+  [wx, wy, wz] = toWorld(0, 0.56, 0);
+  writePart(pKilt, wx, wy, wz, 0.40, 0.30, 0.26, lean * 0.4, yaw, 0, kilt);
+
+  // Torso
+  [wx, wy, wz] = toWorld(0, 0.86, Math.sin(lean) * 0.14 * s);
+  writePart(pTorso, wx, wy, wz, 0.42, 0.40, 0.25, lean, yaw, 0, opts.tunic || skin);
+
+  // Head + black hair/wig
+  [wx, wy, wz] = toWorld(0, 1.21, Math.sin(lean) * 0.28 * s);
+  writePart(pHead, wx, wy, wz, 0.30, 0.30, 0.28, lean * 0.5, yaw, 0, skin);
+
+  [wx, wy, wz] = toWorld(0, 1.33, Math.sin(lean) * 0.26 * s - 0.02 * s);
+  writePart(pHair, wx, wy, wz, 0.33, 0.14, 0.31, lean * 0.5, yaw, 0, hair);
+
+  // Arms
+  [wx, wy, wz] = toWorld(-0.28 * s, 0.88, Math.sin(lean) * 0.16 * s);
+  writePart(pLeftArm, wx, wy, wz, 0.13, 0.38, 0.14, lArmX + lean, yaw, lArmZ, skin);
+
+  [wx, wy, wz] = toWorld(0.28 * s, 0.88, Math.sin(lean) * 0.16 * s);
+  writePart(pRightArm, wx, wy, wz, 0.13, 0.38, 0.14, rArmX + lean, yaw, rArmZ, skin);
+
+  // Props
+  if (prop === 'staff') {
+    const si = propCounters.staff++;
+    [wx, wy, wz] = toWorld(0.32 * s, 0.78, 0.18 * s);
+    _euler.set(0.08, yaw, 0, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(wx, wy, wz);
+    _scale.set(0.07 * s, 1.52 * s, 0.07 * s);
+    _mat4.compose(_pos, _quat, _scale);
+    propStaffPool.setMatrixAt(si, _mat4);
+  } else if (prop === 'jar') {
+    const ji = propCounters.jar++;
+    [wx, wy, wz] = toWorld(0.25 * s, 1.18, 0.04 * s);
+    _euler.set(0.15, yaw, 0, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(wx, wy, wz);
+    _scale.set(0.28 * s, 0.38 * s, 0.28 * s);
+    _mat4.compose(_pos, _quat, _scale);
+    propJarPool.setMatrixAt(ji, _mat4);
+  } else if (prop === 'chisel' || prop === 'dolerite') {
+    const ti = propCounters.tool++;
+    [wx, wy, wz] = toWorld(0.24 * s, 0.86, 0.32 * s);
+    _euler.set(rArmX + 0.5, yaw, 0, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(wx, wy, wz);
+    if (prop === 'chisel') {
+      _scale.set(0.09 * s, 0.28 * s, 0.09 * s);
+      _color.set('#d4844a');
+    } else {
+      _scale.set(0.24 * s, 0.24 * s, 0.24 * s);
+      _color.set('#474548'); // dark dolerite pounding ball
+    }
+    _mat4.compose(_pos, _quat, _scale);
+    propToolPool.setMatrixAt(ti, _mat4);
+    propToolPool.setColorAt(ti, _color);
+  } else if (prop === 'papyrus') {
+    const pi = propCounters.papyrus++;
+    [wx, wy, wz] = toWorld(0.0, 0.82, 0.32 * s);
+    _euler.set(-0.65, yaw, 0, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(wx, wy, wz);
+    _scale.set(0.36 * s, 0.28 * s, 0.06 * s);
+    _mat4.compose(_pos, _quat, _scale);
+    propPapyrusPool.setMatrixAt(pi, _mat4);
+  } else if (prop === 'lever') {
+    const li = propCounters.lever++;
+    [wx, wy, wz] = toWorld(0.0, 0.65, 0.72 * s);
+    _euler.set(0.75 + leverTilt, yaw, 0, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(wx, wy, wz);
+    _scale.set(0.11 * s, 1.95 * s, 0.11 * s);
+    _mat4.compose(_pos, _quat, _scale);
+    propLeverPool.setMatrixAt(li, _mat4);
+  }
+}
+
+// Ramp coordinates helper
+const RAMP_X = -14.5;
+const RAMP_Z_BOT = 30.8;
+const RAMP_Z_TOP = PYR_CZ + TOP_PLAT_HALF + 0.8; // -2.0
+const RAMP_PITCH = Math.atan2(pyrTopY - PYR_BASE_Y, RAMP_Z_BOT - RAMP_Z_TOP);
+
+function getRampPos(u, xOff = 0) {
+  return {
+    x: RAMP_X + xOff,
+    y: lerp(PYR_BASE_Y, pyrTopY, u) + 0.05,
+    z: lerp(RAMP_Z_BOT, RAMP_Z_TOP, u),
+  };
+}
+
+// ============================================================================
+// 16. ANIMALS: OX TEAMS, DONKEYS, IBISES, EGRETS, CROCODILES, CIRCLING KITES
+// ============================================================================
+const oxPool = createVoxelPool(unitRoundedGeo, new THREE.MeshStandardMaterial({ roughness: 0.85 }), 40, true, true);
+const donkeyPool = createVoxelPool(unitRoundedGeo, new THREE.MeshStandardMaterial({ roughness: 0.88 }), 70, true, true);
+const birdPool = createVoxelPool(unitRoundedGeo, new THREE.MeshStandardMaterial({ roughness: 0.75 }), 160, true, false);
+const crocPool = createVoxelPool(unitRoundedGeo, new THREE.MeshStandardMaterial({ roughness: 0.72 }), 36, true, true);
+
+// Static donkey & walking paths
+const donkeyPaths = [
+  { p0: [-36, 33], p1: [-20, 32], speed: 0.085, phase: 0.1 },
+  { p0: [-34, 27], p1: [-18, 30], speed: 0.075, phase: 0.5 },
+  { p0: [-28, 37], p1: [-10, 34], speed: 0.080, phase: 0.8 },
+  { p0: [-43, 33], p1: [-30, 36], speed: 0.070, phase: 0.3 },
+  { p0: [24, 30],  p1: [8, 32],   speed: 0.078, phase: 0.2 },
+  { p0: [31, 22],  p1: [18, 25],  speed: 0.068, phase: 0.6 },
+  { p0: [36, 12],  p1: [27, 16],  speed: 0.074, phase: 0.9 },
+  { p0: [-32, 16], p1: [-20, 26], speed: 0.072, phase: 0.4 },
+  { p0: [-44, 28], p1: [-34, 41], speed: 0.066, phase: 0.7 },
+  { p0: [28, 39],  p1: [12, 39],  speed: 0.075, phase: 0.15 },
+];
+
+// Water carrier cyclic paths (from canal/river to town, quarry & ramp foot)
+const waterCarrierPaths = [
+  { p0: [34, 31],  p1: [20, 22],  phase: 0.05 },
+  { p0: [34, 31],  p1: [20, 22],  phase: 0.55 },
+  { p0: [18, 31],  p1: [11, 20],  phase: 0.25 },
+  { p0: [12, 31],  p1: [-11, 32], phase: 0.40 },
+  { p0: [8, 31],   p1: [-13, 30], phase: 0.85 },
+  { p0: [-24, 43], p1: [-36, 34], phase: 0.15 },
+  { p0: [-24, 43], p1: [-36, 34], phase: 0.65 },
+  { p0: [-38, 44], p1: [-43, 30], phase: 0.32 },
+  { p0: [-38, 44], p1: [-43, 30], phase: 0.82 },
+  { p0: [-10, 43], p1: [-15, 31], phase: 0.50 },
+  { p0: [36, 22],  p1: [23, 21],  phase: 0.72 },
+  { p0: [43, 32],  p1: [32, 27],  phase: 0.12 },
+];
+
+// Townsfolk / dockworkers bustle paths
+const townsfolkPaths = [
+  { p0: [-45, 27], p1: [-32, 27], phase: 0.1 },
+  { p0: [-42, 34], p1: [-28, 34], phase: 0.4 },
+  { p0: [-38, 23], p1: [-38, 37], phase: 0.7 },
+  { p0: [-30, 25], p1: [-25, 36], phase: 0.2 },
+  { p0: [-46, 29], p1: [-43, 37], phase: 0.85 },
+  { p0: [33, 27],  p1: [33, 14],  phase: 0.3 },
+  { p0: [36, 26],  p1: [36, 10],  phase: 0.6 },
+  { p0: [43, 4],   p1: [33, 0],   phase: 0.15 },
+  { p0: [24, -4],  p1: [36, 0],   phase: 0.5 },
+  { p0: [-8, 34],  p1: [4, 34],   phase: 0.9 },
+  { p0: [-19, 34], p1: [-7, 34],  phase: 0.45 },
+  { p0: [12, 39],  p1: [26, 39],  phase: 0.25 },
+];
+
+// Ibises & Egrets wading in papyrus reeds
+const wadingBirds = [
+  [-48, 45.2, 0.1], [-44, 45.4, 0.4], [-35, 45.1, 0.7], [-28, 45.5, 0.2],
+  [-18, 45.6, 0.9], [25, 45.2, 0.3],  [32, 45.0, 0.6],  [40, 44.8, 0.8],
+  [46, 43.2, 0.5],  [50.2, 34, 0.2],  [50.4, 2, 0.7],   [50.1, -10, 0.4],
+  [50.3, -22, 0.8], [50.2, -30, 0.1], [24, 38.4, 0.5],  [15, 38.4, 0.9],
+];
+
+// Soaring kites circling high around the Great Pyramid
+const kites = Array.from({ length: 14 }, (_, i) => ({
+  cx: PYR_CX + (hash2(i, 41) - 0.5) * 14,
+  cz: PYR_CZ + (hash2(i, 42) - 0.5) * 14,
+  radius: 17 + hash2(i, 43) * 19,
+  height: 24 + hash2(i, 44) * 13,
+  speed: (0.14 + hash2(i, 45) * 0.08) * (i % 2 === 0 ? 1 : -1),
+  phase: hash2(i, 46) * Math.PI * 2,
+  flapSpeed: 5.5 + hash2(i, 47) * 3.0,
+}));
+
+// ============================================================================
+// 17. CARGO BARGES (WITH WHITE TURA LIMESTONE & HUGE PINK ASWAN GRANITE BEAM) & REED BOATS
+// ============================================================================
+function createBargeMesh(cargoType) {
+  const g = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: '#704927', roughness: 0.82 });
+  const deckMat = new THREE.MeshStandardMaterial({ color: '#8f6239', roughness: 0.85 });
+  const sailMat = new THREE.MeshStandardMaterial({ color: '#f5efe1', roughness: 0.75, side: THREE.DoubleSide });
+
+  // Hull + upturned bow & stern
+  const hull = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.85, 8.6, 1, 0.14), hullMat);
+  hull.position.y = 0.15;
+  hull.castShadow = true;
+  hull.receiveShadow = true;
+  g.add(hull);
+
+  const bow = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.75, 1.8, 1, 0.12), hullMat);
+  bow.position.set(0, 0.52, 4.5);
+  bow.rotation.x = -0.35;
+  bow.castShadow = true;
+  g.add(bow);
+
+  const stern = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.75, 1.8, 1, 0.12), hullMat);
+  stern.position.set(0, 0.58, -4.5);
+  stern.rotation.x = 0.4;
+  stern.castShadow = true;
+  g.add(stern);
+
+  const deck = new THREE.Mesh(new RoundedBoxGeometry(2.8, 0.18, 7.6, 1, 0.04), deckMat);
+  deck.position.y = 0.60;
+  deck.receiveShadow = true;
+  g.add(deck);
+
+  // Twin long steering oars at stern
+  for (const ox of [-1.45, 1.45]) {
+    const oar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 4.2), hullMat);
+    oar.position.set(ox, 0.45, -5.2);
+    oar.rotation.set(0.32, ox < 0 ? 0.15 : -0.15, 0);
+    oar.castShadow = true;
+    g.add(oar);
+  }
+
+  // Mast + square linen sail (rigged up for sailing barges, furled for unloading)
+  if (cargoType === 'sail_tura') {
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(0.24, 6.2, 0.24), hullMat);
+    mast.position.set(0, 3.6, 0.6);
+    mast.castShadow = true;
+    g.add(mast);
+
+    const yardTop = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.18, 0.18), hullMat);
+    yardTop.position.set(0, 6.1, 0.7);
+    yardTop.castShadow = true;
+    g.add(yardTop);
+
+    const yardBot = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 0.16), hullMat);
+    yardBot.position.set(0, 2.3, 0.7);
+    g.add(yardBot);
+
+    const sailGeo = new THREE.PlaneGeometry(4.2, 3.7, 8, 6);
+    const sp = sailGeo.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      const sx = sp.getX(i) / 2.1;
+      const sy = sp.getY(i) / 1.85;
+      const bulge = (1 - sx * sx * 0.4) * (1 - sy * sy * 0.6) * 0.65;
+      sp.setZ(i, bulge);
+    }
+    sailGeo.computeVertexNormals();
+    const sail = new THREE.Mesh(sailGeo, sailMat);
+    sail.position.set(0, 4.2, 0.72);
+    sail.castShadow = true;
+    sail.receiveShadow = true;
+    g.add(sail);
+  } else {
+    // Lowered mast / rigging spar for unloading barge
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(0.20, 4.5, 0.20), hullMat);
+    mast.position.set(0, 2.8, 2.4);
+    mast.castShadow = true;
+    g.add(mast);
+    const furled = new THREE.Mesh(new RoundedBoxGeometry(3.4, 0.35, 0.38, 1, 0.08), sailMat);
+    furled.position.set(0, 4.7, 2.4);
+    g.add(furled);
+  }
+
+  // Cargo
+  if (cargoType === 'granite_unload') {
+    // Huge Pink Aswan Granite Beam being unloaded onto harbor rollers!
+    const granMat = new THREE.MeshStandardMaterial({ color: '#d07d6d', roughness: 0.50, metalness: 0.06 });
+    const beam = new THREE.Mesh(new RoundedBoxGeometry(1.5, 1.35, 5.8, 1, 0.08), granMat);
+    beam.position.set(-0.6, 1.35, -0.4);
+    beam.rotation.y = -0.35;
+    beam.castShadow = true;
+    beam.receiveShadow = true;
+    g.add(beam);
+  } else {
+    // Gleaming white Tura limestone blocks
+    const turaMat = new THREE.MeshStandardMaterial({ color: '#faf3e4', roughness: 0.32 });
+    const offsets = cargoType === 'sail_tura'
+      ? [[-0.65, 1.15, -1.5], [0.65, 1.15, -1.5], [-0.65, 1.15, -0.1], [0.65, 1.15, -0.1]]
+      : [[-0.65, 1.15, -1.4], [0.65, 1.15, -1.4], [0.0, 2.1, -1.2], [-0.65, 1.15, 0.2]];
+    for (const [bx, by, bz] of offsets) {
+      const blk = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.95, 1.25, 1, 0.06), turaMat);
+      blk.position.set(bx, by, bz);
+      blk.castShadow = true;
+      blk.receiveShadow = true;
+      g.add(blk);
+    }
+  }
+
+  return g;
+}
+
+const barges = [
+  { mesh: createBargeMesh('sail_tura'), mode: 'eastNile', baseX: 56.5, baseZ: -20, speed: 1.55, yaw: 0 },
+  { mesh: createBargeMesh('sail_tura'), mode: 'southNile', baseX: 38, baseZ: 51.0, speed: 1.4, yaw: -Math.PI / 2 },
+  { mesh: createBargeMesh('tura_unload'), mode: 'harborTura', baseX: 40.2, baseZ: 21.5, speed: 0, yaw: 0.04 },
+  { mesh: createBargeMesh('granite_unload'), mode: 'harborGranite', baseX: 40.4, baseZ: 11.2, speed: 0, yaw: 0.08 },
+];
+for (const b of barges) {
+  b.mesh.position.set(b.baseX, WATER_Y - 0.1, b.baseZ);
+  b.mesh.rotation.y = b.yaw;
+  scene.add(b.mesh);
+}
+
+// Harbor unloading gangplanks + timber rollers + pink Aswan granite beam on dock rollers!
+{
+  const quayY = -2.1;
+  // Gangplank from Tura barge to harbor quay
+  const gpMat = new THREE.MeshStandardMaterial({ color: '#78512c', roughness: 0.85 });
+  const gp1 = new THREE.Mesh(new RoundedBoxGeometry(2.6, 0.18, 2.2, 1, 0.04), gpMat);
+  gp1.position.set(38.4, quayY + 0.15, 21.5);
+  gp1.castShadow = true;
+  scene.add(gp1);
+
+  // Gangplank + timber rollers + second huge Pink Aswan Granite Beam arriving onto Valley Temple / Harbor quay!
+  const gp2 = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.22, 2.6, 1, 0.04), gpMat);
+  gp2.position.set(38.3, quayY + 0.15, 11.2);
+  gp2.castShadow = true;
+  scene.add(gp2);
+
+  const granMat = new THREE.MeshStandardMaterial({ color: '#d47f6e', roughness: 0.45, metalness: 0.06 });
+  const dockBeam = new THREE.Mesh(new RoundedBoxGeometry(5.2, 1.15, 1.35, 1, 0.07), granMat);
+  dockBeam.position.set(35.2, quayY + 0.85, 11.2);
+  dockBeam.rotation.y = 0.12;
+  dockBeam.castShadow = true;
+  dockBeam.receiveShadow = true;
+  scene.add(dockBeam);
+
+  for (let rx = 33.2; rx <= 37.5; rx += 1.0) {
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.8, 8), gpMat);
+    roller.rotation.x = Math.PI / 2;
+    roller.position.set(rx, quayY + 0.18, 11.2);
+    scene.add(roller);
+  }
+}
+
+// Small curved Papyrus Reed Fishing Boats (5)
+function createReedBoat() {
+  const g = new THREE.Group();
+  const rMat = new THREE.MeshStandardMaterial({ color: '#b59c57', roughness: 0.88 });
+  const body = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.35, 3.2, 1, 0.08), rMat);
+  body.position.y = 0.1;
+  body.castShadow = true;
+  g.add(body);
+  const tipF = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.35, 0.9, 1, 0.06), rMat);
+  tipF.position.set(0, 0.36, 1.75);
+  tipF.rotation.x = -0.55;
+  g.add(tipF);
+  const tipB = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.35, 0.9, 1, 0.06), rMat);
+  tipB.position.set(0, 0.36, -1.75);
+  tipB.rotation.x = 0.55;
+  g.add(tipB);
+  return g;
+}
+
+const reedBoats = [
+  { mesh: createReedBoat(), x0: -40, z0: 49.5, x1: -26, z1: 50.5, phase: 0.1 },
+  { mesh: createReedBoat(), x0: 25,  z0: 49.2, x1: 42,  z1: 50.2, phase: 0.55 },
+  { mesh: createReedBoat(), x0: 54.5, z0: 28,  x1: 54.5, z1: 8,   phase: 0.3 },
+  { mesh: createReedBoat(), x0: 55.2, z0: -6,  x1: 54.2, z1: -26, phase: 0.75 },
+  { mesh: createReedBoat(), x0: 28,  z0: 35.0, x1: 16,  z1: 35.0, phase: 0.2 },
+];
+for (const rb of reedBoats) scene.add(rb.mesh);
+
+// ============================================================================
+// 18. DETERMINISTIC UPDATE FUNCTION: updateScene(t) (t in [0, 14])
+// ============================================================================
+const propCounters = { staff: 0, jar: 0, tool: 0, papyrus: 0, lever: 0 };
+
+function updateScene(t) {
+  waterUniforms.uTime.value = t;
+
+  // --- A. Camera Choreography (wide full-island view -> slow ~25° orbit + gentle push-in toward top platform) ---
+  const uCam = clamp(t / 14.0, 0, 1);
+  // Very slight 12% ease blend so camera is ALREADY smoothly gliding on frame 1!
+  const uSmooth = lerp(uCam, uCam * uCam * (3 - 2 * uCam), 0.12);
+  const az = lerp(0.54, 0.99, uSmooth); // ~31° -> ~56.7° E of S (~25.7° orbit)
+  const dist = lerp(204.0, 130.0, uSmooth);
+  const camY = lerp(45.5, 38.5, uSmooth);
+
+  const lookX = lerp(0.5, -8.5, uSmooth);
+  const lookY = lerp(-5.5, 10.5, uSmooth);
+  const lookZ = lerp(5.0, -7.5, uSmooth);
+
+  camera.position.set(
+    lookX + Math.sin(az) * dist,
+    camY,
+    lookZ + Math.cos(az) * dist
+  );
+  camera.lookAt(lookX, lookY, lookZ);
+  camera.updateMatrixWorld();
+
+  // --- B. Swaying Palm Fronds, Wheat & Papyrus Reeds ---
+  let pfIdx = 0;
+  for (const palm of animatedPalms) {
+    const sway = Math.sin(t * 1.45 + palm.phase) * 0.08;
+    // 2 amber date clusters under crown
+    for (let d = 0; d < 2; d++) {
+      const da = d * Math.PI + palm.phase;
+      _euler.set(0.2, da, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(palm.x + Math.cos(da) * 0.38, palm.y - 0.25, palm.z + Math.sin(da) * 0.38);
+      _scale.set(0.32 * palm.scale, 0.42 * palm.scale, 0.32 * palm.scale);
+      _mat4.compose(_pos, _quat, _scale);
+      palmFrondPool.setMatrixAt(pfIdx, _mat4);
+      _color.set('#d48e2a');
+      palmFrondPool.setColorAt(pfIdx++, _color);
+    }
+    // 6 arching voxel palm fronds (inner + outer segment each)
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2 + palm.phase * 0.4;
+      const fs = sway * Math.cos(ang - 0.5);
+      // Inner segment
+      _euler.set(0.32 + fs, ang, 0, 'YXZ');
+      _quat.setFromEuler(_euler);
+      _pos.set(
+        palm.x + Math.sin(ang) * 0.85 * palm.scale,
+        palm.y + 0.18 * palm.scale,
+        palm.z + Math.cos(ang) * 0.85 * palm.scale
+      );
+      _scale.set(0.46 * palm.scale, 0.14 * palm.scale, 1.65 * palm.scale);
+      _mat4.compose(_pos, _quat, _scale);
+      palmFrondPool.setMatrixAt(pfIdx, _mat4);
+      _color.set(f % 2 === 0 ? '#5c8c38' : '#6c9c40');
+      palmFrondPool.setColorAt(pfIdx++, _color);
+
+      // Outer drooping tip segment
+      _euler.set(0.75 + fs * 1.5, ang, 0, 'YXZ');
+      _quat.setFromEuler(_euler);
+      _pos.set(
+        palm.x + Math.sin(ang) * 2.05 * palm.scale,
+        palm.y - 0.38 * palm.scale,
+        palm.z + Math.cos(ang) * 2.05 * palm.scale
+      );
+      _scale.set(0.36 * palm.scale, 0.11 * palm.scale, 1.35 * palm.scale);
+      _mat4.compose(_pos, _quat, _scale);
+      palmFrondPool.setMatrixAt(pfIdx, _mat4);
+      _color.set('#7aa846');
+      palmFrondPool.setColorAt(pfIdx++, _color);
+    }
+  }
+  palmFrondPool.count = pfIdx;
+  palmFrondPool.instanceMatrix.needsUpdate = true;
+  if (palmFrondPool.instanceColor) palmFrondPool.instanceColor.needsUpdate = true;
+
+  let whIdx = 0;
+  for (const w of animatedWheat) {
+    const sw = Math.sin(t * 2.1 + w.phase) * 0.14;
+    _euler.set(sw, 0, sw * 0.7);
+    _quat.setFromEuler(_euler);
+    _pos.set(w.x + sw * 0.25, w.y + w.h * 0.45, w.z);
+    _scale.set(0.14, w.h, 0.14);
+    _mat4.compose(_pos, _quat, _scale);
+    wheatPool.setMatrixAt(whIdx, _mat4);
+    _color.set(w.col);
+    wheatPool.setColorAt(whIdx++, _color);
+
+    _pos.set(w.x + sw * 0.45, w.y + w.h * 0.92, w.z);
+    _scale.set(0.20, 0.24, 0.20);
+    _mat4.compose(_pos, _quat, _scale);
+    wheatPool.setMatrixAt(whIdx, _mat4);
+    _color.set(w.headCol);
+    wheatPool.setColorAt(whIdx++, _color);
+  }
+  wheatPool.count = whIdx;
+  wheatPool.instanceMatrix.needsUpdate = true;
+  if (wheatPool.instanceColor) wheatPool.instanceColor.needsUpdate = true;
+
+  let rdIdx = 0;
+  for (const rd of animatedReeds) {
+    const sw = Math.sin(t * 1.8 + rd.phase) * 0.12;
+    _euler.set(sw, 0, sw * 0.5);
+    _quat.setFromEuler(_euler);
+    _pos.set(rd.x + sw * 0.2, rd.y + rd.h * 0.5, rd.z);
+    _scale.set(0.10, rd.h, 0.10);
+    _mat4.compose(_pos, _quat, _scale);
+    reedPool.setMatrixAt(rdIdx, _mat4);
+    _color.set('#4c7e34');
+    reedPool.setColorAt(rdIdx++, _color);
+
+    _pos.set(rd.x + sw * 0.42, rd.y + rd.h + 0.05, rd.z);
+    _scale.set(0.32, 0.22, 0.32);
+    _mat4.compose(_pos, _quat, _scale);
+    reedPool.setMatrixAt(rdIdx, _mat4);
+    _color.set('#6fa13f');
+    reedPool.setColorAt(rdIdx++, _color);
+  }
+  reedPool.count = rdIdx;
+  reedPool.instanceMatrix.needsUpdate = true;
+  if (reedPool.instanceColor) reedPool.instanceColor.needsUpdate = true;
+
+  // --- C. Waterfall Droplets & Soft Mist Cloud ---
+  for (let i = 0; i < wfDropCount; i++) {
+    const d = wfDropData[i];
+    const p = (d.phase + t * d.speed) % 1.0;
+    const fallY = WATER_Y - p * p * 26.5;
+    const fallZ = 55.4 + p * 3.0 + d.zOff;
+    _euler.set(p * 3.0, 0, 0);
+    _quat.setFromEuler(_euler);
+    _pos.set(d.x, fallY, fallZ);
+    _scale.set(d.size * 0.65, d.size * (1.1 + p * 1.1), d.size * 0.65);
+    _mat4.compose(_pos, _quat, _scale);
+    wfDropPool.setMatrixAt(i, _mat4);
+  }
+  wfDropPool.count = wfDropCount;
+  wfDropPool.instanceMatrix.needsUpdate = true;
+
+  const wmAttr = wfMistGeo.attributes.position;
+  for (let i = 0; i < wfMistCount; i++) {
+    const m = wfMistData[i];
+    const p = (m.phase + t * m.speed) % 1.0;
+    const my = WATER_Y - 28.5 + m.yOff * 0.85 + p * 6.5;
+    const mx = m.x + Math.sin(t * 0.7 + i) * 1.1;
+    const mz = 57.8 + p * 3.2 + Math.cos(i * 1.7) * 0.8;
+    wmAttr.setXYZ(i, mx, my, mz);
+  }
+  wmAttr.needsUpdate = true;
+
+  // --- D. Smoke Plumes (Bakeries & Tool-Sharpening Fires), Work Dust & Chisel Chips ---
+  let smIdx = 0;
+  for (let s = 0; s < smokeSources.length; s++) {
+    const src = smokeSources[s];
+    for (let k = 0; k < 12; k++) {
+      const p = (k / 12 + t * src.rate) % 1.0;
+      const sx = src.x - p * 4.5 * src.spread + Math.sin(p * 6.0 + s) * 0.5;
+      const sy = src.y + p * src.height;
+      const sz = src.z + p * 1.4 + Math.cos(p * 5.0 + k) * 0.4;
+      const szScale = (0.28 + p * 0.75) * (1.0 - p * 0.35);
+      _euler.set(p * 2.5, p * 3.2, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(sx, sy, sz);
+      _scale.set(szScale, szScale * 0.85, szScale);
+      _mat4.compose(_pos, _quat, _scale);
+      smokePool.setMatrixAt(smIdx++, _mat4);
+    }
+  }
+  smokePool.count = smIdx;
+  smokePool.instanceMatrix.needsUpdate = true;
+
+  // Airborne golden dust motes (strictly staying over plateau/river)
+  const dAttr = dustMoteGeo.attributes.position;
+  for (let i = 0; i < dustMoteCount; i++) {
+    const dm = dustMoteBase[i];
+    const dx = dm.x + Math.sin(t * 0.38 + dm.phase) * 3.2;
+    const dy = 2.0 + ((dm.y + dm.vy * t) % 22.0);
+    const dz = dm.z + Math.cos(t * 0.32 + dm.phase) * 2.2;
+    dAttr.setXYZ(i, dx, dy, dz);
+  }
+  dAttr.needsUpdate = true;
+
+  // --- E. Barges & Reed Boats ---
+  for (let i = 0; i < barges.length; i++) {
+    const b = barges[i];
+    const bob = Math.sin(t * 1.6 + i * 1.3) * 0.08;
+    const roll = Math.sin(t * 1.2 + i * 1.7) * 0.035;
+    if (b.mode === 'eastNile') {
+      // Sailing south-to-north / north-to-south loop along East Nile
+      const z = b.baseZ + ((t * b.speed) % 24);
+      b.mesh.position.set(b.baseX, WATER_Y - 0.1 + bob, z);
+      b.mesh.rotation.set(0, 0, roll);
+    } else if (b.mode === 'southNile') {
+      // Sailing east-to-west across South Nile toward harbor/town
+      const x = b.baseX - ((t * b.speed) % 26);
+      b.mesh.position.set(x, WATER_Y - 0.1 + bob, b.baseZ);
+      b.mesh.rotation.set(0, -Math.PI / 2, roll);
+    } else {
+      b.mesh.position.set(b.baseX, WATER_Y - 0.08 + bob * 0.6, b.baseZ);
+      b.mesh.rotation.set(0, b.yaw, roll * 0.5);
+    }
+  }
+
+  for (let i = 0; i < reedBoats.length; i++) {
+    const rb = reedBoats[i];
+    const cycle = (rb.phase + t * 0.045) % 1.0;
+    const ping = cycle < 0.5 ? cycle * 2.0 : (1.0 - cycle) * 2.0;
+    const x = lerp(rb.x0, rb.x1, ping);
+    const z = lerp(rb.z0, rb.z1, ping);
+    const dir = cycle < 0.5 ? 1 : -1;
+    const yaw = Math.atan2((rb.x1 - rb.x0) * dir, (rb.z1 - rb.z0) * dir);
+    rb.mesh.position.set(x, WATER_Y - 0.04 + Math.sin(t * 2.1 + i) * 0.05, z);
+    rb.mesh.rotation.set(0, yaw, Math.sin(t * 1.9 + i) * 0.04);
+  }
+
+  // --- F. PEOPLE, SLEDGES, ROPES, WATER POURERS, CLAPPERS & LEVER TEAMS ---
+  let pIdx = 0;
+  let slIdx = 0;
+  let stIdx = 0;
+  let rpIdx = 0;
+  let wdIdx = 0;
+  let dpIdx = 0;
+  let chIdx = 0;
+  let duIdx = 0;
+  propCounters.staff = 0;
+  propCounters.jar = 0;
+  propCounters.tool = 0;
+  propCounters.papyrus = 0;
+  propCounters.lever = 0;
+
+  // 1) 4 Ascending Sledge Hauling Gangs on the Supply Ramp (each 12 haulers + 1 water pourer + 1 clapper = 56 people)
+  const sledgeOffsets = [0.06, 0.28, 0.51, 0.74];
+  const rampSpeed = 0.011; // ~15% ramp climb over 14s -> super visible forward progress!
+  for (let g = 0; g < sledgeOffsets.length; g++) {
+    const uSledge = (sledgeOffsets[g] + t * rampSpeed) % 0.92;
+    const laneX = (g % 2 === 0 ? -0.9 : 0.9);
+    const sp = getRampPos(uSledge, laneX);
+
+    // Wooden sledge runners & platform + heavy core block
+    for (const rx of [-0.65, 0.65]) {
+      _euler.set(-RAMP_PITCH, 0, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(sp.x + rx, sp.y + 0.14, sp.z);
+      _scale.set(0.24, 0.22, 2.3);
+      _mat4.compose(_pos, _quat, _scale);
+      sledgeWoodPool.setMatrixAt(slIdx++, _mat4);
+    }
+    _euler.set(-RAMP_PITCH, 0, 0);
+    _quat.setFromEuler(_euler);
+    _pos.set(sp.x, sp.y + 0.30, sp.z);
+    _scale.set(1.55, 0.16, 1.85);
+    _mat4.compose(_pos, _quat, _scale);
+    sledgeWoodPool.setMatrixAt(slIdx++, _mat4);
+
+    _pos.set(sp.x, sp.y + 0.95, sp.z);
+    _scale.set(1.45, 1.15, 1.55);
+    _mat4.compose(_pos, _quat, _scale);
+    sledgeStonePool.setMatrixAt(stIdx, _mat4);
+    _color.set(g % 2 === 0 ? '#cbb68e' : '#e6d8be');
+    sledgeStonePool.setColorAt(stIdx++, _color);
+
+    // Rhythmic heave cycle synchronized with the clapper!
+    const rhythm = Math.sin(t * 4.4 + g * 1.7);
+    const pullLean = -0.32 - 0.14 * Math.max(0, rhythm); // leaning forward up the ramp
+    const uLead = Math.min(0.97, uSledge + 0.14);
+
+    // Twin taut hauling ropes from sledge bridle up through the 2 files of haulers
+    const lp = getRampPos(uLead, laneX);
+    const ropeLen = Math.hypot(lp.x - sp.x, lp.y - sp.y, lp.z - sp.z);
+    const rMidY = (sp.y + lp.y) * 0.5 + 0.68;
+    const rMidZ = (sp.z + lp.z) * 0.5;
+    for (const rx of [-0.42, 0.42]) {
+      _euler.set(Math.PI / 2 - RAMP_PITCH, 0, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(sp.x + rx, rMidY, rMidZ);
+      _scale.set(0.09, ropeLen, 0.09);
+      _mat4.compose(_pos, _quat, _scale);
+      ropePool.setMatrixAt(rpIdx++, _mat4);
+    }
+
+    // 12 haulers (2 files x 6 rows) pulling uphill (facing -Z, yaw = Math.PI)
+    for (let row = 0; row < 6; row++) {
+      const uh = uSledge + 0.038 + row * 0.017;
+      if (uh > 0.98) continue;
+      const hp = getRampPos(uh, laneX);
+      for (const file of [-0.52, 0.52]) {
+        const stride = Math.sin(t * 4.4 + g * 1.7 + row * 0.7 + file) * 0.45;
+        emitPerson(pIdx++, propCounters, hp.x + file, hp.y, hp.z, Math.PI, {
+          stride,
+          lean: -pullLean,
+          lArmX: -0.95,
+          rArmX: -0.95,
+          skin: (row + g) % 2 === 0 ? '#b86c43' : '#a85f38',
+        });
+      }
+    }
+
+    // Man at the front of the sledge pouring water onto the sleepers/sand ahead!
+    const wp = getRampPos(Math.min(0.97, uSledge + 0.025), laneX + (g % 2 === 0 ? 0.95 : -0.95));
+    emitPerson(pIdx++, propCounters, wp.x, wp.y, wp.z, g % 2 === 0 ? -Math.PI * 0.65 : Math.PI * 0.65, {
+      lean: 0.35,
+      lArmX: -0.8,
+      rArmX: -1.1,
+      prop: 'jar',
+      skin: '#c2744a',
+    });
+    // Animated water droplets splashing from his jar onto the ramp ahead of the sledge runners
+    for (let d = 0; d < 4; d++) {
+      const dp = (d / 4 + t * 2.2 + g * 0.3) % 1.0;
+      const dropX = lerp(wp.x, sp.x, dp * 0.85);
+      const dropY = wp.y + 0.95 * (1 - dp * dp);
+      const dropZ = lerp(wp.z, sp.z - 0.8, dp);
+      _euler.set(0, 0, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(dropX, dropY, dropZ);
+      _scale.set(0.14, 0.22, 0.14);
+      _mat4.compose(_pos, _quat, _scale);
+      pourDropPool.setMatrixAt(wdIdx++, _mat4);
+    }
+
+    // Man clapping out the rhythm beside/atop the sledge so the crew pulls in time!
+    const cp = getRampPos(uSledge, laneX + (g % 2 === 0 ? -1.15 : 1.15));
+    const clap = Math.abs(Math.sin(t * 4.4 + g * 1.7)); // sharp clap motion
+    emitPerson(pIdx++, propCounters, cp.x, cp.y, cp.z, Math.PI * 0.1, {
+      lArmX: -1.35,
+      rArmX: -1.35,
+      lArmZ: 0.05 + clap * 0.42,
+      rArmZ: -0.05 - clap * 0.42,
+      kilt: '#ffffff',
+      skin: '#b0643d',
+    });
+
+    // Subtle limestone dust puff behind sledge runners
+    const dPhase = (t * 0.55 + g * 0.25) % 1.0;
+    _euler.set(0, dPhase * 2, 0);
+    _quat.setFromEuler(_euler);
+    _pos.set(sp.x, sp.y + 0.35 + dPhase * 0.7, sp.z + 1.0);
+    const ds = 0.45 + dPhase * 0.65;
+    _scale.set(ds, ds * 0.7, ds);
+    _mat4.compose(_pos, _quat, _scale);
+    workDustPool.setMatrixAt(duIdx++, _mat4);
+  }
+
+  // Returning empty sledge going down the outer edge of the ramp
+  {
+    const uRet = 0.82 - ((t * 0.015) % 0.68);
+    const rp = getRampPos(uRet, -2.5);
+    for (const rx of [-0.45, 0.45]) {
+      _euler.set(-RAMP_PITCH, 0, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(rp.x + rx, rp.y + 0.12, rp.z);
+      _scale.set(0.18, 0.16, 1.7);
+      _mat4.compose(_pos, _quat, _scale);
+      sledgeWoodPool.setMatrixAt(slIdx++, _mat4);
+    }
+    for (let k = 0; k < 4; k++) {
+      const hp = getRampPos(Math.max(0.05, uRet - 0.03 - k * 0.018), -2.5);
+      emitPerson(pIdx++, propCounters, hp.x + (k % 2 === 0 ? -0.35 : 0.35), hp.y, hp.z, 0, {
+        stride: Math.sin(t * 5.0 + k) * 0.45,
+      });
+    }
+  }
+
+  // 2) Lever Teams on the Top Working Platform (~24 people in 4 teams + dust puffs + overseer + scribe)
+  const leverSpots = [
+    [PYR_CX + 1.2, PYR_CZ + 1.5, 0.6],
+    [PYR_CX + 3.4, PYR_CZ - 1.2, -1.1],
+    [PYR_CX - 1.8, PYR_CZ + 4.2, 2.3],
+    [PYR_CX + 4.2, PYR_CZ + 3.8, -0.4],
+  ];
+  for (let lt = 0; lt < leverSpots.length; lt++) {
+    const [lx, lz, yaw] = leverSpots[lt];
+    const cy = pyrTopY + 0.5;
+    // Block being levered into place on Course 16
+    _euler.set(0, yaw * 0.3, Math.sin(t * 2.8 + lt) * 0.04);
+    _quat.setFromEuler(_euler);
+    _pos.set(lx, cy, lz);
+    _scale.set(1.5, 1.0, 1.5);
+    _mat4.compose(_pos, _quat, _scale);
+    sledgeStonePool.setMatrixAt(stIdx, _mat4);
+    _color.set('#bfa982');
+    sledgeStonePool.setColorAt(stIdx++, _color);
+
+    // 5 levermen rocking levers in rhythm
+    const heave = Math.sin(t * 2.8 + lt * 1.4);
+    for (let m = 0; m < 5; m++) {
+      const a = yaw + (m - 2) * 0.42;
+      const px = lx - Math.sin(a) * 1.45;
+      const pz = lz - Math.cos(a) * 1.45;
+      emitPerson(pIdx++, propCounters, px, pyrTopY, pz, a, {
+        lean: 0.25 + heave * 0.22,
+        lArmX: -1.15 - heave * 0.3,
+        rArmX: -1.15 - heave * 0.3,
+        prop: m % 2 === 0 ? 'lever' : null,
+        leverTilt: heave * 0.22,
+      });
+    }
+
+    // Periodic dust puffs kicking up around the levered block
+    for (let k = 0; k < 3; k++) {
+      const dp = (t * 0.7 + lt * 0.23 + k * 0.33) % 1.0;
+      _euler.set(0, dp * 2, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(lx + Math.cos(k * 2.1 + lt) * (0.7 + dp * 0.9), pyrTopY + 0.2 + dp * 1.4, lz + Math.sin(k * 2.1 + lt) * (0.7 + dp * 0.9));
+      const dsz = (0.4 + dp * 0.9) * (1 - dp * 0.4);
+      _scale.set(dsz, dsz * 0.7, dsz);
+      _mat4.compose(_pos, _quat, _scale);
+      workDustPool.setMatrixAt(duIdx++, _mat4);
+    }
+  }
+  // Top platform overseer & scribe
+  emitPerson(pIdx++, propCounters, PYR_CX - 4.8, pyrTopY + 1.0, PYR_CZ - 3.5, 0.7, { prop: 'staff', kilt: '#ffffff' });
+  emitPerson(pIdx++, propCounters, PYR_CX - 3.4, pyrTopY + 1.0, PYR_CZ - 4.2, 0.9, { prop: 'papyrus', tunic: '#f5efe2' });
+
+  // 3) Stone Dressers smoothing casing along staggered scaffolding bays (Courses 7, 8, 9) + flying stone chips!
+  const totalH = pyrTopY - PYR_BASE_Y;
+  const dresserBays = [
+    { face: 'east', yOff: 9.0, s0: -8.0, s1: -3.2, count: 3 },
+    { face: 'east', yOff: 10.4, s0: -1.2, s1: 5.2, count: 4 },
+    { face: 'east', yOff: 11.6, s0: 6.8, s1: 11.2, count: 3 },
+    { face: 'south', yOff: 10.3, s0: 2.4, s1: 10.2, count: 5 },
+  ];
+  let dSeed = 0;
+  for (const bay of dresserBays) {
+    const sy = PYR_BASE_Y + bay.yOff + 0.1;
+    const sh = lerp(PYR_BASE_HALF, TOP_PLAT_HALF, bay.yOff / totalH) + 0.82;
+    for (let i = 0; i < bay.count; i++) {
+      const sPos = lerp(bay.s0, bay.s1, (i + 0.5) / bay.count);
+      const hit = Math.sin(t * 7.2 + dSeed * 1.4);
+      const wx = bay.face === 'east' ? PYR_CX + sh : PYR_CX + sPos;
+      const wz = bay.face === 'east' ? PYR_CZ + sPos : PYR_CZ + sh;
+      const yaw = bay.face === 'east' ? -Math.PI / 2 : Math.PI;
+      emitPerson(pIdx++, propCounters, wx, sy, wz, yaw, {
+        lArmX: -0.9,
+        rArmX: -1.1 + hit * 0.55,
+        prop: 'chisel',
+      });
+      for (let c = 0; c < 3; c++) {
+        const cp = (t * 1.65 + dSeed * 0.37 + c * 0.33) % 1.0;
+        const cx = wx + (bay.face === 'east' ? -0.3 + cp * 1.4 : (c - 1) * cp * 0.7);
+        const cy = sy + 0.95 + cp * 1.1 - cp * cp * 2.1;
+        const cz = wz + (bay.face === 'east' ? (c - 1) * cp * 0.7 : cp * 1.3);
+        _euler.set(cp * 8, cp * 5, 0);
+        _quat.setFromEuler(_euler);
+        _pos.set(cx, cy, cz);
+        _scale.set(0.14, 0.14, 0.14);
+        _mat4.compose(_pos, _quat, _scale);
+        chipPool.setMatrixAt(chIdx++, _mat4);
+      }
+      dSeed++;
+    }
+  }
+
+  // 4) Quarrymen pounding with dolerite balls & copper chisels (~32 people + chips!)
+  const quarryWorkers = [
+    [7.0, 17.5, 1.5], [9.6, 17.6, -1.4], [12.9, 17.5, 1.5], [16.2, 17.6, -1.2],
+    [19.6, 17.5, -1.6], [8.0, 21.6, 1.5], [11.2, 21.8, 1.4], [14.7, 21.7, -1.5],
+    [18.2, 21.6, -1.5], [21.6, 21.4, -1.6], [9.8, 25.4, 1.5], [13.2, 25.5, 1.5],
+    [17.0, 25.4, -1.5], [11.5, 15.8, 0.0], [15.5, 15.9, 0.1], [19.0, 15.7, 0.0],
+    [8.2, 19.6, 3.1], [12.0, 19.7, 3.1], [16.5, 19.6, 3.1], [10.0, 23.6, 0.0],
+    [14.2, 23.6, 0.0], [18.5, 23.6, 0.0], [21.4, 24.4, -1.2], [20.5, 25.2, 0.3],
+    [7.2, 27.6, 0.5], [10.8, 27.6, -0.5], [14.5, 27.6, 0.2], [18.2, 27.6, -0.3],
+  ];
+  for (let i = 0; i < quarryWorkers.length; i++) {
+    const [qx, qz, qyaw] = quarryWorkers[i];
+    const qy = surfaceHeightAt(qx, qz);
+    const pound = Math.sin(t * 6.2 + i * 1.4);
+    emitPerson(pIdx++, propCounters, qx, qy, qz, qyaw, {
+      lean: 0.28 + pound * 0.15,
+      lArmX: -1.0 + pound * 0.45,
+      rArmX: -1.1 + pound * 0.65,
+      prop: i % 2 === 0 ? 'dolerite' : 'chisel',
+    });
+    if (i < 16) {
+      const cp = (t * 1.55 + i * 0.29) % 1.0;
+      _euler.set(cp * 6, cp * 8, 0);
+      _quat.setFromEuler(_euler);
+      _pos.set(qx + Math.sin(qyaw) * cp * 0.9, qy + 0.8 + cp * 1.2 - cp * cp * 2.2, qz + Math.cos(qyaw) * cp * 0.9);
+      _scale.set(0.14, 0.14, 0.14);
+      _mat4.compose(_pos, _quat, _scale);
+      chipPool.setMatrixAt(chIdx++, _mat4);
+    }
+  }
+
+  // 5) Overseers with Staffs & Scribes tallying on papyrus at key sites
+  const overseerSpots = [
+    [-7.5, 33.0, -0.6], // beside gilded capstone!
+    [-19.5, 31.5, 0.5], // ramp foot
+    [6.0, 14.5, 0.8],   // quarry rim
+    [23.5, 27.5, -0.9], // quarry east
+    [36.5, 21.5, 1.5],  // harbor Tura quay
+    [36.5, 12.8, 1.2],  // harbor granite unloading
+    [31.5, 29.0, 0.3],  // customs warehouse
+    [-36.0, 32.0, 0.4], // workers' town
+    [-25.0, 34.5, -0.4],// granaries
+    [16.0, -4.0, 0.9],  // causeway top
+  ];
+  for (let i = 0; i < overseerSpots.length; i++) {
+    const [ox, oz, oyaw] = overseerSpots[i];
+    const oy = surfaceHeightAt(ox, oz);
+    emitPerson(pIdx++, propCounters, ox, oy, oz, oyaw, {
+      prop: 'staff',
+      kilt: '#ffffff',
+      rArmX: -0.5,
+      lArmX: -0.25 + Math.sin(t * 2.0 + i) * 0.15,
+    });
+  }
+  const scribeSpots = [
+    [-2.0, 33.8, -1.2], // tallying capstone & incoming sledges
+    [35.8, 18.8, 1.4],  // tallying harbor Tura unloading
+    [34.0, 9.4, 0.4],   // tallying granite beam
+    [5.5, 29.8, 0.5],   // quarry tally
+    [-24.0, 37.5, 1.5], // granary tally
+    [28.5, 31.0, -0.8], // canal tally
+  ];
+  for (let i = 0; i < scribeSpots.length; i++) {
+    const [sx, sz, syaw] = scribeSpots[i];
+    const sy = surfaceHeightAt(sx, sz);
+    emitPerson(pIdx++, propCounters, sx, sy, sz, syaw, {
+      prop: 'papyrus',
+      tunic: '#f7f1e3',
+      lArmX: -0.75,
+      rArmX: -0.75 + Math.sin(t * 4.0 + i) * 0.12,
+    });
+  }
+
+  // 6) Water Carriers with shoulder jars (~24 walkers)
+  for (let i = 0; i < waterCarrierPaths.length; i++) {
+    const wc = waterCarrierPaths[i];
+    const cy = (wc.phase + t * 0.065) % 1.0;
+    const ping = cy < 0.5 ? cy * 2 : (1 - cy) * 2;
+    const wx = lerp(wc.p0[0], wc.p1[0], ping);
+    const wz = lerp(wc.p0[1], wc.p1[1], ping);
+    const wy = surfaceHeightAt(wx, wz);
+    const dir = cy < 0.5 ? 1 : -1;
+    const yaw = Math.atan2((wc.p1[0] - wc.p0[0]) * dir, (wc.p1[1] - wc.p0[1]) * dir);
+    emitPerson(pIdx++, propCounters, wx, wy, wz, yaw, {
+      stride: Math.sin(t * 6.0 + i) * 0.5,
+      rArmX: -1.45,
+      prop: 'jar',
+    });
+  }
+
+  // 7) Ox Teams (2 pairs of yoked horned oxen dragging heavy sledges from canal/harbor up to ramp foot!)
+  let oxIdx = 0;
+  const oxRoutes = [
+    { x0: 4.0, z0: 34.8, x1: -11.0, z1: 34.8, phase: 0.08, speed: 0.032 },
+    { x0: 27.0, z0: 30.8, x1: 6.0, z1: 34.2, phase: 0.45, speed: 0.028 },
+  ];
+  for (let r = 0; r < oxRoutes.length; r++) {
+    const rt = oxRoutes[r];
+    const u = (rt.phase + t * rt.speed) % 1.0;
+    const sx = lerp(rt.x0, rt.x1, u);
+    const sz = lerp(rt.z0, rt.z1, u);
+    const sy = surfaceHeightAt(sx, sz);
+    const yaw = Math.atan2(rt.x1 - rt.x0, rt.z1 - rt.z0);
+    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+
+    // Sledge + limestone block behind oxen
+    _euler.set(0, yaw, 0);
+    _quat.setFromEuler(_euler);
+    _pos.set(sx, sy + 0.16, sz);
+    _scale.set(1.5, 0.25, 2.2);
+    _mat4.compose(_pos, _quat, _scale);
+    sledgeWoodPool.setMatrixAt(slIdx++, _mat4);
+
+    _pos.set(sx, sy + 0.85, sz);
+    _scale.set(1.35, 1.1, 1.5);
+    _mat4.compose(_pos, _quat, _scale);
+    sledgeStonePool.setMatrixAt(stIdx, _mat4);
+    _color.set('#f5ebd6');
+    sledgeStonePool.setColorAt(stIdx++, _color);
+
+    // Pair of yoked oxen ahead of sledge
+    for (const side of [-0.65, 0.65]) {
+      const oxX = sx + sinY * 2.8 + cosY * side;
+      const oxZ = sz + cosY * 2.8 - sinY * side;
+      const oxY = surfaceHeightAt(oxX, oxZ);
+      const bob = Math.abs(Math.sin(t * 4.0 + side + r)) * 0.06;
+      _euler.set(0, yaw, 0);
+      _quat.setFromEuler(_euler);
+      // Body
+      _pos.set(oxX, oxY + 0.65 + bob, oxZ);
+      _scale.set(0.68, 0.68, 1.35);
+      _mat4.compose(_pos, _quat, _scale);
+      oxPool.setMatrixAt(oxIdx, _mat4);
+      _color.set(side < 0 ? '#784426' : '#57311c');
+      oxPool.setColorAt(oxIdx++, _color);
+      // Head
+      _pos.set(oxX + sinY * 0.78, oxY + 0.85 + bob, oxZ + cosY * 0.78);
+      _scale.set(0.45, 0.45, 0.52);
+      _mat4.compose(_pos, _quat, _scale);
+      oxPool.setMatrixAt(oxIdx, _mat4);
+      _color.set(side < 0 ? '#693a20' : '#4a2917');
+      oxPool.setColorAt(oxIdx++, _color);
+      // Horns
+      _pos.set(oxX + sinY * 0.85, oxY + 1.12 + bob, oxZ + cosY * 0.85);
+      _scale.set(0.75, 0.12, 0.12);
+      _mat4.compose(_pos, _quat, _scale);
+      oxPool.setMatrixAt(oxIdx, _mat4);
+      _color.set('#efe6d2');
+      oxPool.setColorAt(oxIdx++, _color);
+    }
+    // Yoke beam + driver beside oxen
+    _pos.set(sx + sinY * 3.1, sy + 1.05, sz + cosY * 3.1);
+    _scale.set(1.75, 0.14, 0.14);
+    _mat4.compose(_pos, _quat, _scale);
+    oxPool.setMatrixAt(oxIdx, _mat4);
+    _color.set('#6b4728');
+    oxPool.setColorAt(oxIdx++, _color);
+
+    const drvX = sx + sinY * 2.4 + cosY * 1.45;
+    const drvZ = sz + cosY * 2.4 - sinY * 1.45;
+    emitPerson(pIdx++, propCounters, drvX, surfaceHeightAt(drvX, drvZ), drvZ, yaw, {
+      stride: Math.sin(t * 4.5 + r) * 0.45,
+      prop: 'staff',
+    });
+  }
+
+  // 8) Donkeys with grain/water packs & handlers (~10 donkeys + 10 handlers)
+  let dkIdx = 0;
+  for (let i = 0; i < donkeyPaths.length; i++) {
+    const dp = donkeyPaths[i];
+    const cy = (dp.phase + t * dp.speed) % 1.0;
+    const ping = cy < 0.5 ? cy * 2 : (1 - cy) * 2;
+    const dx = lerp(dp.p0[0], dp.p1[0], ping);
+    const dz = lerp(dp.p0[1], dp.p1[1], ping);
+    const dy = surfaceHeightAt(dx, dz);
+    const dir = cy < 0.5 ? 1 : -1;
+    const yaw = Math.atan2((dp.p1[0] - dp.p0[0]) * dir, (dp.p1[1] - dp.p0[1]) * dir);
+    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+    const bob = Math.abs(Math.sin(t * 6.5 + i)) * 0.05;
+
+    _euler.set(0, yaw, 0);
+    _quat.setFromEuler(_euler);
+    // Body
+    _pos.set(dx, dy + 0.48 + bob, dz);
+    _scale.set(0.42, 0.44, 0.88);
+    _mat4.compose(_pos, _quat, _scale);
+    donkeyPool.setMatrixAt(dkIdx, _mat4);
+    _color.set(i % 2 === 0 ? '#8a7e72' : '#9c8e80');
+    donkeyPool.setColorAt(dkIdx++, _color);
+    // Neck/head
+    _pos.set(dx + sinY * 0.48, dy + 0.72 + bob, dz + cosY * 0.48);
+    _scale.set(0.28, 0.34, 0.36);
+    _mat4.compose(_pos, _quat, _scale);
+    donkeyPool.setMatrixAt(dkIdx, _mat4);
+    _color.set('#7d7166');
+    donkeyPool.setColorAt(dkIdx++, _color);
+    // Saddle packs
+    _pos.set(dx, dy + 0.68 + bob, dz);
+    _scale.set(0.76, 0.32, 0.46);
+    _mat4.compose(_pos, _quat, _scale);
+    donkeyPool.setMatrixAt(dkIdx, _mat4);
+    _color.set('#c49f68');
+    donkeyPool.setColorAt(dkIdx++, _color);
+
+    // Donkey handler walking right behind
+    const hx = dx - sinY * 1.15;
+    const hz = dz - cosY * 1.15;
+    emitPerson(pIdx++, propCounters, hx, surfaceHeightAt(hx, hz), hz, yaw, {
+      stride: Math.sin(t * 6.5 + i) * 0.5,
+    });
+  }
+
+  // 9) Townsfolk, Bakers, Dockworkers, Granary & Harbor Crews (~60 active people)
+  for (let i = 0; i < townsfolkPaths.length; i++) {
+    const tp = townsfolkPaths[i];
+    const cy = (tp.phase + t * 0.055) % 1.0;
+    const ping = cy < 0.5 ? cy * 2 : (1 - cy) * 2;
+    const tx = lerp(tp.p0[0], tp.p1[0], ping);
+    const tz = lerp(tp.p0[1], tp.p1[1], ping);
+    const dir = cy < 0.5 ? 1 : -1;
+    const yaw = Math.atan2((tp.p1[0] - tp.p0[0]) * dir, (tp.p1[1] - tp.p0[1]) * dir);
+    emitPerson(pIdx++, propCounters, tx, surfaceHeightAt(tx, tz), tz, yaw, {
+      stride: Math.sin(t * 5.8 + i) * 0.48,
+      prop: i % 4 === 0 ? 'jar' : null,
+    });
+  }
+  // Bakers tending ovens
+  for (let i = 0; i < ovenSmokePositions.length; i++) {
+    const op = ovenSmokePositions[i];
+    emitPerson(pIdx++, propCounters, op.x, op.y - 1.9, op.z + 1.35, Math.PI, {
+      lean: 0.25 + Math.sin(t * 3.0 + i) * 0.12,
+      lArmX: -0.9,
+      rArmX: -0.9 + Math.sin(t * 3.0 + i) * 0.35,
+    });
+  }
+  // Harbor granite beam lever crew (6 dockworkers levering the pink granite beam onto rollers!)
+  for (let i = 0; i < 6; i++) {
+    const bx = 33.2 + i * 0.9;
+    const bz = i % 2 === 0 ? 12.6 : 9.8;
+    const by = surfaceHeightAt(bx, bz);
+    const heave = Math.sin(t * 2.6 + i * 0.4);
+    emitPerson(pIdx++, propCounters, bx, by, bz, i % 2 === 0 ? Math.PI : 0, {
+      lean: 0.25 + heave * 0.2,
+      lArmX: -1.1 - heave * 0.3,
+      rArmX: -1.1 - heave * 0.3,
+      prop: 'lever',
+      leverTilt: heave * 0.2,
+    });
+  }
+  // Fishermen in the 5 reed boats
+  for (let i = 0; i < reedBoats.length; i++) {
+    const rb = reedBoats[i];
+    emitPerson(pIdx++, propCounters, rb.mesh.position.x, WATER_Y + 0.2, rb.mesh.position.z, rb.mesh.rotation.y, {
+      lArmX: -0.9,
+      rArmX: -1.1 + Math.sin(t * 2.4 + i) * 0.25,
+      prop: 'staff',
+    });
+  }
+  // Crew atop the 4 cargo barges
+  for (let i = 0; i < barges.length; i++) {
+    const b = barges[i];
+    const bp = b.mesh.position;
+    emitPerson(pIdx++, propCounters, bp.x, bp.y + 0.68, bp.z - 2.6, b.mesh.rotation.y, {
+      lArmX: -0.8, rArmX: -0.8,
+    });
+    emitPerson(pIdx++, propCounters, bp.x + 0.7, bp.y + 0.68, bp.z + 1.8, b.mesh.rotation.y + 0.4, {
+      prop: i >= 2 ? 'lever' : null,
+    });
+  }
+  // Workers around tool-sharpening fires
+  for (let i = 0; i < firePositions.length; i++) {
+    const fp = firePositions[i];
+    emitPerson(pIdx++, propCounters, fp.x - 1.0, fp.y, fp.z + 0.5, 1.1, {
+      lean: 0.25,
+      rArmX: -1.0 + Math.sin(t * 5.0 + i) * 0.3,
+      prop: 'chisel',
+    });
+  }
+
+  // Finalize people & prop counts
+  const pPools = [pLeftLeg, pRightLeg, pKilt, pTorso, pHead, pHair, pLeftArm, pRightArm];
+  for (const pp of pPools) {
+    pp.count = pIdx;
+    pp.instanceMatrix.needsUpdate = true;
+    if (pp.instanceColor) pp.instanceColor.needsUpdate = true;
+  }
+  propStaffPool.count = propCounters.staff; propStaffPool.instanceMatrix.needsUpdate = true;
+  propJarPool.count = propCounters.jar; propJarPool.instanceMatrix.needsUpdate = true;
+  propToolPool.count = propCounters.tool; propToolPool.instanceMatrix.needsUpdate = true;
+  if (propToolPool.instanceColor) propToolPool.instanceColor.needsUpdate = true;
+  propPapyrusPool.count = propCounters.papyrus; propPapyrusPool.instanceMatrix.needsUpdate = true;
+  propLeverPool.count = propCounters.lever; propLeverPool.instanceMatrix.needsUpdate = true;
+
+  sledgeWoodPool.count = slIdx; sledgeWoodPool.instanceMatrix.needsUpdate = true;
+  sledgeStonePool.count = stIdx; sledgeStonePool.instanceMatrix.needsUpdate = true;
+  if (sledgeStonePool.instanceColor) sledgeStonePool.instanceColor.needsUpdate = true;
+  ropePool.count = rpIdx; ropePool.instanceMatrix.needsUpdate = true;
+  pourDropPool.count = wdIdx; pourDropPool.instanceMatrix.needsUpdate = true;
+  chipPool.count = chIdx; chipPool.instanceMatrix.needsUpdate = true;
+  workDustPool.count = duIdx; workDustPool.instanceMatrix.needsUpdate = true;
+  oxPool.count = oxIdx; oxPool.instanceMatrix.needsUpdate = true;
+  if (oxPool.instanceColor) oxPool.instanceColor.needsUpdate = true;
+  donkeyPool.count = dkIdx; donkeyPool.instanceMatrix.needsUpdate = true;
+  if (donkeyPool.instanceColor) donkeyPool.instanceColor.needsUpdate = true;
+
+  // --- G. Crocodiles (Main crocodile actively sliding off bank into Nile on frame 1!) ---
+  let crIdx = 0;
+  const crocs = [
+    // Main hero crocodile sliding down bare mudbank (X=24, Z=44.4->49.6) into flooded Nile
+    { x: 24.0, z0: 44.4, z1: 49.6, startU: 0.08, speed: 0.065, yaw: 0.25, sc: 1.65 },
+    // Second crocodile gliding along East Nile edge
+    { x: 50.2, z0: 36.0, z1: 41.5, startU: 0.35, speed: 0.045, yaw: 0.55, sc: 1.25 },
+  ];
+  for (let c = 0; c < crocs.length; c++) {
+    const cr = crocs[c];
+    const u = Math.min(1.0, cr.startU + (t / 14.0) * 0.85);
+    const cz = lerp(cr.z0, cr.z1, u);
+    const cx = cr.x + Math.sin(t * 2.5 + c) * (u > 0.45 ? 0.35 : 0.05);
+    const groundY = surfaceHeightAt(cx, cz);
+    const cy = Math.max(WATER_Y - 0.12, groundY + 0.18);
+    const pitch = u < 0.45 ? 0.32 : 0.04;
+    const tailWag = Math.sin(t * 4.5 + c) * 0.25;
+    const sc = cr.sc;
+
+    // Head, torso, 2 tail segments
+    const segs = [
+      [0, 0.22, 1.15 * sc, 0.38 * sc, 0.24 * sc, 0.72 * sc, 0],
+      [0, 0.22, 0.15 * sc, 0.56 * sc, 0.30 * sc, 1.35 * sc, 0],
+      [Math.sin(tailWag) * 0.2, 0.18, -0.95 * sc, 0.38 * sc, 0.22 * sc, 0.95 * sc, tailWag],
+      [Math.sin(tailWag * 1.4) * 0.4, 0.14, -1.75 * sc, 0.22 * sc, 0.16 * sc, 0.75 * sc, tailWag * 1.4],
+    ];
+    for (let s = 0; s < segs.length; s++) {
+      const [lx, ly, lz, sx, sy, sz, ty] = segs[s];
+      _euler.set(pitch, cr.yaw + ty, 0, 'YXZ');
+      _quat.setFromEuler(_euler);
+      _pos.set(
+        cx + lx * Math.cos(cr.yaw) + lz * Math.sin(cr.yaw),
+        cy + ly,
+        cz - lx * Math.sin(cr.yaw) + lz * Math.cos(cr.yaw)
+      );
+      _scale.set(sx, sy, sz);
+      _mat4.compose(_pos, _quat, _scale);
+      crocPool.setMatrixAt(crIdx, _mat4);
+      _color.set(s % 2 === 0 ? '#3f5732' : '#4b663b');
+      crocPool.setColorAt(crIdx++, _color);
+    }
+  }
+  crocPool.count = crIdx;
+  crocPool.instanceMatrix.needsUpdate = true;
+  if (crocPool.instanceColor) crocPool.instanceColor.needsUpdate = true;
+
+  // --- H. Ibises, Egrets & Circling Kites ---
+  let bdIdx = 0;
+  for (let i = 0; i < wadingBirds.length; i++) {
+    const [bx, bz, ph] = wadingBirds[i];
+    const walk = Math.sin(t * 1.4 + ph * 6.0) * 0.45;
+    const x = bx + walk;
+    const z = bz + Math.cos(t * 1.1 + ph * 6.0) * 0.25;
+    const p = getIslandProfile(x, z);
+    const by = p.isWater ? WATER_Y - 0.15 : p.surfaceY;
+    const dip = Math.max(0, Math.sin(t * 2.2 + i * 1.7)) * 0.45;
+    const yaw = ph * 6.28 + Math.sin(t * 0.7 + i) * 0.4;
+    const isIbis = i % 2 === 0;
+
+    // White body
+    _euler.set(dip * 0.5, yaw, 0, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(x, by + 0.42 - dip * 0.15, z);
+    _scale.set(0.26, 0.24, 0.42);
+    _mat4.compose(_pos, _quat, _scale);
+    birdPool.setMatrixAt(bdIdx, _mat4);
+    _color.set('#faf7f0');
+    birdPool.setColorAt(bdIdx++, _color);
+
+    // Long dark legs
+    _pos.set(x, by + 0.18, z);
+    _scale.set(0.14, 0.36, 0.10);
+    _mat4.compose(_pos, _quat, _scale);
+    birdPool.setMatrixAt(bdIdx, _mat4);
+    _color.set('#2c2824');
+    birdPool.setColorAt(bdIdx++, _color);
+
+    // Neck/head + curved ibis or straight egret beak
+    _pos.set(x + Math.sin(yaw) * 0.24, by + 0.62 - dip * 0.38, z + Math.cos(yaw) * 0.24);
+    _scale.set(0.12, 0.24, 0.26);
+    _mat4.compose(_pos, _quat, _scale);
+    birdPool.setMatrixAt(bdIdx, _mat4);
+    _color.set(isIbis ? '#292522' : '#f0b840');
+    birdPool.setColorAt(bdIdx++, _color);
+  }
+
+  // Circling Kites high around the Great Pyramid
+  for (let i = 0; i < kites.length; i++) {
+    const k = kites[i];
+    const ang = k.phase + t * k.speed;
+    const kx = k.cx + Math.cos(ang) * k.radius;
+    const kz = k.cz + Math.sin(ang) * k.radius;
+    const ky = k.height + Math.sin(t * 0.9 + k.phase) * 1.4;
+    const heading = ang + (k.speed > 0 ? Math.PI : 0);
+    const bank = k.speed > 0 ? -0.35 : 0.35;
+    const flap = Math.sin(t * k.flapSpeed + k.phase) * 0.35 * (Math.sin(t * 0.8 + i) > 0.2 ? 1.0 : 0.18);
+
+    // Body
+    _euler.set(0, -heading, bank, 'YXZ');
+    _quat.setFromEuler(_euler);
+    _pos.set(kx, ky, kz);
+    _scale.set(0.28, 0.20, 0.72);
+    _mat4.compose(_pos, _quat, _scale);
+    birdPool.setMatrixAt(bdIdx, _mat4);
+    _color.set('#6e482b');
+    birdPool.setColorAt(bdIdx++, _color);
+
+    // Left & right articulated wings
+    for (const side of [-1, 1]) {
+      _euler.set(0, -heading, bank + side * flap, 'YXZ');
+      _quat.setFromEuler(_euler);
+      const wx = kx + Math.cos(heading) * side * 0.55;
+      const wz = kz + Math.sin(heading) * side * 0.55;
+      _pos.set(wx, ky + 0.04, wz);
+      _scale.set(0.95, 0.08, 0.36);
+      _mat4.compose(_pos, _quat, _scale);
+      birdPool.setMatrixAt(bdIdx, _mat4);
+      _color.set('#593821');
+      birdPool.setColorAt(bdIdx++, _color);
+    }
+  }
+
+  birdPool.count = bdIdx;
+  birdPool.instanceMatrix.needsUpdate = true;
+  if (birdPool.instanceColor) birdPool.instanceColor.needsUpdate = true;
+}
+
+// ============================================================================
+// 19. DETERMINISTIC ENTRYPOINT (window.renderAt) & LIVE LOOP
+// ============================================================================
+let rafId = null;
+
+window.renderAt = function (t) {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  updateScene(t);
+  composer.render();
+};
+
+// Initial synchronous frame + ready flag
+updateScene(0);
+composer.render();
+window.__gizaReady = true;
+
+if (!isCaptureMode) {
+  let startMs = null;
+  const tick = (now) => {
+    if (startMs === null) startMs = now;
+    const t = ((now - startMs) / 1000) % 14.0;
+    updateScene(t);
+    composer.render();
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+}
+
+window.addEventListener('resize', () => {
+  if (isCaptureMode) return;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  gtaoPass.setSize(w, h);
+  bloomPass.setSize(w, h);
+});
+</script>
+</body>
+</html>

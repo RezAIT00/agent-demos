@@ -1,0 +1,45 @@
+{
+  "label": "GPT-6.2 Astra (Codex)",
+  "date": "2026-12-02",
+  "harness": "Codex CLI 0.173.0 (via T3 Code), as a delegated agent",
+  "model_requested": "gpt-6.2-astra",
+  "model_reported": "gpt-6.2-astra",
+  "reasoning_effort": "xhigh",
+  "service_tier": "priority (T3 Code's default for this model)",
+  "build_time_minutes": 9,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-02T21:20:59Z",
+    "final_reply": "2026-12-02T21:30:23Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.170.0",
+  "renderer": "procedural three.js scene from seeded construction: instanced rounded blocks, an orthographic camera whose push-in shrinks the frustum, directional shadows, hemisphere fill, contact shading, ACES and a screen-space highlight bloom, with MSAA off; each 2560x1440 canvas (1280x720 at deviceScaleFactor 2) read with toDataURL as JPEG at quality 0.985 and piped into ffmpeg, which downscales it with Lanczos to 1280x720; captured with playwright-core 1.65.2 driving headless Edge 158 through ANGLE (Direct3D 11), with three.js served from the local node_modules",
+  "render_seconds": 23.0,
+  "render_note": "22.994 s for capture and encode (agent's figure)",
+  "scene_stats": {
+    "pyramid_courses": "29 plus a partial course on the working platform (NOTES.md)",
+    "hauling_gangs": 3,
+    "scaffold_decks": 2,
+    "people": "not stated",
+    "html_lines": 230,
+    "html_bytes": 37633
+  },
+  "video": {
+    "file": "giza.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p (tv range), BT.709, CRF 16, preset slow, faststart",
+    "audio": null,
+    "size_bytes": 11807700
+  },
+  "determinism": "capture.cjs renders 4.125 s, then 10 s, then 4.125 s again and compares the two PNG data URLs. It failed three times on 541 pixels in the waterfall mist until MSAA was turned off (antialias: false), then matched, including on the final run (agent's check)",
+  "skills_loaded": [
+    "demo-giza (installed on the PC): the agent read its SKILL.md and then its PROMPT.md, which is the same text as prompt.md. SKILL.md adds run steps: the output-folder naming, noting the start time, and reporting the build time"
+  ],
+  "follow_up_messages": [],
+  "not_in_repo": "node_modules (the npm install line in NOTES.md restores playwright-core and three)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Paris 1888 and Rome AD 79 demo prompts, and saved as the demo-giza skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" The agent recognised the task and opened the installed demo-giza skill. There were no follow-up messages. Its first full render came out yuvj420p (full range); it caught that with its own ffprobe and re-rendered in tv range. It listed the top-level folder names under the owner's demos folder once, and did not look inside the other generations' folders. The log shows only shell commands and image views: no subagents and no web search (the only network use was npm install). Every turn reports gpt-6.2-astra. The agent reported about nine minutes; build_time_minutes is wall-clock from the prompt to the final reply (9 min 24 s). Four generations started within 45 seconds of each other on the same PC, so they shared the GPU. The agent's files are copied unchanged, except that the local folder path in the NOTES.md commands is replaced with <this folder>."
+}

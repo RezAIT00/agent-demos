@@ -1,0 +1,43 @@
+{
+  "label": "Orchestrator (Neon) (Antigravity)",
+  "date": "2026-12-02",
+  "harness": "Antigravity (via T3 Code), as a delegated agent",
+  "model_requested": "gemini-pro-orchestrator-neon (Antigravity's \"Orchestrator (Neon)\")",
+  "model_reported": null,
+  "reasoning_effort": "provider default: T3 Code offers no effort setting for this model",
+  "swarm_workers": [],
+  "build_time_minutes": 24,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-02T21:20:17Z",
+    "final_reply": "2026-12-02T21:44:38Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.172.0",
+  "renderer": "procedural three.js WebGL scene: voxel terrain and a block-by-block pyramid, GTAOPass, UnrealBloomPass, PCF soft shadows (4096x4096) and ACES, with Math.random replaced by a seeded mulberry32 PRNG; each frame rendered at 2560x1440 through renderAt, captured with page.screenshot as PNG and piped into ffmpeg, which downscales it with Lanczos to 1280x720; captured with playwright-core 1.65.2 driving Playwright's cached headless Chromium (chromium-1234) through ANGLE (Direct3D 11)",
+  "render_seconds": 125.78,
+  "render_note": "125.78 s for the 420-frame capture and encode (agent's figure)",
+  "scene_stats": {
+    "pyramid_courses": "15 full courses plus a partial 16th (NOTES.md)",
+    "hauling_gangs": 4,
+    "queens_pyramids": 3,
+    "people": "about 350 (the agent's status message; not counted)",
+    "html_lines": 3329,
+    "html_bytes": 127659
+  },
+  "video": {
+    "file": "giza.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High (level 4.1), yuv420p, CRF 16, preset slow, faststart",
+    "audio": null,
+    "size_bytes": 15937699
+  },
+  "determinism": "capture.mjs --preview renders 5.0 s, then 11.0 s, then 5.0 s again in one browser session and requires the two 2560x1440 PNG screenshots to match byte for byte. It failed at first (99 of 3,686,400 pixels off by 1); setting the composer's MSAA samples to 0 fixed it, and the check passed twice before the final render (agent's check)",
+  "skills_loaded": [],
+  "follow_up_messages": [],
+  "not_in_repo": "node_modules (npm install restores playwright-core from package.json)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Paris 1888 and Rome AD 79 demo prompts, and saved as the demo-giza skill a few minutes before the runs. The owner asked for a \"swarm Neon\" run; the session picked Antigravity's Orchestrator (Neon) model as the closest match. In this run the orchestrator spawned no workers: every item in the session log is the one agent's own plan-mode switches, shell commands, file edits and image views. T3 Code offers no effort setting for this model and recorded no executed model name. The session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" There were no follow-up messages. The log shows no skill files opened, no subagents, no web search (only three.js version checks, a GTAOPass source download and npm install), and no access to the other generations' folders. Its first preview landed on the PC's integrated AMD GPU and failed on a GLSL error; adding --force_high_performance_gpu moved it to the RTX 3090. It drove Playwright's cached Chromium rather than the machine's Chrome or Edge, which the prompt asks for. NOTES.md gives the render time but not the total build time. build_time_minutes is wall-clock from the prompt to the final reply (24 min 21 s). Four generations started within 45 seconds of each other on the same PC, so they shared the GPU. The agent's files are copied unchanged."
+}

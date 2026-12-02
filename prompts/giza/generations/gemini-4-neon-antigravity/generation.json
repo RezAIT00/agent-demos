@@ -1,0 +1,53 @@
+{
+  "label": "Gemini 4 Neon (Antigravity)",
+  "date": "2026-12-02",
+  "harness": "Antigravity (via T3 Code), as a delegated agent",
+  "model_requested": "gemini-4-neon",
+  "model_reported": "gemini-4-neon-xhigh",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 37,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-02T21:20:31Z",
+    "turn_cancelled_by_t3_code_server_restart": "2026-12-02T21:56:18Z",
+    "automatic_resume": "2026-12-02T21:56:20Z",
+    "final_reply": "2026-12-02T21:57:42Z"
+  },
+  "gpu": "AMD Radeon(TM) Graphics (integrated, ANGLE device 0x13C0); the PC's NVIDIA GeForce RTX 3090 was not used",
+  "three_js": "0.187.0",
+  "renderer": "procedural three.js WebGL scene with rounded voxels, GTAO, ACES, selective bloom and a 4096x4096 sun shadow map, with Math.random replaced by a seeded PRNG during the scene build; each frame rendered at 2560x1440 through renderAt, captured with page.screenshot as PNG and piped into ffmpeg, which downscales it with Lanczos to 1280x720; captured with playwright-core 1.65.2 driving headless Edge through ANGLE (Direct3D 11)",
+  "render_seconds": 203.0,
+  "render_note": "203.0 s for the 420-frame capture and encode (agent's figure), on the integrated GPU",
+  "scene_stats": {
+    "pyramid_courses": "18 plus a partial 19th (NOTES.md)",
+    "people": "about 300 (agent's figure)",
+    "hauling_gangs": 3,
+    "lever_teams": 3,
+    "quarrymen": 24,
+    "queens_pyramids": 3,
+    "bread_ovens": 5,
+    "granaries": 6,
+    "cargo_barges": 4,
+    "reed_boats": 6,
+    "kites": 9,
+    "html_lines": 2217,
+    "html_bytes": 104893
+  },
+  "video": {
+    "file": "giza.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High (level 4.1), yuv420p, CRF 16, preset slow, faststart",
+    "audio": null,
+    "size_bytes": 10793144
+  },
+  "determinism": "render.mjs --check-det renders 5.0 s, 11.3 s, then 5.0 s again in one browser session and compares SHA-256 hashes of the screenshots. It matched on all five runs. After the resume, a live-mode check without ?capture=1 also matched (agent's checks)",
+  "skills_loaded": [],
+  "follow_up_messages": [
+    "(automatic, from T3 Code after its server restarted) T3 Code restarted and resumed this turn. Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it."
+  ],
+  "not_in_repo": "node_modules (npm install restores playwright-core from package.json)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, modeled on the owner's Paris 1888 and Rome AD 79 demo prompts, and saved as the demo-giza skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" A T3 Code server restart cancelled the turn at 21:56:18Z, while the agent was reviewing frames from its finished MP4, and T3 Code resumed it two seconds later with the message above. The resumed turn wrote NOTES.md, deleted its preview folders, ran a live-mode determinism check and replied; it did not change the scene or the video. Its reasoning after the resume says it examined the stills, but it opened no images after the restart. The final render ran on the integrated AMD Radeon graphics: a probe with powerPreference 'high-performance' still returned the AMD adapter, no other adapter selection was tried, and the agent's reasoning calls it 'the discrete GPU'. The log shows no skill files opened, no subagents, no web search (only three.js version checks, a GTAOPass source read and npm install), and no access to the other generations' folders. build_time_minutes is wall-clock from the prompt to the final reply (37 min 11 s), including the restart. Four generations started within 45 seconds of each other on the same PC, so they shared it. The agent's files are copied unchanged, except that the local folder path in the NOTES.md commands and in render.mjs's ROOT constant is replaced with <this folder>."
+}
