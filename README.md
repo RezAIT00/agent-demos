@@ -34,6 +34,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Every Note Is a Collision](prompts/collision-orchestra/) | A 45-second three.js film of a brass machine orchestra where steel balls strike tuned instruments and every sound is synthesized from the physics simulation's own collision events | 1 |
 | [Anime Impact Scene (Lumina SFX)](prompts/anime-impact-scene-lumina-sfx/) | A longer, more detailed take on the Anime Impact Scene brief: an anime fight of at least 30 seconds, with the picture all in code, two heavy impacts that change the colour, and sound effects from Lumina SFX over a synthesized score | 1 |
 | [The Impossible House](prompts/impossible-house/) | A 40-second, seamlessly looping three.js glide through a sunlit villa with impossible architecture: a never-ending staircase, a room that contains itself, a corridor bigger on the inside and a gravity-turning courtyard, scored with a Shepard-Risset glissando synthesized in code | 1 |
+| [WorldBox 3D (Agent Swarm)](prompts/worldbox-3d-swarm/) | A playable 3D voxel recreation of WorldBox built by a 6-worker Antigravity swarm (Vite + TypeScript + three.js), with ground-level street-view warfare, 35 god powers, customizable god-like societies (12 traits, 7 live sliders, 6 presets), procedural audio and a locked 60 fps showcase clip | 1 |
 
 ## Layout
 

@@ -1,0 +1,73 @@
+{
+  "label": "Gemini 4 Neon (Antigravity)",
+  "date": "2026-12-02",
+  "harness": "Antigravity (via T3 Code), coordinating a 6-worker native swarm",
+  "model_requested": "gemini-4-neon",
+  "model_reported": "gemini-4-neon-xhigh",
+  "reasoning_effort": "xhigh",
+  "swarm_workers": [
+    "terrain-world",
+    "civ-sim",
+    "vfx-powers",
+    "scene-renderer",
+    "hud-ui",
+    "qa-verifier"
+  ],
+  "build_time_minutes_active": 112,
+  "timeline_utc": {
+    "message_1_identify_game": "2026-12-02T14:44:18Z",
+    "message_2_start_swarm_v1": "2026-12-02T14:47:18Z",
+    "v1_built_and_verified": "2026-12-02T15:29:26Z",
+    "message_3_first_video_request": "2026-12-02T16:27:35Z",
+    "v1_video_delivered": "2026-12-02T16:33:00Z",
+    "message_4_v2_3d_warfare_request": "2026-12-02T17:08:05Z",
+    "v2_built_and_verified": "2026-12-02T17:34:17Z",
+    "message_5_v2_video_request": "2026-12-02T17:54:22Z",
+    "v2_video_delivered": "2026-12-02T17:57:20Z",
+    "message_6_v3_civ_customizer_request": "2026-12-02T18:07:55Z",
+    "v3_built_and_verified": "2026-12-02T18:23:08Z",
+    "message_7_smooth_60fps_video_request": "2026-12-02T18:49:07Z",
+    "v3_60fps_video_delivered": "2026-12-02T19:04:10Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": "0.172.0",
+  "toolchain": "Vite 6.4.6 + TypeScript 5.7.3 + Three.js 0.172.0 (zero external runtime assets)",
+  "renderer": "Three.js WebGL2 (ACESFilmicToneMapping, PCFSoftShadowMap 2048x2048 with close-zoom shadow frustum focusing), 16x16 dirty-chunked stepped-voxel terrain with baked vertex AO and overhanging turf lips, unified 1496x1496 infinite-horizon GLSL ocean shader with Chamfer shoreline foam, instanced multi-part articulated voxel units/buildings/props/VFX",
+  "render_seconds": 217.2,
+  "scene_stats": {
+    "source_files": 42,
+    "source_lines": 29783,
+    "source_bytes": 991953,
+    "god_powers": 35,
+    "world_presets": 5,
+    "kingdom_traits": 12,
+    "kingdom_presets": 6,
+    "live_stat_sliders": 7
+  },
+  "video": {
+    "file": "worldbox-3d-v3-showcase-60fps.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 60,
+    "frames": 1464,
+    "duration_seconds": 24.4,
+    "frame_cadence_ms": {
+      "min": 16.666,
+      "max": 16.667,
+      "avg": 16.667
+    },
+    "codec": "h264 High (level 4.2), yuv420p (tv, bt709), CRF 18 capped at 6 Mbit/s, faststart",
+    "audio": null,
+    "size_bytes": 18756739,
+    "capture_method": "Deterministic ?capture=1 frame-by-frame stepping (1/60s exact dt per frame) in headless Microsoft Edge (ANGLE D3D11 on RTX 5090) piped via CDP Page.captureScreenshot directly into ffmpeg"
+  },
+  "follow_up_messages": [
+    "Can you make a little mp5 showcase of you playing the game and things that it can do for x \n\njust something little :)",
+    "I like it but it's not 3D enough. I wanted to basically zoom all the way to the little people and see them go to war etc. Keep on using swarm, vastly improve this game.",
+    "Did you make a new gameplay vid?",
+    "In this are able to give stats to the civilzation like \"ultra smart\" \n\"ultra fast\" etc?\n\nLike I want it be fully customizable so we can make like godl-like sociities. etc.",
+    "Okay please remake the video with this. Make sure the video is smooth please"
+  ],
+  "not_in_repo": "node_modules and dist (npm install && npm run dev restores and runs the app)",
+  "notes": "Built interactively by a Gemini 4 Neon (XHigh) coordinator leading a 6-worker native Antigravity swarm (all workers running Gemini 4 Neon XHigh) across three feature waves (V1 base game, V2 ground-level 3D & warfare overhaul, V3 customizable god-like societies). Every wave ended with live headless WebGL2 QA verification and visual screenshot inspection by the qa-verifier worker (0 console errors, 0 browser warnings, 0 WebGL errors). Early preview-recorded videos suffered from 28–32 fps variable-framerate jitter in background Chromium; for the final V3 clip, a ?capture=1 deterministic 1/60s frame stepper was added to src/main.ts and captured via tools/capture_v3_60fps.mjs on the RTX 5090 for an exact 60.000 fps constant cadence."
+}
