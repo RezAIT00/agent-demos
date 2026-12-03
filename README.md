@@ -37,6 +37,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [WorldBox 3D (Agent Swarm)](prompts/worldbox-3d-swarm/) | A playable 3D voxel recreation of WorldBox built by a 6-worker Antigravity swarm (Vite + TypeScript + three.js), with ground-level street-view warfare, 35 god powers, customizable god-like societies (12 traits, 7 live sliders, 6 presets), procedural audio and a locked 60 fps showcase clip | 1 |
 | [Giza](prompts/giza/) | A voxel diorama of Giza around 2560 BC on a floating island at dawn, with the Great Pyramid of Khufu two-thirds built, sledge gangs hauling blocks up the supply ramp, the quarry, the workers' town and the flooded Nile harbor: one three.js HTML file and a 14-second video | 4 |
 | [The Living Bridge](prompts/living-bridge/) | A 24-second three.js film of army ants building with their own bodies: a raid, a bridge of linked ants that widens and slides as ants join and leave it, and a hanging nest with the queen inside, with a synthesized soundtrack timed from the film's own simulations | 1 |
+| [Light Park](prompts/light-park/) | A voxel diorama of a light park on a floating island at night that switches on in a wave from a central light tower: a tunnel of light, a field of glowing orbs, dancing fountains on a mirror lake, giant lantern sculptures, a Ferris wheel, sky lanterns and a fireworks finale, where every installation must light its surroundings. One three.js HTML file and a 14-second video | 4 |
 
 ## Layout
 

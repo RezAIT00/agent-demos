@@ -1,0 +1,47 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "date": "2026-12-03",
+  "harness": "Claude Code 2.1.334 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-opus-5-5",
+  "model_reported": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "speed": "standard (fast mode off)",
+  "build_time_minutes": 61,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T14:26:02Z",
+    "final_reply": "2026-12-03T15:27:30Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "three_js": "0.170.0",
+  "renderer": "procedural voxel scene with a top-down HDR light map (about 9,000 light splats per frame, sampled by every lit material), 16 point lights, moon shadows, glowing haze, beam shaders, rounded voxels with AO, ACES and clamped bloom; 2x capture through renderAt with playwright-core driving Edge through ANGLE (Direct3D 11), piped into ffmpeg (agent's description)",
+  "render_seconds": 18.7,
+  "html_lines": 2940,
+  "html_bytes": 159517,
+  "video": {
+    "file": "light-park.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 15259244
+  },
+  "tokens": {
+    "source": "T3 Code's turn record; matches Claude Code's session log exactly (78 API responses)",
+    "input_total": 15213291,
+    "input_uncached": 156,
+    "input_cache_read": 14726100,
+    "input_cache_write": 487035,
+    "cache_write_ttl": "all 1 hour",
+    "output_total_incl_reasoning": 345186,
+    "reasoning": 210524
+  },
+  "estimated_api_price_usd": 13.75,
+  "price_basis": "Anthropic API list: $4 / 1M input, $0.20 / 1M cache read, $8 / 1M 1-hour cache write (2x input), $20 / 1M output",
+  "follow_up_messages": [],
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, in the format of the Giza prompt, and saved as the demo-light-park skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" Four generations started within 47 seconds of each other on the same PC (NVIDIA GeForce RTX 3090 plus integrated AMD Radeon graphics), so they shared it. There were no follow-up messages. Claude Code compacted the context once. The session log shows no skill load, no web search and no subagents. It listed the parent light-park folder once, which showed the other runs' folder names; it did not open them. build_time_minutes is wall-clock from the prompt to the final reply (61 min 29 s). The agent's files are copied unchanged, except that the local folder path in NOTES.md is replaced with <this folder>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-03, for the tier the run used. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": "node_modules (npm install restores playwright-core from package.json)"
+}

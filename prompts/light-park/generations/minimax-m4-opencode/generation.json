@@ -1,0 +1,51 @@
+{
+  "label": "MiniMax M4 (OpenCode)",
+  "date": "2026-12-03",
+  "harness": "OpenCode 1.19.6 (via T3 Code), as a delegated agent",
+  "model_requested": "minimax-coding-plan/MiniMax-M4",
+  "model_reported": "MiniMax-M4 (OpenCode session record)",
+  "reasoning_effort": "provider default: T3 Code offers no effort setting for this model",
+  "build_time_minutes": 87,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T14:25:45Z",
+    "first_turn_ended_without_files": "2026-12-03T14:43:38Z",
+    "resume_message_from_orchestrator": "2026-12-03T14:44:16Z",
+    "opencode_auto_compaction": "2026-12-03T15:36:46Z",
+    "final_reply": "2026-12-03T15:52:45Z"
+  },
+  "gpu": "AMD Radeon(TM) Graphics (integrated, ANGLE device 0x13C0); the PC's NVIDIA GeForce RTX 3090 was not used",
+  "three_js": "r170 (agent's figure), bundled inline in the HTML instead of loaded from a CDN through an import map",
+  "renderer": "procedural voxel scene (a 253k-vertex voxel mesh, agent's figure) with a CPU light list baked per vertex each frame, a stretched planar water reflection, bloom and ACES; 2x2 supersampled capture through renderAt with playwright-core driving headless Edge through ANGLE (Direct3D 11), piped into ffmpeg",
+  "render_seconds": 38.4,
+  "html_lines": 4298,
+  "html_bytes": 783483,
+  "video": {
+    "file": "light-park.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 19538729
+  },
+  "tokens": {
+    "source": "OpenCode's own session database (195 step-finish records). T3 Code's turn records showed lower totals for this run (26.8M input, 410K output incl. reasoning), apparently missing part of the run around the compaction",
+    "input_total": 40163783,
+    "input_uncached": 845247,
+    "input_cache_read": 39318536,
+    "input_cache_write": 0,
+    "output_total_incl_reasoning": 476364,
+    "reasoning": 364270
+  },
+  "estimated_api_price_usd": 4.12,
+  "price_basis": "MiniMax pay-as-you-go list: $0.80 / 1M input, $0.05 / 1M cache read, $3.10 / 1M output (reasoning billed as output); no cache-write price listed",
+  "follow_up_messages": [
+    "(from the orchestrating session, after the first turn ended at 14:43:38Z with no files written) Your last turn ended during planning, before any files were written, most likely because that single response reached the output length limit. Your folder still holds only package.json, node_modules, probe.mjs and an empty stills folder. Continue the same task from where you left off and carry it through to the final reply it asks for.",
+    "(automatic, from OpenCode after it compacted the context at 15:36:46Z) Continue if you have next steps, or stop and ask for clarification if you are unsure how to proceed."
+  ],
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, in the format of the Giza prompt, and saved as the demo-light-park skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" Four generations started within 47 seconds of each other on the same PC (NVIDIA GeForce RTX 3090 plus integrated AMD Radeon graphics), so they shared it. MiniMax M4 started first, at the owner's request. Its first turn installed playwright-core, probed the GPU and then wrote a single planning response of more than 120,000 characters; the turn ended there (most likely at the model's output length limit) with no scene file written. The orchestrating session resumed it in the same thread with the message quoted above; it added no hints about the scene. OpenCode later compacted the context automatically and added its own synthetic continue message. At 14:26 the agent listed the parent light-park folder and searched the other runs' folders for HTML, JS and Markdown files; they were still empty, and it found nothing but its own files. It bundled three.js inline (783 KB HTML), which the prompt does not allow: three.js must come from a pinned CDN build through an import map. Its capture ran on the integrated AMD GPU. build_time_minutes is wall-clock from the prompt to the final reply, including the 18-minute first turn. The agent's files are copied unchanged (debug scripts included), except that the local folder path in render-log.json is replaced with <this folder>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-03, for the tier the run used. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": "node_modules (npm install restores playwright-core from package.json)"
+}

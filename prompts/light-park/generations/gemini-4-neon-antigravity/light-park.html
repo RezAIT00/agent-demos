@@ -1,0 +1,4504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Floating Voxel Light Park</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #040510;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+
+// ============================================================================
+// 1. DETERMINISTIC SEEDED PRNG & MATH UTILITIES (Zero Math.random() anywhere)
+// ============================================================================
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash2(x, z) {
+  const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+  return h - Math.floor(h);
+}
+
+function noise2(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz);
+  const b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1);
+  const d = hash2(ix + 1, iz + 1);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+
+function fbm2(x, z, octaves = 3) {
+  let v = 0, amp = 0.5, freq = 1;
+  for (let i = 0; i < octaves; i++) {
+    v += amp * noise2(x * freq, z * freq);
+    freq *= 2.03;
+    amp *= 0.5;
+  }
+  return v;
+}
+
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function hslToRgb(h, s, l, target) {
+  h = ((h % 1) + 1) % 1;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  const hh = h * 6;
+  if (hh < 1) { r = c; g = x; }
+  else if (hh < 2) { r = x; g = c; }
+  else if (hh < 3) { g = c; b = x; }
+  else if (hh < 4) { g = x; b = c; }
+  else if (hh < 5) { r = x; b = c; }
+  else { r = c; b = x; }
+  if (target) { target.setRGB(r + m, g + m, b + m); return target; }
+  return new THREE.Color(r + m, g + m, b + m);
+}
+
+// ============================================================================
+// 2. SWITCH-ON WAVE TIMING (0.0s dark moonlit -> 0.2s..2.2s wave races out!)
+// ============================================================================
+const DURATION = 14.0;
+const TOWER_X = 0.0;
+const TOWER_Z = -3.0;
+const WAVE_START = 0.18;
+const WAVE_SPEED = 27.5; // Reaches r=55 (outermost islets) by t ~ 2.18s
+
+function getWaveRadius(t) {
+  return Math.max(0, (t - WAVE_START) * WAVE_SPEED);
+}
+
+// Deterministic per-installation/lamp flicker-on envelope
+function getActivation(x, z, seed, t) {
+  const r = Math.hypot(x - TOWER_X, z - TOWER_Z);
+  const arrive = WAVE_START + r / WAVE_SPEED;
+  const dt = t - arrive;
+  if (dt <= 0) return 0.0;
+  if (dt >= 0.44) return 1.0;
+  const f1 = 0.04 + (seed % 0.05);
+  const f2 = 0.14 + ((seed * 3.7) % 0.07);
+  const f3 = 0.26 + ((seed * 7.1) % 0.06);
+  if (dt < f1) return smoothstep(0, f1, dt) * 1.15;
+  if (dt < f2) return lerp(0.18, 0.92, 0.5 + 0.5 * Math.sin((dt - f1) * 65.0 + seed * 19.0));
+  if (dt < f3) return lerp(0.35, 1.32, smoothstep(f2, f3, dt));
+  return lerp(1.26, 1.0, smoothstep(f3, 0.44, dt));
+}
+
+// ============================================================================
+// 3. RENDERER, SCENE, CAMERA & HDR BLOOM COMPOSER
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({
+  antialias: false,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x040512);
+scene.fog = new THREE.FogExp2(0x070a1e, 0.0021);
+
+const camera = new THREE.PerspectiveCamera(
+  38,
+  window.innerWidth / window.innerHeight,
+  0.5,
+  900
+);
+
+const rtWidth = Math.max(1, Math.floor(window.innerWidth * renderer.getPixelRatio()));
+const rtHeight = Math.max(1, Math.floor(window.innerHeight * renderer.getPixelRatio()));
+const composerTarget = new THREE.WebGLRenderTarget(rtWidth, rtHeight, {
+  type: THREE.HalfFloatType,
+  samples: 4
+});
+const composer = new EffectComposer(renderer, composerTarget);
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.34,  // crisp, jewel-like colored bloom (zero blown-out white blobs!)
+  0.42,  // controlled halo radius
+  1.06   // strict HDR threshold -> lit surfaces stay razor crisp, only true emissives bloom!
+);
+const outputPass = new OutputPass();
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
+
+// ============================================================================
+// 4. CUSTOM 52-LIGHT REAL COLORED PARK LIGHTING ENGINE (onBeforeCompile)
+// ============================================================================
+const NUM_PARK_LIGHTS = 52;
+const parkLightPos = Array.from({ length: NUM_PARK_LIGHTS }, () => new THREE.Vector4(0, -500, 0, 0));
+const parkLightCol = Array.from({ length: NUM_PARK_LIGHTS }, () => new THREE.Vector4(0, 0, 0, 1));
+const waveInfo = new THREE.Vector4(0, 0, TOWER_X, TOWER_Z);
+
+const sharedParkUniforms = {
+  uParkLightPos: { value: parkLightPos },
+  uParkLightCol: { value: parkLightCol },
+  uWaveInfo: { value: waveInfo }
+};
+
+function setParkLight(idx, x, y, z, radius, r, g, b, intensity = 1.0) {
+  if (idx < 0 || idx >= NUM_PARK_LIGHTS) return;
+  parkLightPos[idx].set(x, y, z, intensity > 0.001 ? radius : 0);
+  parkLightCol[idx].set(r * intensity, g * intensity, b * intensity, 1.0);
+}
+
+function applyParkLighting(mat) {
+  mat.customProgramCacheKey = () => 'light-park-lit-v2';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uParkLightPos = sharedParkUniforms.uParkLightPos;
+    shader.uniforms.uParkLightCol = sharedParkUniforms.uParkLightCol;
+    shader.uniforms.uWaveInfo = sharedParkUniforms.uWaveInfo;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vParkWorldPos;
+        varying vec3 vParkWorldNormal;`
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        {
+          vec3 pObjN = objectNormal;
+          #ifdef USE_INSTANCING
+            mat3 pIM = mat3( instanceMatrix );
+            pObjN /= vec3( max(dot(pIM[0], pIM[0]), 1e-6), max(dot(pIM[1], pIM[1]), 1e-6), max(dot(pIM[2], pIM[2]), 1e-6) );
+            pObjN = pIM * pObjN;
+          #endif
+          mat3 pMM = mat3( modelMatrix );
+          pObjN /= vec3( max(dot(pMM[0], pMM[0]), 1e-6), max(dot(pMM[1], pMM[1]), 1e-6), max(dot(pMM[2], pMM[2]), 1e-6) );
+          vParkWorldNormal = normalize( pMM * pObjN );
+        }`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        {
+          vec4 pWP = vec4( transformed, 1.0 );
+          #ifdef USE_INSTANCING
+            pWP = instanceMatrix * pWP;
+          #endif
+          pWP = modelMatrix * pWP;
+          vParkWorldPos = pWP.xyz;
+        }`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec4 uParkLightPos[${NUM_PARK_LIGHTS}];
+        uniform vec4 uParkLightCol[${NUM_PARK_LIGHTS}];
+        uniform vec4 uWaveInfo;
+        varying vec3 vParkWorldPos;
+        varying vec3 vParkWorldNormal;`
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        {
+          vec3 pN = normalize(vParkWorldNormal);
+          if (!gl_FrontFacing) pN = -pN;
+          vec3 pV = normalize(cameraPosition - vParkWorldPos);
+          vec3 pDiff = vec3(0.0);
+          vec3 pSpec = vec3(0.0);
+          float pRough = clamp(roughnessFactor, 0.14, 0.96);
+          float pSpecPow = mix(92.0, 9.0, pRough * pRough);
+          float pSpecStr = mix(0.46, 0.06, pRough);
+
+          for (int i = 0; i < ${NUM_PARK_LIGHTS}; i++) {
+            vec4 lPos = uParkLightPos[i];
+            if (lPos.w <= 0.001) continue;
+            vec3 toL = lPos.xyz - vParkWorldPos;
+            float d2 = dot(toL, toL);
+            float r2 = lPos.w * lPos.w;
+            if (d2 >= r2) continue;
+            float d = sqrt(d2);
+            float nd = d / lPos.w;
+            float att = 1.0 - nd * nd;
+            att = (att * att) / (1.0 + 0.024 * d2);
+            vec3 L = toL / max(d, 0.0001);
+            float ndl = dot(pN, L);
+            // Physical diffuse + soft foliage/voxel wrap bounce
+            float diff = max(ndl, 0.0) * 0.86 + clamp((ndl + 0.45) / 1.45, 0.0, 1.0) * 0.26;
+            vec3 col = uParkLightCol[i].rgb;
+            pDiff += col * (diff * att);
+            if (ndl > -0.15) {
+              vec3 H = normalize(L + pV);
+              float sp = pow(max(dot(pN, H), 0.0), pSpecPow) * pSpecStr;
+              pSpec += col * (sp * att);
+            }
+          }
+
+          // Expanding radial switch-on wave sweeping across every surface!
+          if (uWaveInfo.y > 0.001) {
+            float distT = length(vParkWorldPos.xz - uWaveInfo.zw);
+            float ringD = distT - uWaveInfo.x;
+            float band = exp(-(ringD * ringD) / 5.5) * uWaveInfo.y;
+            float trail = smoothstep(-6.0, 0.0, ringD) * (1.0 - smoothstep(0.0, 1.8, ringD)) * uWaveInfo.y * 0.22;
+            vec3 wCol = mix(vec3(0.12, 0.88, 1.0), vec3(1.0, 0.62, 0.18), clamp(uWaveInfo.x / 52.0, 0.0, 1.0));
+            float topMask = clamp(pN.y * 0.5 + 0.55, 0.22, 1.0);
+            pDiff += wCol * (band * 1.35 + trail) * topMask;
+            pSpec += wCol * (band * 0.32) * topMask;
+          }
+
+          reflectedLight.directDiffuse += diffuseColor.rgb * pDiff;
+          reflectedLight.directSpecular += pSpec;
+        }`
+      );
+  };
+  return mat;
+}
+
+// ============================================================================
+// 5. SHARED GEOMETRIES & MATERIALS (Rounded Voxels!)
+// ============================================================================
+const geoRoundedCube = new RoundedBoxGeometry(1.0, 1.0, 1.0, 1, 0.13);
+const geoSmallCube = new RoundedBoxGeometry(1.0, 1.0, 1.0, 1, 0.18);
+const geoSphereLow = new THREE.IcosahedronGeometry(0.5, 1);
+const geoSphereMed = new THREE.SphereGeometry(0.5, 14, 10);
+
+const matTerrain = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.72,
+  metalness: 0.04
+}));
+
+const matStone = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.56,
+  metalness: 0.08
+}));
+
+const matWood = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0x7d4f32,
+  roughness: 0.72,
+  metalness: 0.04
+}));
+
+const matIsletLeaves = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0x1e593d,
+  roughness: 0.78,
+  metalness: 0.02
+}));
+
+const matCozyPersonA = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xc94d6b, roughness: 0.55 }));
+const matCozyPersonB = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x3b7ac9, roughness: 0.55 }));
+
+const matPeople = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.55,
+  metalness: 0.05
+}));
+
+const matFoliage = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.78,
+  metalness: 0.02
+}));
+
+const matStructure = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.42,
+  metalness: 0.22
+}));
+
+// Emissive HDR material helper (uses MeshBasicMaterial with HDR linear colors for crisp controlled bloom!)
+function makeGlowMat(hexOrRgb, mult = 1.6, transparent = false, opacity = 1.0) {
+  const c = new THREE.Color(hexOrRgb);
+  c.multiplyScalar(mult);
+  return new THREE.MeshBasicMaterial({
+    color: c,
+    transparent,
+    opacity,
+    toneMapped: true
+  });
+}
+
+// ============================================================================
+// 6. COOL MOONLIGHT & DEEP BLUE-VIOLET NIGHT SKY + STARS + FULL MOON
+// ============================================================================
+// Visible full moon positioned cleanly in upper-left sky (inside 16:9 frame & reflected in lake!)
+const moonVisualDir = new THREE.Vector3(-0.34, 0.27, -0.90).normalize();
+// Sculptural cool moonlight key angled from high front-left so Frame 0 reads clearly with soft shadows!
+const moonKeyDir = new THREE.Vector3(-0.48, 0.66, 0.57).normalize();
+
+// Cool silvery-indigo moonlight casting soft shadows
+const moonLight = new THREE.DirectionalLight(0x8fb0ff, 1.38);
+moonLight.position.copy(moonKeyDir).multiplyScalar(125);
+moonLight.castShadow = true;
+moonLight.shadow.mapSize.set(2048, 2048);
+moonLight.shadow.camera.near = 20;
+moonLight.shadow.camera.far = 260;
+moonLight.shadow.camera.left = -66;
+moonLight.shadow.camera.right = 66;
+moonLight.shadow.camera.top = 58;
+moonLight.shadow.camera.bottom = -58;
+moonLight.shadow.bias = -0.0005;
+moonLight.shadow.normalBias = 0.04;
+scene.add(moonLight);
+
+// Rich nocturnal blue-violet hemisphere fill (clean sculptural moonlight on Frame 1, zero muddy blackness!)
+const hemiLight = new THREE.HemisphereLight(0x4c62b8, 0x1d1c44, 0.98);
+scene.add(hemiLight);
+
+// Soft cool rim light from back-left moonlight direction for silhouettes & underside rock strata
+const rimMoon = new THREE.DirectionalLight(0x637ad6, 0.58);
+rimMoon.position.copy(moonVisualDir).multiplyScalar(110);
+scene.add(rimMoon);
+
+// Procedural Night Sky Dome (velvety deep blue-violet zenith, twilight indigo horizon, visible Full Moon!)
+const skyGeo = new THREE.SphereGeometry(480, 48, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+  uniforms: {
+    uMoonDir: { value: moonVisualDir },
+    uTime: { value: 0 }
+  },
+  vertexShader: /* glsl */`
+    varying vec3 vDir;
+    void main() {
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform vec3 uMoonDir;
+    uniform float uTime;
+    varying vec3 vDir;
+
+    float hash3(vec3 p) {
+      p = fract(p * 0.3183099 + 0.1);
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    float vnoise(vec3 x) {
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash3(i + vec3(0,0,0)), hash3(i + vec3(1,0,0)), f.x),
+            mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x),
+            mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
+        f.z);
+    }
+
+    void main() {
+      vec3 d = normalize(vDir);
+      // Shift horizon downward because camera looks down onto the floating island from above!
+      float y = d.y + 0.24;
+
+      // Velvety deep nocturnal blue-violet sky gradient (rich contrast for stars, moon, beams & fireworks!)
+      vec3 nadir = vec3(0.007, 0.009, 0.024);
+      vec3 horizon = vec3(0.032, 0.028, 0.095);
+      vec3 midSky = vec3(0.016, 0.020, 0.068);
+      vec3 zenith = vec3(0.008, 0.010, 0.038);
+
+      vec3 col = y >= 0.0
+        ? mix(horizon, mix(midSky, zenith, smoothstep(0.16, 0.58, y)), smoothstep(0.0, 0.28, y))
+        : mix(horizon, nadir, smoothstep(0.0, -0.32, y));
+
+      // Subtle violet-indigo Milky Way nebula ribbon arching across the starry sky
+      float band = exp(-pow(dot(d, normalize(vec3(0.35, 0.72, -0.59))), 2.0) * 10.0);
+      float n1 = vnoise(d * 6.5);
+      float n2 = vnoise(d * 14.0 + vec3(2.3));
+      float cloud = smoothstep(0.28, 0.86, n1 * 0.65 + n2 * 0.35) * band * smoothstep(-0.22, 0.08, d.y);
+      col += mix(vec3(0.030, 0.022, 0.088), vec3(0.025, 0.058, 0.125), n2) * cloud * 0.85;
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+scene.add(skyMesh);
+
+// Sculpted 3D Full Moon with procedural craters & luminous blue-silver atmospheric halo!
+// Positioned in upper-left sky so it stays 100% visible throughout the 30° orbit & reflects in the lake!
+const moonPos = new THREE.Vector3(-124, 15, -225);
+const moonMat = new THREE.ShaderMaterial({
+  fog: false,
+  vertexShader: /* glsl */`
+    varying vec3 vNormal;
+    varying vec3 vLocalPos;
+    void main() {
+      vNormal = normalize(normalMatrix * normal);
+      vLocalPos = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec3 vNormal;
+    varying vec3 vLocalPos;
+    float hash3(vec3 p) {
+      p = fract(p * 0.3183099 + 0.1);
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float vn(vec3 x) {
+      vec3 i = floor(x), f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash3(i), hash3(i+vec3(1,0,0)), f.x), mix(hash3(i+vec3(0,1,0)), hash3(i+vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash3(i+vec3(0,0,1)), hash3(i+vec3(1,0,1)), f.x), mix(hash3(i+vec3(0,1,1)), hash3(i+vec3(1,1,1)), f.x), f.y),
+        f.z);
+    }
+    void main() {
+      float c1 = vn(vLocalPos * 4.5) * 0.55 + vn(vLocalPos * 10.5) * 0.30 + vn(vLocalPos * 22.0) * 0.15;
+      float maria = smoothstep(0.36, 0.68, c1);
+      float limb = smoothstep(0.0, 0.55, abs(vNormal.z));
+      vec3 darkSea = vec3(0.74, 0.80, 0.94);
+      vec3 brightHigh = vec3(1.26, 1.24, 1.18);
+      vec3 col = mix(darkSea, brightHigh, maria) * (0.78 + 0.26 * limb);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const fullMoonMesh = new THREE.Mesh(new THREE.SphereGeometry(11.5, 28, 22), moonMat);
+fullMoonMesh.position.copy(moonPos);
+scene.add(fullMoonMesh);
+
+// Soft atmospheric lunar halo around the Full Moon
+const moonHaloCanvas = document.createElement('canvas');
+moonHaloCanvas.width = 128; moonHaloCanvas.height = 128;
+const mhCtx = moonHaloCanvas.getContext('2d');
+const mhGrad = mhCtx.createRadialGradient(64, 64, 8, 64, 64, 62);
+mhGrad.addColorStop(0.0, 'rgba(215, 232, 255, 0.65)');
+mhGrad.addColorStop(0.28, 'rgba(135, 172, 255, 0.30)');
+mhGrad.addColorStop(0.62, 'rgba(85, 118, 225, 0.10)');
+mhGrad.addColorStop(1.0, 'rgba(40, 60, 160, 0.0)');
+mhCtx.fillStyle = mhGrad;
+mhCtx.fillRect(0, 0, 128, 128);
+const moonHaloTex = new THREE.CanvasTexture(moonHaloCanvas);
+moonHaloTex.colorSpace = THREE.SRGBColorSpace;
+const moonHaloSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: moonHaloTex,
+  transparent: true,
+  depthWrite: false,
+  fog: false,
+  blending: THREE.AdditiveBlending
+}));
+moonHaloSprite.position.copy(moonPos);
+moonHaloSprite.scale.set(92, 92, 1);
+scene.add(moonHaloSprite);
+
+// Twinkling Starfield (2,200 crisp stars shining brightly against deep blue-violet sky!)
+const starRng = makeRng(104729);
+const STAR_COUNT = 2200;
+const starPos = new Float32Array(STAR_COUNT * 3);
+const starCol = new Float32Array(STAR_COUNT * 3);
+const starSize = new Float32Array(STAR_COUNT);
+const starPhase = new Float32Array(STAR_COUNT);
+for (let i = 0; i < STAR_COUNT; i++) {
+  const u = starRng();
+  const v = starRng();
+  const theta = u * Math.PI * 2;
+  const phi = Math.acos(lerp(-0.28, 1.0, v));
+  const r = 420 + starRng() * 35;
+  starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+  starPos[i * 3 + 1] = r * Math.cos(phi);
+  starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+  const tint = starRng();
+  const c = tint < 0.3 ? new THREE.Color(0xbad8ff)
+    : tint < 0.65 ? new THREE.Color(0xffffff)
+    : tint < 0.85 ? new THREE.Color(0xffe4b5)
+    : new THREE.Color(0xdcc2ff);
+  const bright = 0.65 + Math.pow(starRng(), 1.9) * 1.45;
+  starCol[i * 3] = c.r * bright;
+  starCol[i * 3 + 1] = c.g * bright;
+  starCol[i * 3 + 2] = c.b * bright;
+  starSize[i] = 2.0 + Math.pow(starRng(), 2.6) * 4.8;
+  starPhase[i] = starRng() * Math.PI * 2;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute('aColor', new THREE.BufferAttribute(starCol, 3));
+starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1));
+starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhase, 1));
+const starMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  fog: false,
+  uniforms: { uTime: { value: 0 }, uPixelRatio: { value: (window.innerHeight / 720) * renderer.getPixelRatio() } },
+  vertexShader: /* glsl */`
+    attribute vec3 aColor;
+    attribute float aSize;
+    attribute float aPhase;
+    uniform float uTime;
+    uniform float uPixelRatio;
+    varying vec3 vColor;
+    varying float vTwinkle;
+    void main() {
+      vColor = aColor;
+      vTwinkle = 0.65 + 0.35 * sin(uTime * (1.8 + fract(aPhase * 3.1) * 2.4) + aPhase * 6.283);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = clamp(aSize * uPixelRatio * (340.0 / -mv.z), 1.0, 9.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec3 vColor;
+    varying float vTwinkle;
+    void main() {
+      vec2 p = gl_PointCoord - 0.5;
+      float d = length(p);
+      if (d > 0.5) discard;
+      float core = exp(-d * d * 26.0);
+      gl_FragColor = vec4(vColor * core * vTwinkle, core);
+    }
+  `
+});
+scene.add(new THREE.Points(starGeo, starMat));
+
+// ============================================================================
+// 7. ISLAND TOPOGRAPHY & VOXEL TERRAIN ENGINE (with true 3D Voxel AO!)
+// ============================================================================
+const LAKE_Y = 0.08;
+
+function getIslandMask(x, z) {
+  const ex = x / 1.09;
+  const ez = z / 0.93;
+  const ang = Math.atan2(ez, ex);
+  const edgeR = 37.5
+    + 2.6 * Math.cos(ang * 2 - 0.35)
+    + 2.1 * Math.sin(ang * 3 + 0.75)
+    + 1.3 * Math.cos(ang * 5 - 1.1);
+  return Math.hypot(ex, ez) - edgeR; // < 0 inside island
+}
+
+// Organic central lake lagoon + tower peninsula + waterfall outlet channel
+function isTowerPeninsula(x, z) {
+  const d = Math.hypot(x - TOWER_X, z - TOWER_Z);
+  if (d < 6.4) return true;
+  // North causeway to carousel/back promenade
+  if (Math.abs(x - 0.5) <= 1.8 && z <= -8.5 && z >= -15.5) return true;
+  // East-southeast causeway toward tunnel promenade
+  if (x >= 5.0 && x <= 15.5 && Math.abs(z - (-1.5 + (x - 5.0) * 0.25)) <= 1.7) return true;
+  return false;
+}
+
+function isWaterfallChannel(x, z) {
+  // Channel leading south-southwest from lake edge to front-left rim
+  if (z < 14 || z > 35) return false;
+  const cx = -9.5 - smoothstep(14, 33, z) * 1.8;
+  return Math.abs(x - cx) < 2.4;
+}
+
+function isStreamChannel(x, z) {
+  // Winding stream from hillside (-23, -17) down to lake west inlet (-14, -2)
+  if (x < -25.5 || x > -12.5 || z < -19 || z > 1) return false;
+  const t = clamp((z + 18) / 18, 0, 1);
+  const cx = lerp(-23.0, -14.2, t) + Math.sin(t * Math.PI * 1.6) * 2.2;
+  return Math.abs(x - cx) < 1.85;
+}
+
+function isLakeWater(x, z) {
+  if (getIslandMask(x, z) > 0.2) return false;
+  if (isTowerPeninsula(x, z)) return false;
+  if (isWaterfallChannel(x, z)) return true;
+
+  // Main organic kidney-shaped lagoon around (0, 5)
+  const lx = (x - 0.5) / 16.8;
+  const lz = (z - 4.8) / 14.2;
+  const ang = Math.atan2(lz, lx);
+  const r = Math.hypot(lx, lz);
+  const boundary = 1.0 + 0.14 * Math.sin(ang * 2 + 0.5) + 0.09 * Math.cos(ang * 3 - 0.8);
+  return r < boundary;
+}
+
+// Tunnel curve (sweeping along right parkland)
+const tunnelCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(14.5, 1.5, 20.5),
+  new THREE.Vector3(23.5, 1.5, 14.5),
+  new THREE.Vector3(27.5, 1.8, 5.5),
+  new THREE.Vector3(27.0, 2.0, -3.5),
+  new THREE.Vector3(22.5, 2.5, -10.5)
+]);
+
+function distToCurveXZ(curve, x, z, samples = 36) {
+  let minD = 999;
+  for (let i = 0; i <= samples; i++) {
+    const p = curve.getPoint(i / samples);
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
+// Precompute path polyline points for fast distance queries
+const tunnelSamples = tunnelCurve.getPoints(42);
+function distToTunnelXZ(x, z) {
+  let minD = 999;
+  for (let i = 0; i < tunnelSamples.length; i++) {
+    const p = tunnelSamples[i];
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
+function isPathTile(x, z) {
+  if (isLakeWater(x, z) || isStreamChannel(x, z)) return false;
+  // Light Tower plaza & causeways
+  if (isTowerPeninsula(x, z)) return true;
+  // Tunnel of light walkway
+  if (distToTunnelXZ(x, z) < 2.6) return true;
+  // Front lakeside promenade (watching fountains + food stalls!)
+  const dProm = Math.abs(Math.hypot((x - 1.0) / 1.15, (z - 5.0) / 1.0) - 18.2);
+  if (dProm < 2.3 && z > 8) return true;
+  // Food stalls plaza (front-left)
+  if (x >= -26 && x <= -13 && z >= 16 && z <= 25) return true;
+  // Ferris wheel & carousel plaza
+  if (Math.hypot(x - 21, z + 20) < 6.8 || Math.hypot(x - 6, z + 23) < 6.8) return true;
+  // Connecting curved walkway behind lake from carousel to footbridge
+  if (Math.abs(z - (-15.5 + Math.sin(x * 0.14) * 2.2)) < 1.8 && x > -22 && x < 24) return true;
+  return false;
+}
+
+// Continuous surface elevation y (integer voxel top height)
+function getTerrainHeight(x, z) {
+  const mask = getIslandMask(x, z);
+  if (mask > 0.5) return -99;
+
+  if (isLakeWater(x, z)) {
+    return isWaterfallChannel(x, z) ? -1 : -3;
+  }
+
+  if (isTowerPeninsula(x, z)) {
+    const dT = Math.hypot(x - TOWER_X, z - TOWER_Z);
+    return dT < 6.2 ? 2 : 1;
+  }
+
+  // Base gentle parkland rolling elevation
+  let h = 1.4 + fbm2(x * 0.055 + 10, z * 0.055 + 10, 2) * 1.6;
+
+  // Field of Light hillside (back-left amphitheater sloping toward camera!)
+  const fhDist = Math.hypot((x + 25.5) / 13.5, (z + 14.5) / 11.5);
+  if (fhDist < 1.25) {
+    const mound = smoothstep(1.25, 0.0, fhDist);
+    h += mound * 6.8;
+  }
+
+  // Carnival terrace (back-right for Ferris wheel & carousel)
+  const carDist = Math.hypot((x - 14.5) / 16.5, (z + 21.5) / 10.5);
+  if (carDist < 1.1) {
+    h = Math.max(h, lerp(1.8, 3.2, smoothstep(1.1, 0.35, carDist)));
+  }
+
+  // Smoothly flatten lakeside promenade, food stalls, and tunnel walkway
+  if (z > 14 && x > -28 && x < 24) {
+    h = lerp(h, 1.2, smoothstep(12, 18, z) * 0.72);
+  }
+  if (distToTunnelXZ(x, z) < 4.5) {
+    const tBlend = smoothstep(4.5, 2.0, distToTunnelXZ(x, z));
+    const targetH = lerp(1.2, 2.4, clamp((-z + 20) / 34, 0, 1));
+    h = lerp(h, targetH, tBlend);
+  }
+
+  // Stream channel carving
+  if (isStreamChannel(x, z)) {
+    const t = clamp((z + 18) / 18, 0, 1);
+    return Math.round(lerp(3.2, -0.5, t));
+  }
+
+  // Taper down slightly at very rim
+  const rimTaper = smoothstep(-5.0, 0.0, mask);
+  h -= rimTaper * 0.6;
+
+  return Math.max(1, Math.round(h));
+}
+
+// Underside tapered rocky bottom with dramatic jagged hanging rock spikes!
+function getUndersideDepth(x, z) {
+  const mask = getIslandMask(x, z); // negative inside, 0 at rim
+  if (mask > 0.3) return 0;
+  const inside = clamp(-mask / 38.0, 0, 1); // 0 at edge -> 1 at center
+  // Base inverted cone bowl tapering down to ~ -14 at center
+  let depth = -2.2 - Math.pow(inside, 0.72) * 12.5;
+  // Rugged rock ridges
+  depth -= fbm2(x * 0.09 + 31, z * 0.09 - 17, 3) * (4.0 + 7.5 * inside);
+
+  // Sculpted jagged hanging rock spikes clustered under island!
+  const spikes = [
+    [0, 0, 9.5, 11.5],
+    [-14, 12, 7.5, 9.2],
+    [15, 11, 7.5, 8.8],
+    [-21, -8, 7.0, 8.5],
+    [19, -11, 7.5, 8.2],
+    [-5, 21, 6.2, 7.6],
+    [7, 19, 6.0, 6.8],
+    [-26, 9, 5.5, 6.2],
+    [26, 4, 5.5, 6.2],
+    [-9, -20, 6.5, 7.5],
+    [6, -21, 6.0, 7.0],
+    [-17, 22, 5.0, 5.5]
+  ];
+  for (let i = 0; i < spikes.length; i++) {
+    const [sx, sz, rad, len] = spikes[i];
+    const d = Math.hypot(x - sx, z - sz);
+    if (d < rad) {
+      const s = 1.0 - d / rad;
+      depth -= Math.pow(s, 1.65) * len;
+    }
+  }
+  return Math.round(depth);
+}
+
+// Build 3D Voxel Occupancy Grid for Island + Baked 26-neighbor Voxel AO!
+const GX_MIN = -45, GX_MAX = 45;
+const GY_MIN = -28, GY_MAX = 12;
+const GZ_MIN = -40, GZ_MAX = 40;
+const GX_LEN = GX_MAX - GX_MIN + 1;
+const GY_LEN = GY_MAX - GY_MIN + 1;
+const GZ_LEN = GZ_MAX - GZ_MIN + 1;
+const gridOcc = new Uint8Array(GX_LEN * GY_LEN * GZ_LEN);
+
+function gIdx(x, y, z) {
+  if (x < GX_MIN || x > GX_MAX || y < GY_MIN || y > GY_MAX || z < GZ_MIN || z > GZ_MAX) return -1;
+  return (x - GX_MIN) + GX_LEN * ((y - GY_MIN) + GY_LEN * (z - GZ_MIN));
+}
+function setGrid(x, y, z, v) { const i = gIdx(x, y, z); if (i >= 0) gridOcc[i] = v; }
+function getGrid(x, y, z) { const i = gIdx(x, y, z); return i >= 0 ? gridOcc[i] : 0; }
+
+// Voxel material type IDs in gridOcc:
+// 1 = grass, 2 = stone path, 3 = topsoil, 4 = clay/earth strata, 5 = slate rock, 6 = deep basalt, 7 = lake sand/stone, 8 = hedge, 9 = crystal vein
+const terrRng = makeRng(42069);
+
+for (let x = GX_MIN; x <= GX_MAX; x++) {
+  for (let z = GZ_MIN; z <= GZ_MAX; z++) {
+    const mask = getIslandMask(x, z);
+    if (mask > 0.25) continue;
+    const topY = getTerrainHeight(x, z);
+    const botY = Math.min(topY - 1, getUndersideDepth(x, z));
+    const isLake = isLakeWater(x, z);
+    const isStream = isStreamChannel(x, z);
+    const isPath = isPathTile(x, z);
+
+    for (let y = botY; y <= topY; y++) {
+      let type = 5;
+      if (y === topY) {
+        if (isLake || isStream) type = 7;
+        else if (isPath) type = 2;
+        else type = 1;
+      } else if (y >= topY - 2 && !isLake) {
+        type = 3; // rich topsoil
+      } else if (y >= topY - 5 && !isLake) {
+        type = 4; // warm clay / ochre sandstone strata
+      } else if (y < -12) {
+        type = 6; // deep dark basalt spikes
+      } else {
+        type = 5; // slate rock
+      }
+
+      // Glowing crystal veins embedded diagonally across underside rock walls & spikes!
+      if (y <= -2 && y >= botY + 1) {
+        const vein1 = Math.abs(Math.sin((x * 0.17 + y * 0.44 - z * 0.12))) < 0.13;
+        const vein2 = Math.abs(Math.sin((x * 0.13 - y * 0.38 + z * 0.21 + 1.7))) < 0.12;
+        const cluster = noise2(x * 0.16 + 7, z * 0.16 - y * 0.20);
+        if ((vein1 || vein2) && cluster > 0.48) {
+          type = 9;
+        }
+      }
+      setGrid(x, y, z, type);
+    }
+
+    // Add manicured hedges framing plazas, food stalls, and paths
+    if (!isLake && !isStream && !isPath && mask < -3.2) {
+      const nearPath = isPathTile(x + 1, z) || isPathTile(x - 1, z) || isPathTile(x, z + 1) || isPathTile(x, z - 1);
+      const nearTunnel = distToTunnelXZ(x, z) > 2.8 && distToTunnelXZ(x, z) < 4.2;
+      const inFieldOfLight = Math.hypot((x + 25.5) / 12.5, (z + 14.5) / 10.5) < 1.05;
+      if (!inFieldOfLight && (nearTunnel || (nearPath && Math.abs(x) < 28 && z < 16 && z > -25 && hash2(Math.floor(x / 3), Math.floor(z / 3)) > 0.62))) {
+        if (!isLakeWater(x + 1, z) && !isLakeWater(x - 1, z) && !isLakeWater(x, z + 1) && !isLakeWater(x, z - 1)) {
+          setGrid(x, topY + 1, z, 8);
+          if (hash2(x, z) > 0.3) setGrid(x, topY + 2, z, 8);
+        }
+      }
+    }
+  }
+}
+
+// Extract only visible surface voxels + compute true baked 3D Voxel Ambient Occlusion!
+const terrTransforms = [];
+const terrColors = [];
+const crystalVoxels = [];
+const dummy = new THREE.Object3D();
+const tmpCol = new THREE.Color();
+
+const paletteBase = {
+  1: [0x2a5c3c, 0x316944, 0x245136], // lush deep night emerald lawn (catches colored light beautifully!)
+  2: [0x7e8599, 0x8b90a3, 0x70788c], // bright moonlit stone path tiles (vibrant light reflectors!)
+  3: [0x543828, 0x4b3123, 0x5c3e2c], // dark topsoil
+  4: [0x7d553b, 0x6f4934, 0x8a5f42], // layered ochre/terracotta strata
+  5: [0x4c536b, 0x434a61, 0x575e78], // slate bedrock
+  6: [0x33384d, 0x2c3045, 0x3b4059], // deep indigo-basalt spikes
+  7: [0x244658, 0x1e3c4d, 0x2d5466], // lakebed stone & sand
+  8: [0x1f4f32, 0x265e3b, 0x1a442a]  // manicured dark hedges
+};
+
+for (let x = GX_MIN; x <= GX_MAX; x++) {
+  for (let y = GY_MIN; y <= GY_MAX; y++) {
+    for (let z = GZ_MIN; z <= GZ_MAX; z++) {
+      const t = getGrid(x, y, z);
+      if (t === 0) continue;
+
+      // 6-neighbor hidden-voxel culling!
+      const occ6 =
+        (getGrid(x + 1, y, z) ? 1 : 0) +
+        (getGrid(x - 1, y, z) ? 1 : 0) +
+        (getGrid(x, y + 1, z) ? 1 : 0) +
+        (getGrid(x, y - 1, z) ? 1 : 0) +
+        (getGrid(x, y, z + 1) ? 1 : 0) +
+        (getGrid(x, y, z - 1) ? 1 : 0);
+      if (occ6 === 6) continue;
+
+      if (t === 9) {
+        crystalVoxels.push({ x, y, z, seed: hash2(x * 1.7 + y, z * 2.3) });
+        continue;
+      }
+
+      // 26-neighbor ambient occlusion focusing on upper & side creases
+      let aoHits = 0;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = 0; dy <= 1; dy++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            if (getGrid(x + dx, y + dy, z + dz)) aoHits += (dy === 1 ? 1.35 : 0.45);
+          }
+        }
+      }
+      const ao = clamp(1.0 - aoHits * 0.042, 0.46, 1.0);
+
+      const pal = paletteBase[t] || paletteBase[5];
+      const pick = pal[Math.floor(hash2(x * 1.3 + y * 0.7, z * 1.9) * pal.length) % pal.length];
+      tmpCol.setHex(pick);
+
+      // Subtle strata banding on rock
+      if (t === 4 || t === 5) {
+        const band = 0.90 + 0.16 * Math.sin(y * 1.35 + x * 0.06);
+        tmpCol.multiplyScalar(band);
+      }
+      tmpCol.multiplyScalar(ao);
+
+      terrTransforms.push(x, y, z);
+      terrColors.push(tmpCol.r, tmpCol.g, tmpCol.b);
+    }
+  }
+}
+
+const terrainMesh = new THREE.InstancedMesh(geoRoundedCube, matTerrain, terrTransforms.length / 3);
+terrainMesh.castShadow = true;
+terrainMesh.receiveShadow = true;
+for (let i = 0; i < terrTransforms.length / 3; i++) {
+  dummy.position.set(terrTransforms[i * 3], terrTransforms[i * 3 + 1], terrTransforms[i * 3 + 2]);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1.01, 1.01, 1.01); // tiny overlap eliminates any micro-cracks!
+  dummy.updateMatrix();
+  terrainMesh.setMatrixAt(i, dummy.matrix);
+  tmpCol.setRGB(terrColors[i * 3], terrColors[i * 3 + 1], terrColors[i * 3 + 2]);
+  terrainMesh.setColorAt(i, tmpCol);
+}
+terrainMesh.instanceMatrix.needsUpdate = true;
+terrainMesh.instanceColor.needsUpdate = true;
+scene.add(terrainMesh);
+
+// Glowing Crystal Veins on the Underside (animated subtle pulse + switch-on wave!)
+const matCrystal = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const crystalMesh = new THREE.InstancedMesh(geoRoundedCube, matCrystal, Math.max(1, crystalVoxels.length));
+for (let i = 0; i < crystalVoxels.length; i++) {
+  const cv = crystalVoxels[i];
+  dummy.position.set(cv.x, cv.y, cv.z);
+  dummy.rotation.set(cv.seed * 0.5, cv.seed * 0.8, 0);
+  dummy.scale.set(1.08, 1.08, 1.08);
+  dummy.updateMatrix();
+  crystalMesh.setMatrixAt(i, dummy.matrix);
+}
+crystalMesh.instanceMatrix.needsUpdate = true;
+scene.add(crystalMesh);
+
+// ============================================================================
+// 8. STILL MIRROR-LIKE LAKE (Custom HDR Planar Reflector!) + STREAM + FOOTBRIDGE
+// ============================================================================
+// Build custom lake polygon geometry matching carved basin so zero edge overflow!
+const lakeShapePts = [];
+const lakeGridStep = 1.0;
+const lakePositions = [];
+const lakeIndices = [];
+const lakeVertMap = new Map();
+function getLakeVert(ix, iz) {
+  const key = ix + ',' + iz;
+  let id = lakeVertMap.get(key);
+  if (id === undefined) {
+    id = lakePositions.length / 3;
+    lakeVertMap.set(key, id);
+    // Reflector lives in local XY plane (rotated -PI/2 around X -> local +X = world +X, local +Y = world -Z)
+    lakePositions.push(ix, -iz, 0);
+  }
+  return id;
+}
+for (let x = -22; x <= 22; x++) {
+  for (let z = -16; z <= 34; z++) {
+    // Include cell if it or any direct neighbor is lake water (extends smoothly under shore banks -> zero seam holes!)
+    if (
+      isLakeWater(x, z) || isLakeWater(x + 1, z) ||
+      isLakeWater(x, z + 1) || isLakeWater(x + 1, z + 1)
+    ) {
+      if (getIslandMask(x + 0.5, z + 0.5) < 0.8 || isWaterfallChannel(x + 0.5, z + 0.5)) {
+        const a = getLakeVert(x, z);
+        const b = getLakeVert(x + 1, z);
+        const c = getLakeVert(x + 1, z + 1);
+        const d = getLakeVert(x, z + 1);
+        lakeIndices.push(a, d, c, a, c, b);
+      }
+    }
+  }
+}
+const lakeGeo = new THREE.BufferGeometry();
+lakeGeo.setAttribute('position', new THREE.Float32BufferAttribute(lakePositions, 3));
+lakeGeo.setIndex(lakeIndices);
+lakeGeo.computeVertexNormals();
+
+// Custom Linear-HDR Mirror Lake Shader with Animated Ripples, Fresnel & Colored Light Glints!
+const lakeUniforms = {
+  color: { value: new THREE.Color(0x0c1c36) },
+  tDiffuse: { value: null },
+  textureMatrix: { value: null },
+  uTime: { value: 0 },
+  uParkLightPos: sharedParkUniforms.uParkLightPos,
+  uParkLightCol: sharedParkUniforms.uParkLightCol,
+  uWaveInfo: sharedParkUniforms.uWaveInfo
+};
+
+const lakeReflector = new Reflector(lakeGeo, {
+  textureWidth: 1536,
+  textureHeight: 1536,
+  clipBias: 0.004,
+  multisample: 4,
+  shader: {
+    name: 'LightParkLakeShader',
+    uniforms: lakeUniforms,
+    vertexShader: /* glsl */`
+      uniform mat4 textureMatrix;
+      varying vec4 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = textureMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 color;
+      uniform sampler2D tDiffuse;
+      uniform float uTime;
+      uniform vec4 uParkLightPos[${NUM_PARK_LIGHTS}];
+      uniform vec4 uParkLightCol[${NUM_PARK_LIGHTS}];
+      uniform vec4 uWaveInfo;
+      varying vec4 vUv;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vec2 wp = vWorldPos.xz;
+
+        // Still mirror-like lake with ultra-fine glassy ripples (already moving on Frame 1!)
+        float r1 = sin(wp.x * 0.85 + uTime * 1.45 + cos(wp.y * 0.7 - uTime * 0.9)) * 0.0042;
+        float r2 = cos(wp.y * 1.15 - uTime * 1.75 + sin(wp.x * 0.95 + uTime * 1.1)) * 0.0036;
+
+        // Subtle concentric ripples radiating out from dancing fountains zone
+        float fDist = length(wp - vec2(0.0, 11.2));
+        float fRip = sin(fDist * 3.2 - uTime * 6.5) * exp(-fDist * 0.16) * 0.0085;
+
+        // Flow ripples near waterfall outlet
+        float wfMask = smoothstep(17.0, 29.0, wp.y) * smoothstep(4.5, 0.0, abs(wp.x + 10.3));
+        float wfRip = sin(wp.y * 3.8 - uTime * 9.0) * wfMask * 0.012;
+
+        vec2 ripple = vec2(r1 + fRip * 0.6, r2 + fRip + wfRip);
+        vec4 projUv = vUv;
+        projUv.xy += ripple * projUv.w * 0.32;
+
+        vec3 refl = texture2DProj(tDiffuse, projUv).rgb;
+
+        // Water surface normal perturbed by tiny ripples
+        vec3 N = normalize(vec3(ripple.x * 1.8, 1.0, ripple.y * 1.8));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float NdotV = clamp(dot(N, V), 0.0, 1.0);
+
+        // High-clarity still mirror Fresnel: crisp reflection of every installation & firework!
+        float fresnel = mix(0.76, 0.98, pow(1.0 - NdotV, 2.0));
+
+        // Deep liquid-ink night water base
+        vec3 baseWater = vec3(0.007, 0.016, 0.042);
+
+        // Real colored park lights & moonlight shimmering across the water surface!
+        vec3 waterSpec = vec3(0.0);
+        vec3 waterDiff = vec3(0.0);
+        for (int i = 0; i < ${NUM_PARK_LIGHTS}; i++) {
+          vec4 lPos = uParkLightPos[i];
+          if (lPos.w <= 0.001) continue;
+          vec3 toL = lPos.xyz - vWorldPos;
+          float d2 = dot(toL, toL);
+          float r2 = lPos.w * lPos.w * 1.4;
+          if (d2 >= r2) continue;
+          float d = sqrt(d2);
+          float nd = d / (lPos.w * 1.18);
+          float att = clamp(1.0 - nd * nd, 0.0, 1.0);
+          att = (att * att) / (1.0 + 0.022 * d2);
+          vec3 L = toL / max(d, 0.0001);
+          vec3 H = normalize(L + V);
+          float sp = pow(max(dot(N, H), 0.0), 84.0) * 0.42;
+          waterSpec += uParkLightCol[i].rgb * sp * att;
+          waterDiff += uParkLightCol[i].rgb * 0.10 * att;
+        }
+
+        // Switch-on radial pulse glowing crisply across the mirror lake!
+        if (uWaveInfo.y > 0.001) {
+          float distT = length(wp - uWaveInfo.zw);
+          float ringD = distT - uWaveInfo.x;
+          float band = exp(-(ringD * ringD) / 5.0) * uWaveInfo.y;
+          vec3 wCol = mix(vec3(0.12, 0.90, 1.0), vec3(1.0, 0.65, 0.22), clamp(uWaveInfo.x / 52.0, 0.0, 1.0));
+          waterSpec += wCol * band * 1.15;
+        }
+
+        vec3 finalCol = mix(baseWater + waterDiff, refl * 0.96, fresnel) + waterSpec;
+        gl_FragColor = vec4(finalCol, 1.0);
+      }
+    `
+  }
+});
+lakeReflector.rotation.x = -Math.PI / 2;
+lakeReflector.position.y = LAKE_Y;
+// Keep direct reference to Reflector's cloned uniforms!
+const lakeMatUniforms = lakeReflector.material.uniforms;
+lakeMatUniforms.uParkLightPos = sharedParkUniforms.uParkLightPos;
+lakeMatUniforms.uParkLightCol = sharedParkUniforms.uParkLightCol;
+lakeMatUniforms.uWaveInfo = sharedParkUniforms.uWaveInfo;
+scene.add(lakeReflector);
+
+// Feeding Stream Surface (animated shimmering flowing water voxels down the hillside!)
+const streamGroup = new THREE.Group();
+const streamTiles = [];
+for (let z = -18; z <= -1; z += 0.75) {
+  const t = clamp((z + 18) / 18, 0, 1);
+  const cx = lerp(-23.0, -14.2, t) + Math.sin(t * Math.PI * 1.6) * 2.2;
+  const sy = lerp(3.8, LAKE_Y + 0.1, t);
+  streamTiles.push({ x: cx, y: sy, z, t });
+}
+const matStream = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0x3b8ec4,
+  roughness: 0.18,
+  metalness: 0.35,
+  transparent: true,
+  opacity: 0.86
+}));
+const streamMesh = new THREE.InstancedMesh(geoSmallCube, matStream, streamTiles.length * 3);
+for (let i = 0; i < streamTiles.length; i++) {
+  const st = streamTiles[i];
+  for (let w = -1; w <= 1; w++) {
+    dummy.position.set(st.x + w * 0.95, st.y, st.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1.05, 0.35, 0.95);
+    dummy.updateMatrix();
+    streamMesh.setMatrixAt(i * 3 + (w + 1), dummy.matrix);
+  }
+}
+streamMesh.instanceMatrix.needsUpdate = true;
+scene.add(streamMesh);
+
+// Stream animated foam glints (already moving on Frame 1!)
+const streamFoamCount = 55;
+const streamFoamMat = new THREE.MeshBasicMaterial({ color: 0x99d6ff, transparent: true, opacity: 0.75 });
+const streamFoamMesh = new THREE.InstancedMesh(geoSmallCube, streamFoamMat, streamFoamCount);
+const streamFoamData = Array.from({ length: streamFoamCount }, (_, i) => ({
+  u0: i / streamFoamCount,
+  offX: (hash2(i, 3.1) - 0.5) * 2.1,
+  speed: 0.14 + hash2(i, 9.7) * 0.08
+}));
+scene.add(streamFoamMesh);
+
+// Little Arched Voxel Footbridge over the Stream!
+const bridgeGroup = new THREE.Group();
+const bridgeCenterX = -17.5, bridgeCenterZ = -9.5, bridgeBaseY = 2.4;
+bridgeGroup.position.set(bridgeCenterX, bridgeBaseY, bridgeCenterZ);
+bridgeGroup.rotation.y = 0.25;
+const matBridgeWood = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x8f5b3a, roughness: 0.65 }));
+const matBridgeTrim = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xb87a4e, roughness: 0.58 }));
+const bridgeLanternMats = [];
+
+for (let i = -4; i <= 4; i++) {
+  const archY = Math.cos((i / 4.2) * Math.PI * 0.5) * 1.45;
+  // Deck planks
+  for (let w = -1; w <= 1; w++) {
+    const plank = new THREE.Mesh(geoSmallCube, matBridgeWood);
+    plank.position.set(i * 0.82, archY, w * 0.85);
+    plank.scale.set(0.78, 0.35, 0.82);
+    plank.castShadow = true;
+    plank.receiveShadow = true;
+    bridgeGroup.add(plank);
+  }
+  // Railing posts & top rail
+  if (Math.abs(i) === 4 || Math.abs(i) === 2 || i === 0) {
+    for (const side of [-1.3, 1.3]) {
+      const post = new THREE.Mesh(geoSmallCube, matBridgeTrim);
+      post.position.set(i * 0.82, archY + 0.75, side);
+      post.scale.set(0.28, 1.35, 0.28);
+      post.castShadow = true;
+      bridgeGroup.add(post);
+      // Warm bridge lantern on corner posts!
+      if (Math.abs(i) === 4) {
+        const lMat = makeGlowMat(0xffbe55, 2.0);
+        bridgeLanternMats.push(lMat);
+        const lantern = new THREE.Mesh(geoSmallCube, lMat);
+        lantern.position.set(i * 0.82, archY + 1.55, side);
+        lantern.scale.set(0.42, 0.52, 0.42);
+        bridgeGroup.add(lantern);
+      }
+    }
+  }
+  for (const side of [-1.3, 1.3]) {
+    const rail = new THREE.Mesh(geoSmallCube, matBridgeTrim);
+    rail.position.set(i * 0.82, archY + 1.18, side);
+    rail.scale.set(0.86, 0.18, 0.18);
+    bridgeGroup.add(rail);
+  }
+}
+scene.add(bridgeGroup);
+
+// ============================================================================
+// 9. ILLUMINATED COLOR-CYCLING WATERFALL & GLOWING MIST BELOW
+// ============================================================================
+const WF_X = -11.2, WF_Z = 31.8;
+const WF_DROPS = 320;
+const wfRng = makeRng(77123);
+const wfDropData = Array.from({ length: WF_DROPS }, () => ({
+  xOff: (wfRng() - 0.5) * 3.8,
+  zOff: wfRng() * 1.4,
+  phase: wfRng(),
+  speed: 0.44 + wfRng() * 0.26,
+  size: 0.48 + wfRng() * 0.52,
+  colShift: wfRng() * 0.16
+}));
+const wfMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, toneMapped: true });
+const wfMesh = new THREE.InstancedMesh(geoSmallCube, wfMat, WF_DROPS);
+scene.add(wfMesh);
+
+// Glowing volumetric mist puffs billowing below the waterfall
+function createSoftGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.32, 'rgba(255,255,255,0.62)');
+  g.addColorStop(0.68, 'rgba(255,255,255,0.18)');
+  g.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const softGlowTex = createSoftGlowTexture();
+
+const WF_MIST_COUNT = 26;
+const wfMistSprites = [];
+for (let i = 0; i < WF_MIST_COUNT; i++) {
+  const mMat = new THREE.SpriteMaterial({
+    map: softGlowTex,
+    color: 0x44ccff,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const sp = new THREE.Sprite(mMat);
+  scene.add(sp);
+  wfMistSprites.push({
+    sprite: sp,
+    mat: mMat,
+    angle: (i / WF_MIST_COUNT) * Math.PI * 2 + wfRng(),
+    rad: 1.4 + wfRng() * 4.2,
+    yBase: -14.4 - wfRng() * 2.8,
+    scaleBase: 3.8 + wfRng() * 4.2,
+    phase: wfRng() * Math.PI * 2
+  });
+}
+
+// ============================================================================
+// 10. HANGING VINES STRUNG WITH FAIRY LIGHTS OVER THE ISLAND RIM
+// ============================================================================
+const vineRng = makeRng(33199);
+const vineNodes = [];
+const vineBulbs = [];
+const VINE_COUNT = 34;
+for (let i = 0; i < VINE_COUNT; i++) {
+  // Concentrate mostly along visible front, left, and right edges
+  const ang = lerp(-Math.PI * 0.22, Math.PI * 1.22, i / (VINE_COUNT - 1)) + (vineRng() - 0.5) * 0.08;
+  const edgeR = 37.6 + 2.6 * Math.cos(ang * 2 - 0.35) + 2.1 * Math.sin(ang * 3 + 0.75) + 1.3 * Math.cos(ang * 5 - 1.1);
+  const rx = Math.cos(ang) * edgeR * 1.09;
+  const rz = Math.sin(ang) * edgeR * 0.93;
+  // Don't block waterfall mouth
+  if (Math.hypot(rx - WF_X, rz - WF_Z) < 4.5) continue;
+  const topY = Math.max(0, getTerrainHeight(Math.round(rx * 0.94), Math.round(rz * 0.94)));
+  const len = 5 + Math.floor(vineRng() * 10);
+  const swayPhase = vineRng() * Math.PI * 2;
+  const hue = vineRng() < 0.55 ? 0.11 : (vineRng() < 0.78 ? 0.53 : 0.92);
+  for (let k = 0; k < len; k++) {
+    vineNodes.push({ rx, ry: topY - k * 0.92, rz, k, swayPhase });
+    if (k >= 1 && k % 2 === 1) {
+      vineBulbs.push({ rx, ry: topY - k * 0.92, rz, k, swayPhase, hue, seed: vineRng() });
+    }
+  }
+}
+const matVine = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x265c36, roughness: 0.78 }));
+const vineMesh = new THREE.InstancedMesh(geoSmallCube, matVine, vineNodes.length);
+scene.add(vineMesh);
+
+const vineBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const vineBulbMesh = new THREE.InstancedMesh(geoSphereLow, vineBulbMat, vineBulbs.length);
+scene.add(vineBulbMesh);
+
+// ============================================================================
+// 11. HERO INSTALLATION 1: THE LIGHT TOWER AT THE CENTRE
+// ============================================================================
+const towerGroup = new THREE.Group();
+towerGroup.position.set(TOWER_X, 2.5, TOWER_Z);
+scene.add(towerGroup);
+
+const matTowerMetal = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0x8e9bb8,
+  roughness: 0.62,
+  metalness: 0.25
+}));
+const matTowerBase = applyParkLighting(new THREE.MeshStandardMaterial({
+  color: 0x6b7594,
+  roughness: 0.65,
+  metalness: 0.15
+}));
+
+// Stepped octagonal base plinth
+for (let tier = 0; tier < 3; tier++) {
+  const rad = 4.4 - tier * 0.8;
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.35, 0.95, 8), matTowerBase);
+  plinth.position.y = tier * 0.9 + 0.45;
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  towerGroup.add(plinth);
+}
+
+// Tall open voxel lattice spire (26 units tall -> top at y ~ 29!)
+const TOWER_H = 26.0;
+const towerLatticeBlocks = [];
+const towerNeonStrips = [];
+const LEVELS = 11;
+for (let lv = 0; lv < LEVELS; lv++) {
+  const u = lv / (LEVELS - 1);
+  const y = 2.6 + u * (TOWER_H - 2.6);
+  const r = lerp(3.4, 0.95, Math.pow(u, 0.82));
+  // 4 corner vertical ribs + diagonal cross-bracing
+  for (let c = 0; c < 4; c++) {
+    const a = (c * Math.PI) / 2 + Math.PI / 4;
+    const nx = Math.cos(a) * r, nz = Math.sin(a) * r;
+    const nextU = Math.min(1, (lv + 1) / (LEVELS - 1));
+    const ny = 2.6 + nextU * (TOWER_H - 2.6);
+    const nr = lerp(3.4, 0.95, Math.pow(nextU, 0.82));
+    if (lv < LEVELS - 1) {
+      // Corner pillar segment
+      const p1 = new THREE.Vector3(nx, y, nz);
+      const p2 = new THREE.Vector3(Math.cos(a) * nr, ny, Math.sin(a) * nr);
+      towerLatticeBlocks.push({ p1, p2, thick: lerp(0.52, 0.28, u) });
+      // Horizontal perimeter ring beam
+      const aNext = ((c + 1) % 4) * Math.PI / 2 + Math.PI / 4;
+      const pRing = new THREE.Vector3(Math.cos(aNext) * r, y, Math.sin(aNext) * r);
+      towerLatticeBlocks.push({ p1, p2: pRing, thick: 0.24 });
+      // Diagonal X-brace on each face
+      const pDiag = new THREE.Vector3(Math.cos(aNext) * nr, ny, Math.sin(aNext) * nr);
+      towerLatticeBlocks.push({ p1, p2: pDiag, thick: 0.16 });
+      // Glowing neon spine strip on outside of each corner leg!
+      towerNeonStrips.push({ p1: p1.clone().multiplyScalar(1.06), p2: p2.clone().multiplyScalar(1.06), u, c });
+    }
+  }
+  // Observation balcony ring at mid-height
+  if (lv === 3 || lv === 7) {
+    const bal = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.85, r + 0.6, 0.45, 8), matTowerMetal);
+    bal.position.y = y;
+    bal.castShadow = true;
+    towerGroup.add(bal);
+  }
+}
+
+// Build lattice beams as instanced rounded boxes
+const towerLatticeMesh = new THREE.InstancedMesh(geoSmallCube, matTowerMetal, towerLatticeBlocks.length);
+towerLatticeMesh.castShadow = true;
+const upVec = new THREE.Vector3(0, 1, 0);
+const tmpDir = new THREE.Vector3();
+const tmpMid = new THREE.Vector3();
+const tmpQuat = new THREE.Quaternion();
+for (let i = 0; i < towerLatticeBlocks.length; i++) {
+  const { p1, p2, thick } = towerLatticeBlocks[i];
+  tmpMid.addVectors(p1, p2).multiplyScalar(0.5);
+  tmpDir.subVectors(p2, p1);
+  const len = tmpDir.length();
+  tmpQuat.setFromUnitVectors(upVec, tmpDir.normalize());
+  dummy.position.copy(tmpMid);
+  dummy.quaternion.copy(tmpQuat);
+  dummy.scale.set(thick, len + 0.08, thick);
+  dummy.updateMatrix();
+  towerLatticeMesh.setMatrixAt(i, dummy.matrix);
+}
+towerLatticeMesh.instanceMatrix.needsUpdate = true;
+towerGroup.add(towerLatticeMesh);
+
+// Glowing neon ribs on tower lattice
+const towerNeonMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const towerNeonMesh = new THREE.InstancedMesh(geoSmallCube, towerNeonMat, towerNeonStrips.length);
+for (let i = 0; i < towerNeonStrips.length; i++) {
+  const { p1, p2 } = towerNeonStrips[i];
+  tmpMid.addVectors(p1, p2).multiplyScalar(0.5);
+  tmpDir.subVectors(p2, p1);
+  const len = tmpDir.length();
+  tmpQuat.setFromUnitVectors(upVec, tmpDir.normalize());
+  dummy.position.copy(tmpMid);
+  dummy.quaternion.copy(tmpQuat);
+  dummy.scale.set(0.18, len, 0.18);
+  dummy.updateMatrix();
+  towerNeonMesh.setMatrixAt(i, dummy.matrix);
+}
+towerNeonMesh.instanceMatrix.needsUpdate = true;
+towerGroup.add(towerNeonMesh);
+
+// Crown Crystal + Counter-Rotating Energy Halos
+const crownGroup = new THREE.Group();
+crownGroup.position.set(0, TOWER_H + 2.3, 0);
+towerGroup.add(crownGroup);
+
+const crystalMat = makeGlowMat(0x66eeff, 2.5);
+const crownCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.15, 0), crystalMat);
+crownCrystal.scale.set(0.85, 1.55, 0.85);
+crownGroup.add(crownCrystal);
+
+const crownHaloMat1 = makeGlowMat(0xff66dd, 1.9);
+const crownHalo1 = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.14, 8, 32), crownHaloMat1);
+crownGroup.add(crownHalo1);
+
+const crownHaloMat2 = makeGlowMat(0xffe066, 1.8);
+const crownHalo2 = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.11, 8, 32), crownHaloMat2);
+crownGroup.add(crownHalo2);
+
+// Soft atmospheric glow sprite around the tower crystal
+const crownSpriteMat = new THREE.SpriteMaterial({
+  map: softGlowTex,
+  color: 0x66e8ff,
+  transparent: true,
+  opacity: 0.72,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+const crownSprite = new THREE.Sprite(crownSpriteMat);
+crownSprite.scale.set(16, 16, 1);
+crownGroup.add(crownSprite);
+
+// Volumetric Searchlight Cones & Crisp Laser Beams sweeping through the night haze!
+function createVolumetricBeamMat(colorHex, opacity = 0.24) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uIntensity: { value: opacity }
+    },
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        // vUv.y = 1 at apex (origin), 0 at far open mouth
+        float along = smoothstep(0.0, 0.72, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
+        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.55);
+        float alpha = along * edge * uIntensity;
+        gl_FragColor = vec4(uColor * alpha * 1.45, alpha);
+      }
+    `
+  });
+}
+
+const searchlightBeams = [];
+const beamColors = [0x38e8ff, 0xff55cc, 0xffd24c, 0x55ffaa, 0x8a72ff, 0x44ccff];
+const beamConeGeo = new THREE.CylinderGeometry(0.18, 5.2, 66, 20, 1, true);
+beamConeGeo.translate(0, -33, 0); // pivot cleanly at top apex!
+for (let i = 0; i < 6; i++) {
+  const pivot = new THREE.Group();
+  const mat = createVolumetricBeamMat(beamColors[i], 0.25);
+  const mesh = new THREE.Mesh(beamConeGeo, mat);
+  pivot.add(mesh);
+  crownGroup.add(pivot);
+  searchlightBeams.push({
+    pivot,
+    mat,
+    baseYaw: (i / 6) * Math.PI * 2,
+    yawSpeed: (i % 2 === 0 ? 0.36 : -0.28),
+    pitchBase: 0.72 + (i % 3) * 0.14,
+    pitchAmp: 0.18,
+    hueBase: i / 6
+  });
+}
+
+// Sharp Laser Rays fanning through the haze
+const laserGeo = new THREE.CylinderGeometry(0.055, 0.14, 72, 6, 1, true);
+laserGeo.translate(0, -36, 0);
+const laserBeams = [];
+for (let i = 0; i < 8; i++) {
+  const pivot = new THREE.Group();
+  const mat = createVolumetricBeamMat(beamColors[i % beamColors.length], 0.58);
+  const mesh = new THREE.Mesh(laserGeo, mat);
+  pivot.add(mesh);
+  crownGroup.add(pivot);
+  laserBeams.push({
+    pivot,
+    mat,
+    baseYaw: (i / 8) * Math.PI * 2 + 0.3,
+    yawSpeed: i % 2 === 0 ? 0.52 : -0.44,
+    pitchBase: 0.95 + (i % 2) * 0.28
+  });
+}
+
+// Expanding visible translucent Switch-On Shockwave Dome/Ring (t = 0.18..2.3s)
+const waveRingGeo = new THREE.RingGeometry(0.88, 1.0, 72);
+const waveRingMat = new THREE.MeshBasicMaterial({
+  color: new THREE.Color(0.5, 2.2, 2.6),
+  transparent: true,
+  opacity: 0.0,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+const waveRingMesh = new THREE.Mesh(waveRingGeo, waveRingMat);
+waveRingMesh.rotation.x = -Math.PI / 2;
+waveRingMesh.position.set(TOWER_X, 2.4, TOWER_Z);
+scene.add(waveRingMesh);
+
+// ============================================================================
+// 12. HERO INSTALLATION 2: THE TUNNEL OF LIGHT (~2,200 chasing bulbs!)
+// ============================================================================
+const TUNNEL_ARCHES = 22;
+const BULBS_PER_ARCH = 64;
+const STRINGERS = 7;
+const tunnelBulbs = [];
+const tunnelFrameBlocks = [];
+
+for (let a = 0; a < TUNNEL_ARCHES; a++) {
+  const u = a / (TUNNEL_ARCHES - 1);
+  const center = tunnelCurve.getPoint(u);
+  const tang = tunnelCurve.getTangent(u).normalize();
+  const right = new THREE.Vector3().crossVectors(upVec, tang).normalize();
+  const baseY = getTerrainHeight(Math.round(center.x), Math.round(center.z)) + 0.55;
+  const archW = 2.95;
+  const archH = 5.4;
+
+  for (let b = 0; b < BULBS_PER_ARCH; b++) {
+    const frac = b / (BULBS_PER_ARCH - 1); // 0..1 over semicircle arch
+    const ang = frac * Math.PI;
+    const localR = Math.cos(ang) * archW;
+    const localY = Math.sin(ang) * archH;
+    const px = center.x + right.x * localR;
+    const py = baseY + localY;
+    const pz = center.z + right.z * localR;
+
+    tunnelBulbs.push({ x: px, y: py, z: pz, u, frac, seed: hash2(a * 3.1, b * 1.7) });
+    if (b % 4 === 0) {
+      tunnelFrameBlocks.push({ x: px, y: py, z: pz });
+    }
+  }
+
+  // Longitudinal glowing bulb stringers connecting adjacent arches!
+  if (a < TUNNEL_ARCHES - 1) {
+    const nextU = (a + 1) / (TUNNEL_ARCHES - 1);
+    const nextCenter = tunnelCurve.getPoint(nextU);
+    const nextTang = tunnelCurve.getTangent(nextU).normalize();
+    const nextRight = new THREE.Vector3().crossVectors(upVec, nextTang).normalize();
+    const nextBaseY = getTerrainHeight(Math.round(nextCenter.x), Math.round(nextCenter.z)) + 0.55;
+    for (let s = 0; s < STRINGERS; s++) {
+      const frac = 0.08 + (s / (STRINGERS - 1)) * 0.84;
+      const ang = frac * Math.PI;
+      const lr = Math.cos(ang) * archW;
+      const ly = Math.sin(ang) * archH;
+      for (let step = 1; step <= 4; step++) {
+        const f = step / 5;
+        const px = lerp(center.x + right.x * lr, nextCenter.x + nextRight.x * lr, f);
+        const py = lerp(baseY + ly, nextBaseY + ly, f);
+        const pz = lerp(center.z + right.z * lr, nextCenter.z + nextRight.z * lr, f);
+        tunnelBulbs.push({ x: px, y: py, z: pz, u: lerp(u, nextU, f), frac, seed: hash2(a * 7 + s, step) });
+      }
+    }
+  }
+}
+
+const matTunnelFrame = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x3b425c, roughness: 0.45, metalness: 0.5 }));
+const tunnelFrameMesh = new THREE.InstancedMesh(geoSmallCube, matTunnelFrame, tunnelFrameBlocks.length);
+for (let i = 0; i < tunnelFrameBlocks.length; i++) {
+  const fb = tunnelFrameBlocks[i];
+  dummy.position.set(fb.x, fb.y, fb.z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(0.26, 0.26, 0.26);
+  dummy.updateMatrix();
+  tunnelFrameMesh.setMatrixAt(i, dummy.matrix);
+}
+tunnelFrameMesh.instanceMatrix.needsUpdate = true;
+scene.add(tunnelFrameMesh);
+
+const tunnelBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const tunnelBulbMesh = new THREE.InstancedMesh(geoSphereLow, tunnelBulbMat, tunnelBulbs.length);
+for (let i = 0; i < tunnelBulbs.length; i++) {
+  const tb = tunnelBulbs[i];
+  dummy.position.set(tb.x, tb.y, tb.z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(0.24, 0.24, 0.24);
+  dummy.updateMatrix();
+  tunnelBulbMesh.setMatrixAt(i, dummy.matrix);
+}
+tunnelBulbMesh.instanceMatrix.needsUpdate = true;
+scene.add(tunnelBulbMesh);
+
+// ============================================================================
+// 13. HERO INSTALLATION 3: FIELD OF LIGHT (~1,700 orbs on thin stems across hillside!)
+// ============================================================================
+const fieldRng = makeRng(88421);
+const fieldOrbs = [];
+for (let i = 0; i < 2400 && fieldOrbs.length < 1700; i++) {
+  const ang = fieldRng() * Math.PI * 2;
+  const r = Math.sqrt(fieldRng());
+  const x = -25.5 + Math.cos(ang) * r * 12.2;
+  const z = -14.5 + Math.sin(ang) * r * 10.2;
+  if (getIslandMask(x, z) > -2.5) continue;
+  if (isStreamChannel(x, z) || isLakeWater(x, z) || isPathTile(x, z)) continue;
+  const gy = getTerrainHeight(Math.round(x), Math.round(z));
+  if (gy < 1) continue;
+  const stemH = 0.65 + fieldRng() * 0.72;
+  fieldOrbs.push({ x, y: gy + 0.5, z, stemH, seed: fieldRng() });
+}
+
+// Thin dark stems
+const stemGeo = new THREE.CylinderGeometry(0.032, 0.042, 1.0, 4);
+stemGeo.translate(0, 0.5, 0);
+const matStem = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x1d2638, roughness: 0.8 }));
+const stemMesh = new THREE.InstancedMesh(stemGeo, matStem, fieldOrbs.length);
+for (let i = 0; i < fieldOrbs.length; i++) {
+  const fo = fieldOrbs[i];
+  dummy.position.set(fo.x, fo.y, fo.z);
+  dummy.rotation.set((fo.seed - 0.5) * 0.12, 0, (hash2(fo.x, fo.z) - 0.5) * 0.12);
+  dummy.scale.set(1, fo.stemH, 1);
+  dummy.updateMatrix();
+  stemMesh.setMatrixAt(i, dummy.matrix);
+}
+stemMesh.instanceMatrix.needsUpdate = true;
+scene.add(stemMesh);
+
+// GPU-animated glowing Field of Light orbs (swaying gently like grass in wind + smooth aurora color waves!)
+const orbGeo = geoSphereLow.clone();
+const orbOffsets = new Float32Array(fieldOrbs.length * 3);
+const orbSeeds = new Float32Array(fieldOrbs.length);
+for (let i = 0; i < fieldOrbs.length; i++) {
+  const fo = fieldOrbs[i];
+  orbOffsets[i * 3] = fo.x;
+  orbOffsets[i * 3 + 1] = fo.y + fo.stemH;
+  orbOffsets[i * 3 + 2] = fo.z;
+  orbSeeds[i] = fo.seed;
+}
+orbGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(orbOffsets, 3));
+orbGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(orbSeeds, 1));
+
+const fieldOrbMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uTowerXZ: { value: new THREE.Vector2(TOWER_X, TOWER_Z) }
+  },
+  vertexShader: /* glsl */`
+    attribute vec3 aPos;
+    attribute float aSeed;
+    uniform float uTime;
+    uniform vec2 uTowerXZ;
+    varying vec3 vColor;
+
+    vec3 hsv2rgb(vec3 c) {
+      vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+      vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+      return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+    }
+
+    void main() {
+      // Gentle wind sway across hillside
+      float wind = sin(uTime * 1.85 + aPos.x * 0.28 + aPos.z * 0.22 + aSeed * 6.28);
+      vec3 worldCenter = aPos + vec3(wind * 0.08, 0.0, wind * 0.05);
+
+      // Switch-on radial wave + deterministic flicker!
+      float dist = length(aPos.xz - uTowerXZ);
+      float arrive = 0.18 + dist / 27.5;
+      float dt = uTime - arrive;
+      float act = 0.0;
+      if (dt > 0.0) {
+        if (dt > 0.42) act = 1.0;
+        else {
+          float flk = 0.5 + 0.5 * sin(dt * 58.0 + aSeed * 25.0);
+          act = mix(flk * 1.15, 1.0, smoothstep(0.18, 0.42, dt)) * smoothstep(0.0, 0.05, dt);
+        }
+      }
+
+      // Slow organic wind-like color waves across the hillside
+      float wave1 = sin(aPos.x * 0.14 + aPos.z * 0.11 - uTime * 0.72);
+      float wave2 = cos(aPos.x * 0.09 - aPos.z * 0.16 + uTime * 0.48);
+      float hue = fract(0.55 + wave1 * 0.24 + wave2 * 0.16 + uTime * 0.045 + aSeed * 0.07);
+      float pulse = 0.85 + 0.25 * sin(uTime * 2.4 + aPos.x * 0.3 - aPos.z * 0.25);
+
+      // Dark unlit glass bead before wave -> crisp jewel-toned glowing orb after (no white blow-out!)
+      vec3 darkCol = vec3(0.06, 0.08, 0.14);
+      vec3 litCol = hsv2rgb(vec3(hue, 0.92, 1.0)) * (1.38 * pulse);
+      vColor = mix(darkCol, litCol, clamp(act, 0.0, 1.15));
+
+      vec3 pos = position * (0.28 + 0.06 * act) + worldCenter;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec3 vColor;
+    void main() {
+      gl_FragColor = vec4(vColor, 1.0);
+    }
+  `
+});
+const fieldOrbMesh = new THREE.InstancedMesh(orbGeo, fieldOrbMat, fieldOrbs.length);
+// Set identity matrices since world position is in aPos attribute
+for (let i = 0; i < fieldOrbs.length; i++) {
+  dummy.position.set(0, 0, 0);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  fieldOrbMesh.setMatrixAt(i, dummy.matrix);
+}
+fieldOrbMesh.instanceMatrix.needsUpdate = true;
+fieldOrbMesh.frustumCulled = false;
+scene.add(fieldOrbMesh);
+
+// ============================================================================
+// 14. HERO INSTALLATION 4: DANCING FOUNTAINS ON THE LAKE
+// ============================================================================
+const FOUNTAIN_COUNT = 9;
+const fountains = [];
+for (let i = 0; i < FOUNTAIN_COUNT; i++) {
+  const frac = (i / (FOUNTAIN_COUNT - 1)) - 0.5; // -0.5 .. +0.5
+  const ang = frac * 1.25;
+  const fx = Math.sin(ang) * 9.0;
+  const fz = 7.4 + Math.cos(ang) * 4.6;
+  fountains.push({ x: fx, z: fz, idx: i, seed: hash2(i * 4.1, 7.3) });
+}
+
+// Glowing submerged nozzle rings
+const nozzleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const nozzleRingGeo = new THREE.TorusGeometry(0.65, 0.14, 6, 16);
+nozzleRingGeo.rotateX(Math.PI / 2);
+const nozzleMesh = new THREE.InstancedMesh(nozzleRingGeo, nozzleMat, FOUNTAIN_COUNT);
+for (let i = 0; i < FOUNTAIN_COUNT; i++) {
+  dummy.position.set(fountains[i].x, LAKE_Y + 0.08, fountains[i].z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  nozzleMesh.setMatrixAt(i, dummy.matrix);
+}
+nozzleMesh.instanceMatrix.needsUpdate = true;
+scene.add(nozzleMesh);
+
+// Fountain rising water columns + leaping spray droplets!
+const DROPS_PER_FOUNTAIN = 38;
+const fountainDropMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, toneMapped: true });
+const fountainDropMesh = new THREE.InstancedMesh(geoSmallCube, fountainDropMat, FOUNTAIN_COUNT * DROPS_PER_FOUNTAIN);
+const fDropSeeds = Array.from({ length: FOUNTAIN_COUNT * DROPS_PER_FOUNTAIN }, (_, k) => ({
+  phase: hash2(k, 1.3),
+  ang: hash2(k, 5.7) * Math.PI * 2,
+  spread: 0.15 + hash2(k, 8.9) * 0.95,
+  isSpray: k % DROPS_PER_FOUNTAIN >= 20
+}));
+scene.add(fountainDropMesh);
+
+// ============================================================================
+// 15. HERO INSTALLATION 5: GIANT LANTERN SCULPTURES (Whale, Koi, Flowers, Jellyfish)
+// ============================================================================
+
+// --- 5A. Giant Glowing Voxel-Panel Whale drifting over the lake! ---
+const whaleGroup = new THREE.Group();
+scene.add(whaleGroup);
+const whaleSegments = [];
+// Deep translucent ocean-cyan lantern panels + sculpted dark-teal lantern ribs + warm golden underbelly!
+const whalePanelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.06, 0.88, 1.32), transparent: true, opacity: 0.88, toneMapped: true });
+const whaleBellyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.38, 0.82, 0.18), transparent: true, opacity: 0.94, toneMapped: true });
+const whaleRibMat = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x163858, roughness: 0.45, metalness: 0.3 }));
+const whaleGoldTrimMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.55, 1.18, 0.35), toneMapped: true });
+
+// Build sculpted multi-segment undulating whale (~12.5 units long!)
+const whaleProfile = [
+  { z: 5.4, rx: 1.55, ry: 1.35 },
+  { z: 4.1, rx: 2.15, ry: 1.75 },
+  { z: 2.6, rx: 2.35, ry: 1.85 },
+  { z: 1.0, rx: 2.15, ry: 1.68 },
+  { z: -0.6, rx: 1.75, ry: 1.35 },
+  { z: -2.1, rx: 1.28, ry: 1.00 },
+  { z: -3.5, rx: 0.85, ry: 0.70 },
+  { z: -4.8, rx: 0.52, ry: 0.48 },
+  { z: -6.0, rx: 0.34, ry: 0.34 }
+];
+for (let i = 0; i < whaleProfile.length; i++) {
+  const seg = new THREE.Group();
+  const p = whaleProfile[i];
+  // Translucent glowing blue-cyan dorsal panel block
+  const topBlock = new THREE.Mesh(geoRoundedCube, whalePanelMat);
+  topBlock.scale.set(p.rx * 1.45, p.ry * 0.95, 1.48);
+  topBlock.position.y = p.ry * 0.18;
+  seg.add(topBlock);
+  // Warm golden illuminated lantern belly
+  const belly = new THREE.Mesh(geoRoundedCube, whaleBellyMat);
+  belly.scale.set(p.rx * 1.15, p.ry * 0.55, 1.38);
+  belly.position.y = -p.ry * 0.42;
+  seg.add(belly);
+  // Luminous golden structural lantern rib
+  if (i > 0 && i < whaleProfile.length - 1) {
+    const rib = new THREE.Mesh(geoSmallCube, whaleRibMat);
+    rib.scale.set(p.rx * 1.54, p.ry * 1.06, 0.14);
+    rib.position.y = p.ry * 0.12;
+    seg.add(rib);
+  }
+  // Pectoral fins on segment 2
+  if (i === 2) {
+    for (const side of [-1, 1]) {
+      const fin = new THREE.Mesh(geoRoundedCube, whalePanelMat);
+      fin.scale.set(2.9, 0.28, 1.35);
+      fin.position.set(side * 2.55, -0.45, -0.2);
+      fin.rotation.z = side * -0.35;
+      fin.rotation.y = side * -0.38;
+      seg.add(fin);
+    }
+  }
+  // Broad glowing whale tail fluke on final segment!
+  if (i === whaleProfile.length - 1) {
+    for (const side of [-1, 1]) {
+      const fluke = new THREE.Mesh(geoRoundedCube, whalePanelMat);
+      fluke.scale.set(2.6, 0.24, 1.45);
+      fluke.position.set(side * 1.35, 0.0, -0.65);
+      fluke.rotation.y = side * -0.38;
+      seg.add(fluke);
+    }
+  }
+  // Cute glowing eye dots on head
+  if (i === 1) {
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(geoSmallCube, whaleGoldTrimMat);
+      eye.scale.set(0.32, 0.32, 0.32);
+      eye.position.set(side * 1.65, 0.1, 0.3);
+      seg.add(eye);
+    }
+  }
+  seg.position.z = p.z;
+  whaleGroup.add(seg);
+  whaleSegments.push({ group: seg, baseZ: p.z, idx: i });
+}
+
+// --- 5B. School of 7 Glowing Lantern Koi ---
+const koiList = [];
+const koiRng = makeRng(51923);
+const koiBodyMatA = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 0.72, 0.18), toneMapped: true });
+const koiBodyMatB = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.65, 0.65), toneMapped: true });
+const koiFinMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.42, 0.25), transparent: true, opacity: 0.88, toneMapped: true });
+
+for (let k = 0; k < 7; k++) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(geoRoundedCube, k % 2 === 0 ? koiBodyMatA : koiBodyMatB);
+  body.scale.set(0.72, 0.65, 1.65);
+  g.add(body);
+  const spot = new THREE.Mesh(geoSmallCube, k % 2 === 0 ? koiBodyMatB : koiBodyMatA);
+  spot.scale.set(0.78, 0.35, 0.55);
+  spot.position.set(0, 0.22, 0.25);
+  g.add(spot);
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0, -0.82);
+  const tail = new THREE.Mesh(geoSmallCube, koiFinMat);
+  tail.scale.set(0.18, 0.75, 0.95);
+  tail.position.z = -0.45;
+  tailPivot.add(tail);
+  g.add(tailPivot);
+  for (const side of [-1, 1]) {
+    const fin = new THREE.Mesh(geoSmallCube, koiFinMat);
+    fin.scale.set(0.62, 0.12, 0.45);
+    fin.position.set(side * 0.55, -0.1, 0.15);
+    fin.rotation.y = side * -0.4;
+    g.add(fin);
+  }
+  scene.add(g);
+  koiList.push({
+    group: g,
+    tailPivot,
+    phase: (k / 7) * Math.PI * 2,
+    radOff: (koiRng() - 0.5) * 2.6,
+    yOff: (koiRng() - 0.5) * 1.1,
+    speed: 0.36 + koiRng() * 0.08,
+    scale: 0.85 + koiRng() * 0.35
+  });
+}
+
+// --- 5C. Huge Glowing Flowers that Open and Close! ---
+const flowerSpecs = [
+  { x: -20.5, z: 12.5, hue: 0.91, phase: 0.0, scale: 1.15 }, // magenta-rose
+  { x: -15.5, z: 15.0, hue: 0.11, phase: 1.4, scale: 1.05 }, // warm amber-gold
+  { x: 18.0, z: 16.5, hue: 0.52, phase: 2.7, scale: 1.12 },  // electric cyan
+  { x: 14.5, z: -14.5, hue: 0.79, phase: 4.1, scale: 1.08 }, // radiant violet
+  { x: -11.5, z: -18.5, hue: 0.97, phase: 5.2, scale: 1.05 } // coral-pink
+];
+const giantFlowers = [];
+const matFlowerStem = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x266341, roughness: 0.7 }));
+
+for (const fs of flowerSpecs) {
+  const gy = getTerrainHeight(Math.round(fs.x), Math.round(fs.z)) + 0.5;
+  const group = new THREE.Group();
+  group.position.set(fs.x, gy, fs.z);
+  group.scale.setScalar(fs.scale);
+
+  // Leaf pad & short stalk
+  const stalk = new THREE.Mesh(geoSmallCube, matFlowerStem);
+  stalk.scale.set(0.55, 1.3, 0.55);
+  stalk.position.y = 0.65;
+  group.add(stalk);
+
+  const head = new THREE.Group();
+  head.position.y = 1.45;
+  group.add(head);
+
+  const petalColor = hslToRgb(fs.hue, 0.94, 0.52);
+  // Handcrafted silk-lantern petal shader: warm glowing golden base fading into rich saturated tips!
+  const petalMat = new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uBaseCol: { value: petalColor.clone() },
+      uPower: { value: 0.08 }
+    },
+    vertexShader: /* glsl */`
+      varying vec3 vLocalPos;
+      varying vec3 vNormal;
+      void main() {
+        vLocalPos = position;
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 uBaseCol;
+      uniform float uPower;
+      varying vec3 vLocalPos;
+      varying vec3 vNormal;
+      void main() {
+        float h = clamp(vLocalPos.y + 0.5, 0.0, 1.0);
+        float rim = 0.72 + (1.0 - abs(vNormal.z)) * 0.42;
+        vec3 warmCore = vec3(1.15, 0.80, 0.24);
+        vec3 col = mix(warmCore, uBaseCol, smoothstep(0.08, 0.72, h));
+        float vein = 0.78 + 0.22 * smoothstep(0.12, 0.45, abs(vLocalPos.x));
+        col *= vein * rim * uPower;
+        gl_FragColor = vec4(col, 0.90);
+      }
+    `
+  });
+  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 1.12, 0.34), toneMapped: true });
+  const core = new THREE.Mesh(geoSphereLow, coreMat);
+  core.scale.set(1.15, 0.85, 1.15);
+  core.position.y = 0.35;
+  head.add(core);
+
+  const petals = [];
+  // Inner + outer ring of hinged luminous voxel petals
+  for (let ring = 0; ring < 2; ring++) {
+    const count = ring === 0 ? 6 : 8;
+    for (let p = 0; p < count; p++) {
+      const a = (p / count) * Math.PI * 2 + ring * 0.35;
+      const pivot = new THREE.Group();
+      pivot.rotation.y = a;
+      pivot.position.set(Math.cos(a) * 0.35, 0.1, -Math.sin(a) * 0.35);
+      const blade = new THREE.Mesh(geoRoundedCube, petalMat);
+      const len = ring === 0 ? 1.85 : 2.35;
+      blade.scale.set(0.78, len, 0.22);
+      blade.position.y = len * 0.5;
+      pivot.add(blade);
+      head.add(pivot);
+      petals.push({ pivot, ring });
+    }
+  }
+  scene.add(group);
+  giantFlowers.push({ ...fs, gy, group, petals, petalMat, coreMat, baseColor: petalColor });
+}
+
+// --- 5D. Floating Jellyfish Lanterns among the Trees! ---
+const jellySpecs = [
+  [-28.5, 6.2, 11.5, 0.56], [-24.5, 7.4, 7.0, 0.83], [-31.0, 5.8, 4.5, 0.49],
+  [-26.0, 6.8, 15.8, 0.88], [-19.5, 6.2, 5.2, 0.62], [-9.5, 7.6, -24.5, 0.54],
+  [-3.5, 7.2, -26.5, 0.85], [32.5, 6.5, 8.5, 0.51], [33.5, 6.2, -3.5, 0.82]
+];
+const jellyList = [];
+const jellyBellGeo = new THREE.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
+for (let i = 0; i < jellySpecs.length; i++) {
+  const [jx, jy, jz, hue] = jellySpecs[i];
+  const g = new THREE.Group();
+  g.position.set(jx, jy, jz);
+  const baseCol = hslToRgb(hue, 0.92, 0.54);
+  // Translucent bioluminescent Fresnel bell shader for Jellyfish lanterns!
+  const bellMat = new THREE.ShaderMaterial({
+    transparent: true,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uCol: { value: baseCol.clone() },
+      uPower: { value: 0.08 }
+    },
+    vertexShader: /* glsl */`
+      varying vec3 vN;
+      varying vec3 vV;
+      varying float vY;
+      void main() {
+        vY = position.y;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 uCol;
+      uniform float uPower;
+      varying vec3 vN;
+      varying vec3 vV;
+      varying float vY;
+      void main() {
+        float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.5);
+        float grad = 0.45 + 0.78 * fres + smoothstep(0.05, 0.85, vY) * 0.28;
+        gl_FragColor = vec4(uCol * grad * uPower, 0.52 + fres * 0.42);
+      }
+    `
+  });
+  const bell = new THREE.Mesh(jellyBellGeo, bellMat);
+  g.add(bell);
+  const tentMat = new THREE.MeshBasicMaterial({ color: baseCol.clone().multiplyScalar(0.85), transparent: true, opacity: 0.78, toneMapped: true });
+  const tentacles = [];
+  for (let t = 0; t < 5; t++) {
+    const a = (t / 5) * Math.PI * 2;
+    const tr = t === 0 ? 0 : 0.45;
+    const tent = new THREE.Mesh(geoSmallCube, tentMat);
+    tent.scale.set(0.11, 1.85 + (t % 2) * 0.45, 0.11);
+    tent.position.set(Math.cos(a) * tr, -1.0, Math.sin(a) * tr);
+    g.add(tent);
+    tentacles.push(tent);
+  }
+  scene.add(g);
+  jellyList.push({ group: g, bell, bellMat, tentMat, tentacles, baseCol, x: jx, y: jy, z: jz, phase: i * 1.17 });
+}
+
+// ============================================================================
+// 16. HERO INSTALLATION 6: FERRIS WHEEL & CAROUSEL (Both Turning!)
+// ============================================================================
+
+// --- 6A. Ferris Wheel with Chasing LED Spokes & Upright Gondolas ---
+const FW_X = 21.0, FW_Z = -19.5;
+const FW_GROUND = getTerrainHeight(Math.round(FW_X), Math.round(FW_Z)) + 0.5;
+const FW_RADIUS = 10.2;
+const FW_HUB_Y = 12.2;
+
+const ferrisRoot = new THREE.Group();
+ferrisRoot.position.set(FW_X, FW_GROUND, FW_Z);
+ferrisRoot.rotation.y = -0.44; // Angled toward camera & lake reflection!
+scene.add(ferrisRoot);
+
+const matFerrisSteel = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xccd4ea, roughness: 0.35, metalness: 0.55 }));
+// Sturdy A-frame voxel support legs (front and back)
+for (const sideZ of [-1.6, 1.6]) {
+  for (const legX of [-1, 1]) {
+    const p1 = new THREE.Vector3(legX * 5.2, 0, sideZ);
+    const p2 = new THREE.Vector3(0, FW_HUB_Y, sideZ);
+    tmpMid.addVectors(p1, p2).multiplyScalar(0.5);
+    tmpDir.subVectors(p2, p1);
+    const leg = new THREE.Mesh(geoSmallCube, matFerrisSteel);
+    leg.position.copy(tmpMid);
+    leg.quaternion.setFromUnitVectors(upVec, tmpDir.clone().normalize());
+    leg.scale.set(0.52, tmpDir.length(), 0.52);
+    leg.castShadow = true;
+    ferrisRoot.add(leg);
+  }
+}
+
+const ferrisWheelSpin = new THREE.Group();
+ferrisWheelSpin.position.set(0, FW_HUB_Y, 0);
+ferrisRoot.add(ferrisWheelSpin);
+
+// Dual structural rims & central hub
+for (const rz of [-0.9, 0.9]) {
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(FW_RADIUS, 0.24, 8, 40), matFerrisSteel);
+  rim.position.z = rz;
+  rim.castShadow = true;
+  ferrisWheelSpin.add(rim);
+  const innerRim = new THREE.Mesh(new THREE.TorusGeometry(FW_RADIUS * 0.55, 0.16, 6, 32), matFerrisSteel);
+  innerRim.position.z = rz;
+  ferrisWheelSpin.add(innerRim);
+}
+const hubMat = makeGlowMat(0xffe066, 2.2);
+const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.6, 12), hubMat);
+hub.rotation.x = Math.PI / 2;
+ferrisWheelSpin.add(hub);
+
+// 12 spokes + 384 chasing LED voxels on spokes and rim!
+const FW_SPOKES = 12;
+const fwLeds = [];
+for (let s = 0; s < FW_SPOKES; s++) {
+  const ang = (s / FW_SPOKES) * Math.PI * 2;
+  for (const rz of [-0.9, 0.9]) {
+    const sp = new THREE.Mesh(geoSmallCube, matFerrisSteel);
+    sp.position.set(Math.cos(ang) * FW_RADIUS * 0.5, Math.sin(ang) * FW_RADIUS * 0.5, rz);
+    sp.rotation.z = ang - Math.PI / 2;
+    sp.scale.set(0.18, FW_RADIUS, 0.18);
+    ferrisWheelSpin.add(sp);
+  }
+  // Spoke LEDs (front & back face visible!)
+  for (let k = 1; k <= 9; k++) {
+    const r = (k / 9.4) * FW_RADIUS;
+    for (const rz of [-1.06, 1.06]) {
+      fwLeds.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r, z: rz, spoke: s, ring: k / 9, isRim: false });
+    }
+  }
+}
+// Outer rim chasing LEDs
+for (let r = 0; r < 60; r++) {
+  const ang = (r / 60) * Math.PI * 2;
+  for (const rz of [-1.08, 1.08]) {
+    fwLeds.push({ x: Math.cos(ang) * FW_RADIUS, y: Math.sin(ang) * FW_RADIUS, z: rz, spoke: r / 5, ring: 1.0, isRim: true });
+  }
+}
+const fwLedMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const fwLedMesh = new THREE.InstancedMesh(geoSmallCube, fwLedMat, fwLeds.length);
+for (let i = 0; i < fwLeds.length; i++) {
+  dummy.position.set(fwLeds[i].x, fwLeds[i].y, fwLeds[i].z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(0.32, 0.32, 0.24);
+  dummy.updateMatrix();
+  fwLedMesh.setMatrixAt(i, dummy.matrix);
+}
+fwLedMesh.instanceMatrix.needsUpdate = true;
+ferrisWheelSpin.add(fwLedMesh);
+
+// 12 Gondolas that stay upright as the wheel rotates!
+const fwGondolas = [];
+const gondolaPalette = [0xff5c8a, 0x3ce8ff, 0xffd24c, 0x7eff7a, 0xc36eff, 0xff8844];
+for (let g = 0; g < FW_SPOKES; g++) {
+  const ang = (g / FW_SPOKES) * Math.PI * 2;
+  const pivot = new THREE.Group();
+  pivot.position.set(Math.cos(ang) * FW_RADIUS, Math.sin(ang) * FW_RADIUS, 0);
+  const gMat = applyParkLighting(new THREE.MeshStandardMaterial({ color: gondolaPalette[g % gondolaPalette.length], roughness: 0.45 }));
+  const cab = new THREE.Mesh(geoRoundedCube, gMat);
+  cab.scale.set(1.25, 1.25, 1.55);
+  cab.position.y = -0.85;
+  pivot.add(cab);
+  const winMat = makeGlowMat(0xffe6aa, 1.8);
+  const win = new THREE.Mesh(geoSmallCube, winMat);
+  win.scale.set(1.32, 0.48, 1.1);
+  win.position.y = -0.72;
+  pivot.add(win);
+  ferrisWheelSpin.add(pivot);
+  fwGondolas.push({ pivot, winMat });
+}
+
+// --- 6B. Carousel Ringed with Warm Bulbs, Turning with Bobbing Horses! ---
+const CAR_X = 6.0, CAR_Z = -23.0;
+const CAR_GROUND = getTerrainHeight(Math.round(CAR_X), Math.round(CAR_Z)) + 0.5;
+const carouselRoot = new THREE.Group();
+carouselRoot.position.set(CAR_X, CAR_GROUND, CAR_Z);
+scene.add(carouselRoot);
+
+const matCarBase = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xb88b58, roughness: 0.55 }));
+const matCarRed = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xd93855, roughness: 0.48 }));
+const matCarCream = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xf4e8d2, roughness: 0.48 }));
+const matCarGold = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xf0be4d, roughness: 0.32, metalness: 0.55 }));
+
+const carDeck = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.5, 0.75, 16), matCarBase);
+carDeck.position.y = 0.38;
+carDeck.receiveShadow = true;
+carouselRoot.add(carDeck);
+
+const carouselSpin = new THREE.Group();
+carouselSpin.position.y = 0.75;
+carouselRoot.add(carouselSpin);
+
+const carPillar = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 5.4, 12), matCarGold);
+carPillar.position.y = 2.7;
+carouselSpin.add(carPillar);
+
+// Striped scalloped voxel conical canopy
+for (let s = 0; s < 12; s++) {
+  const a = (s / 12) * Math.PI * 2;
+  const seg = new THREE.Mesh(geoSmallCube, s % 2 === 0 ? matCarRed : matCarCream);
+  seg.position.set(Math.cos(a) * 2.8, 6.2, Math.sin(a) * 2.8);
+  seg.rotation.y = -a;
+  seg.rotation.z = 0.48;
+  seg.scale.set(4.9, 0.45, 1.65);
+  seg.castShadow = true;
+  carouselSpin.add(seg);
+}
+const carValance = new THREE.Mesh(new THREE.CylinderGeometry(5.35, 5.35, 0.75, 16), matCarRed);
+carValance.position.y = 5.25;
+carouselSpin.add(carValance);
+const carFinial = new THREE.Mesh(geoSphereLow, makeGlowMat(0xffd266, 2.2));
+carFinial.scale.set(0.85, 1.3, 0.85);
+carFinial.position.y = 8.1;
+carouselSpin.add(carFinial);
+
+// 32 warm glowing carnival bulbs ringing the carousel canopy!
+const carBulbs = [];
+const carBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const carBulbMesh = new THREE.InstancedMesh(geoSphereLow, carBulbMat, 40);
+for (let b = 0; b < 32; b++) {
+  const a = (b / 32) * Math.PI * 2;
+  dummy.position.set(Math.cos(a) * 5.42, 5.25, Math.sin(a) * 5.42);
+  dummy.scale.set(0.32, 0.32, 0.32);
+  dummy.rotation.set(0, 0, 0);
+  dummy.updateMatrix();
+  carBulbMesh.setMatrixAt(b, dummy.matrix);
+  carBulbs.push(b);
+}
+// 8 spire bulbs
+for (let b = 0; b < 8; b++) {
+  const a = (b / 8) * Math.PI * 2;
+  dummy.position.set(Math.cos(a) * 2.6, 6.7, Math.sin(a) * 2.6);
+  dummy.scale.set(0.28, 0.28, 0.28);
+  dummy.updateMatrix();
+  carBulbMesh.setMatrixAt(32 + b, dummy.matrix);
+}
+carBulbMesh.instanceMatrix.needsUpdate = true;
+carouselSpin.add(carBulbMesh);
+
+// 8 Bobbing Voxel Carousel Horses on brass poles!
+const carouselHorses = [];
+const horseColors = [0xf8f4ee, 0xd99b66, 0x8fb8ff, 0xffa6c4, 0xffe49e, 0xc9a3ff, 0x99f0c8, 0xf28c6b];
+for (let h = 0; h < 8; h++) {
+  const a = (h / 8) * Math.PI * 2;
+  const r = h % 2 === 0 ? 3.9 : 2.95;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 6), matCarGold);
+  pole.position.set(Math.cos(a) * r, 2.6, Math.sin(a) * r);
+  carouselSpin.add(pole);
+
+  const horse = new THREE.Group();
+  horse.position.set(Math.cos(a) * r, 1.8, Math.sin(a) * r);
+  horse.rotation.y = -a;
+  const hMat = applyParkLighting(new THREE.MeshStandardMaterial({ color: horseColors[h], roughness: 0.45 }));
+  const hBody = new THREE.Mesh(geoSmallCube, hMat);
+  hBody.scale.set(0.65, 0.72, 1.35);
+  horse.add(hBody);
+  const hNeck = new THREE.Mesh(geoSmallCube, hMat);
+  hNeck.scale.set(0.42, 0.85, 0.45);
+  hNeck.position.set(0, 0.55, 0.55);
+  hNeck.rotation.x = 0.28;
+  horse.add(hNeck);
+  const hHead = new THREE.Mesh(geoSmallCube, hMat);
+  hHead.scale.set(0.4, 0.38, 0.65);
+  hHead.position.set(0, 0.88, 0.85);
+  horse.add(hHead);
+  carouselSpin.add(horse);
+  carouselHorses.push({ horse, phase: h * Math.PI * 0.5 });
+}
+
+// ============================================================================
+// 17. HERO INSTALLATION 7: FAIRY-LIGHT WRAPPED TREES, CANOPY WALK & OWL
+// ============================================================================
+const treeRng = makeRng(61109);
+const treeSpecs = [
+  // Left woodland grove (hosts Canopy Walk + Owl + Jellyfish!)
+  { x: -32.5, z: 7.5, h: 12, r: 4.0, wrapped: true, tint: 0 },
+  { x: -29.0, z: 14.0, h: 11, r: 3.6, wrapped: true, tint: 1 },
+  { x: -24.5, z: 10.5, h: 10.5, r: 3.4, wrapped: true, tint: 2 }, // Owl tree!
+  { x: -27.5, z: 2.5, h: 11.5, r: 3.7, wrapped: true, tint: 0 },
+  { x: -21.5, z: 4.0, h: 9.5, r: 3.1, wrapped: true, tint: 1 },
+  { x: -33.5, z: -1.5, h: 10.5, r: 3.5, wrapped: true, tint: 2 },
+  { x: -29.5, z: 19.5, h: 9.0, r: 3.0, wrapped: true, tint: 0 },
+  // Back woodland framing Field of Light & Carousel
+  { x: -34.0, z: -13.0, h: 10.0, r: 3.3, wrapped: true, tint: 1 },
+  { x: -27.0, z: -26.5, h: 11.5, r: 3.6, wrapped: true, tint: 0 },
+  { x: -16.5, z: -27.5, h: 12.0, r: 3.8, wrapped: true, tint: 2 },
+  { x: -9.0, z: -28.0, h: 11.0, r: 3.5, wrapped: true, tint: 0 },
+  { x: -2.0, z: -29.0, h: 10.5, r: 3.4, wrapped: true, tint: 1 },
+  { x: 14.0, z: -29.0, h: 11.0, r: 3.6, wrapped: true, tint: 0 },
+  { x: 29.0, z: -23.0, h: 10.5, r: 3.4, wrapped: true, tint: 2 },
+  // Right outer grove outside Tunnel of Light (clear unobstructed tunnel entrance!)
+  { x: 34.5, z: -9.0, h: 11.5, r: 3.6, wrapped: true, tint: 1 },
+  { x: 35.5, z: 1.5, h: 12.0, r: 3.8, wrapped: true, tint: 0 },
+  { x: 35.0, z: 11.5, h: 10.5, r: 3.5, wrapped: true, tint: 2 },
+  { x: 33.0, z: 19.0, h: 9.0, r: 3.0, wrapped: true, tint: 0 },
+  // Accent un-wrapped moonlit trees for contrast
+  { x: 17.5, z: -9.5, h: 7.5, r: 2.5, wrapped: false, tint: 0 },
+  { x: -34.5, z: 15.0, h: 8.5, r: 2.8, wrapped: false, tint: 0 }
+];
+
+const trunkBlocks = [];
+const leafBlocks = [];
+const fairyBulbs = [];
+const treeFairyTints = [0.11, 0.54, 0.92]; // warm champagne gold, icy aqua, warm rose
+
+for (const ts of treeSpecs) {
+  const gy = getTerrainHeight(Math.round(ts.x), Math.round(ts.z));
+  if (gy < 0) continue;
+  const trunkH = Math.round(ts.h * 0.58);
+
+  // Voxel trunk
+  for (let y = 1; y <= trunkH; y++) {
+    trunkBlocks.push({ x: ts.x, y: gy + y, z: ts.z, s: y <= 2 ? 1.15 : 0.92 });
+  }
+  // Spiraling fairy lights wrapped from trunk bottom right up to crown tip!
+  if (ts.wrapped) {
+    const turns = 6.5;
+    const steps = 82;
+    for (let k = 0; k < steps; k++) {
+      const u = k / (steps - 1);
+      const a = u * turns * Math.PI * 2 + ts.x;
+      const y = gy + 1.0 + u * (ts.h + 1.4);
+      let rad = 0.62;
+      if (u > 0.42) {
+        const cu = (u - 0.42) / 0.58;
+        rad = Math.sin(cu * Math.PI) * (ts.r + 0.32) + 0.35;
+      }
+      fairyBulbs.push({
+        x: ts.x + Math.cos(a) * rad,
+        y,
+        z: ts.z + Math.sin(a) * rad,
+        hue: treeFairyTints[ts.tint] + (treeRng() - 0.5) * 0.05,
+        seed: treeRng()
+      });
+    }
+  }
+
+  // Sculpted chunky voxel foliage crown (3 layered organic tiers)
+  const crownBase = gy + trunkH;
+  const rInt = Math.ceil(ts.r);
+  for (let dx = -rInt; dx <= rInt; dx++) {
+    for (let dy = -1; dy <= Math.ceil(ts.h * 0.52); dy++) {
+      for (let dz = -rInt; dz <= rInt; dz++) {
+        const ny = dy / (ts.h * 0.48);
+        const radAtY = ts.r * Math.sin(clamp((ny + 0.25) / 1.25, 0, 1) * Math.PI);
+        const d = Math.hypot(dx, dz);
+        if (d <= radAtY + (hash2(ts.x + dx, ts.z + dz + dy) - 0.45) * 0.8) {
+          // Skip interior buried leaves for performance
+          if (d < radAtY - 1.3 && dy > 0 && dy < ts.h * 0.36) continue;
+          const ao = clamp(0.62 + ny * 0.38, 0.55, 1.05);
+          leafBlocks.push({
+            x: ts.x + dx,
+            y: crownBase + dy,
+            z: ts.z + dz,
+            ao,
+            seed: hash2(ts.x + dx, ts.z + dz)
+          });
+        }
+      }
+    }
+  }
+}
+
+const matTrunk = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x5d3d29, roughness: 0.85 }));
+const trunkMesh = new THREE.InstancedMesh(geoRoundedCube, matTrunk, trunkBlocks.length);
+trunkMesh.castShadow = true;
+trunkMesh.receiveShadow = true;
+for (let i = 0; i < trunkBlocks.length; i++) {
+  const tb = trunkBlocks[i];
+  dummy.position.set(tb.x, tb.y, tb.z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(tb.s, 1.05, tb.s);
+  dummy.updateMatrix();
+  trunkMesh.setMatrixAt(i, dummy.matrix);
+}
+trunkMesh.instanceMatrix.needsUpdate = true;
+scene.add(trunkMesh);
+
+const leafMesh = new THREE.InstancedMesh(geoRoundedCube, matFoliage, leafBlocks.length);
+leafMesh.castShadow = true;
+leafMesh.receiveShadow = true;
+const leafPal = [0x1c4f3b, 0x225c42, 0x184336, 0x286648];
+for (let i = 0; i < leafBlocks.length; i++) {
+  const lb = leafBlocks[i];
+  dummy.position.set(lb.x, lb.y, lb.z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1.02, 1.02, 1.02);
+  dummy.updateMatrix();
+  leafMesh.setMatrixAt(i, dummy.matrix);
+  tmpCol.setHex(leafPal[Math.floor(lb.seed * leafPal.length) % leafPal.length]).multiplyScalar(lb.ao);
+  leafMesh.setColorAt(i, tmpCol);
+}
+leafMesh.instanceMatrix.needsUpdate = true;
+leafMesh.instanceColor.needsUpdate = true;
+scene.add(leafMesh);
+
+const fairyBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const fairyBulbMesh = new THREE.InstancedMesh(geoSphereLow, fairyBulbMat, fairyBulbs.length);
+for (let i = 0; i < fairyBulbs.length; i++) {
+  dummy.position.set(fairyBulbs[i].x, fairyBulbs[i].y, fairyBulbs[i].z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(0.24, 0.24, 0.24);
+  dummy.updateMatrix();
+  fairyBulbMesh.setMatrixAt(i, dummy.matrix);
+}
+fairyBulbMesh.instanceMatrix.needsUpdate = true;
+scene.add(fairyBulbMesh);
+
+// --- Canopy Walk through the Left Treetops hung with Swaying Paper Lanterns! ---
+const canopyCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-32.2, 8.6, 1.0),
+  new THREE.Vector3(-28.0, 9.0, 5.0),
+  new THREE.Vector3(-23.0, 8.8, 8.0),
+  new THREE.Vector3(-26.5, 9.2, 13.5),
+  new THREE.Vector3(-29.2, 8.5, 19.0)
+]);
+const canopyPlanks = [];
+const canopyLanterns = [];
+const CANOPY_STEPS = 32;
+const matCanopyWood = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x9c6842, roughness: 0.72 }));
+
+for (let i = 0; i <= CANOPY_STEPS; i++) {
+  const u = i / CANOPY_STEPS;
+  const p = canopyCurve.getPoint(u);
+  const t = canopyCurve.getTangent(u).normalize();
+  const r = new THREE.Vector3().crossVectors(upVec, t).normalize();
+  canopyPlanks.push({ p, yaw: Math.atan2(t.x, t.z) });
+
+  // Support stilts down to ground at intervals
+  if (i % 6 === 0) {
+    const gy = getTerrainHeight(Math.round(p.x), Math.round(p.z));
+    for (const side of [-0.95, 0.95]) {
+      const stiltH = p.y - gy;
+      const stilt = new THREE.Mesh(geoSmallCube, matTrunk);
+      stilt.position.set(p.x + r.x * side, gy + stiltH * 0.5, p.z + r.z * side);
+      stilt.scale.set(0.32, stiltH, 0.32);
+      stilt.castShadow = true;
+      scene.add(stilt);
+    }
+  }
+
+  // Hanging glowing red/amber/peach paper lanterns along both railings!
+  if (i % 2 === 0) {
+    for (const side of [-1.25, 1.25]) {
+      const lx = p.x + r.x * side;
+      const lz = p.z + r.z * side;
+      const post = new THREE.Mesh(geoSmallCube, matCanopyWood);
+      post.position.set(lx, p.y + 0.9, lz);
+      post.scale.set(0.18, 1.8, 0.18);
+      scene.add(post);
+
+      const hue = (i + (side > 0 ? 1 : 0)) % 3 === 0 ? 0.03 : ((i % 2 === 0) ? 0.08 : 0.11);
+      canopyLanterns.push({
+        x: lx,
+        y: p.y + 1.55,
+        z: lz,
+        hue,
+        phase: i * 0.7 + side
+      });
+    }
+  }
+}
+
+const canopyDeckMesh = new THREE.InstancedMesh(geoSmallCube, matCanopyWood, canopyPlanks.length);
+canopyDeckMesh.castShadow = true;
+canopyDeckMesh.receiveShadow = true;
+for (let i = 0; i < canopyPlanks.length; i++) {
+  const cp = canopyPlanks[i];
+  dummy.position.copy(cp.p);
+  dummy.rotation.set(0, cp.yaw, 0);
+  dummy.scale.set(2.3, 0.32, 0.82);
+  dummy.updateMatrix();
+  canopyDeckMesh.setMatrixAt(i, dummy.matrix);
+}
+canopyDeckMesh.instanceMatrix.needsUpdate = true;
+scene.add(canopyDeckMesh);
+
+const canopyLanternMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const canopyLanternMesh = new THREE.InstancedMesh(geoRoundedCube, canopyLanternMat, canopyLanterns.length);
+scene.add(canopyLanternMesh);
+
+// --- Voxel Owl perched in a tree! ---
+const owlGroup = new THREE.Group();
+const owlTreeGround = getTerrainHeight(-25, 11);
+owlGroup.position.set(-22.2, owlTreeGround + 9.2, 11.4);
+const matOwlBrown = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x7c5a3e, roughness: 0.75 }));
+const matOwlChest = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xdcccb6, roughness: 0.75 }));
+const owlBody = new THREE.Mesh(geoRoundedCube, matOwlBrown);
+owlBody.scale.set(0.72, 0.92, 0.68);
+owlGroup.add(owlBody);
+const owlBelly = new THREE.Mesh(geoSmallCube, matOwlChest);
+owlBelly.scale.set(0.48, 0.58, 0.18);
+owlBelly.position.set(0, -0.05, 0.32);
+owlGroup.add(owlBelly);
+const owlHead = new THREE.Group();
+owlHead.position.y = 0.62;
+const owlHeadCube = new THREE.Mesh(geoRoundedCube, matOwlBrown);
+owlHeadCube.scale.set(0.68, 0.56, 0.62);
+owlHead.add(owlHeadCube);
+for (const side of [-0.24, 0.24]) {
+  const tuft = new THREE.Mesh(geoSmallCube, matOwlBrown);
+  tuft.scale.set(0.16, 0.25, 0.16);
+  tuft.position.set(side, 0.32, 0.05);
+  owlHead.add(tuft);
+  const eye = new THREE.Mesh(geoSmallCube, makeGlowMat(0xffd24c, 1.9));
+  eye.scale.set(0.16, 0.16, 0.12);
+  eye.position.set(side * 0.78, 0.05, 0.30);
+  owlHead.add(eye);
+}
+const beak = new THREE.Mesh(geoSmallCube, makeGlowMat(0xffaa33, 1.0));
+beak.scale.set(0.14, 0.14, 0.22);
+beak.position.set(0, -0.06, 0.34);
+owlHead.add(beak);
+owlGroup.add(owlHead);
+// Branch sticking out cleanly so owl is clearly silhouetted!
+const owlBranch = new THREE.Mesh(geoSmallCube, matTrunk);
+owlBranch.scale.set(2.4, 0.35, 0.38);
+owlBranch.position.set(-1.0, -0.52, -0.2);
+owlGroup.add(owlBranch);
+scene.add(owlGroup);
+
+// ============================================================================
+// 18. HERO INSTALLATION 8: SMALL LIGHT TRAIN LOOPING THROUGH THE PARK!
+// ============================================================================
+const rawTrainPts = [
+  [-24, 26.5], [-10.5, 25.5], [4, 27.5], [19, 25.5], [30.5, 17.5],
+  [33.5, 4.5], [32.0, -11.5], [27.0, -25.0], [13.5, -29.5], [-3.0, -28.0],
+  [-18.0, -27.5], [-32.0, -20.5], [-36.0, -7.5], [-34.5, 8.5], [-31.0, 21.0]
+];
+const trainWaypoints = rawTrainPts.map(([tx, tz]) => {
+  const isOverWF = Math.abs(tx + 10.5) < 4.5 && tz > 20;
+  const gy = isOverWF ? 2.6 : Math.max(1.5, getTerrainHeight(Math.round(tx), Math.round(tz)) + 0.65);
+  return new THREE.Vector3(tx, gy, tz);
+});
+const trainCurve = new THREE.CatmullRomCurve3(trainWaypoints, true, 'catmullrom', 0.45);
+
+// Build voxel sleepers, rails & trestle pillars where elevated (including bridge over waterfall channel!)
+const TRACK_SLEEPERS = 155;
+const matSleeper = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x5c3e2c, roughness: 0.8 }));
+const matRail = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xb6c4df, roughness: 0.35, metalness: 0.72 }));
+const sleeperMesh = new THREE.InstancedMesh(geoSmallCube, matSleeper, TRACK_SLEEPERS);
+const railMeshL = new THREE.InstancedMesh(geoSmallCube, matRail, TRACK_SLEEPERS);
+const railMeshR = new THREE.InstancedMesh(geoSmallCube, matRail, TRACK_SLEEPERS);
+
+for (let i = 0; i < TRACK_SLEEPERS; i++) {
+  const u = i / TRACK_SLEEPERS;
+  const p = trainCurve.getPointAt(u);
+  const tang = trainCurve.getTangentAt(u).normalize();
+  const right = new THREE.Vector3().crossVectors(upVec, tang).normalize();
+  const yaw = Math.atan2(tang.x, tang.z);
+
+  dummy.position.set(p.x, p.y, p.z);
+  dummy.rotation.set(0, yaw, 0);
+  dummy.scale.set(1.85, 0.16, 0.38);
+  dummy.updateMatrix();
+  sleeperMesh.setMatrixAt(i, dummy.matrix);
+
+  for (const [side, mesh] of [[-0.68, railMeshL], [0.68, railMeshR]]) {
+    dummy.position.set(p.x + right.x * side, p.y + 0.14, p.z + right.z * side);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(0.14, 0.14, 1.45);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  }
+
+  // Timber trestle supports if track sits elevated above ground/water
+  if (i % 5 === 0) {
+    const gy = getTerrainHeight(Math.round(p.x), Math.round(p.z));
+    if (p.y - gy > 1.2) {
+      const h = p.y - Math.max(-2, gy);
+      const pillar = new THREE.Mesh(geoSmallCube, matSleeper);
+      pillar.position.set(p.x, p.y - h * 0.5 - 0.1, p.z);
+      pillar.scale.set(1.5, h, 0.42);
+      pillar.rotation.y = yaw;
+      scene.add(pillar);
+    }
+  }
+}
+sleeperMesh.instanceMatrix.needsUpdate = true;
+railMeshL.instanceMatrix.needsUpdate = true;
+railMeshR.instanceMatrix.needsUpdate = true;
+scene.add(sleeperMesh, railMeshL, railMeshR);
+
+// Articulated Voxel Light Train (Locomotive + 3 Lit Passenger Carriages!)
+const trainCars = [];
+const trainWindowMats = [];
+const trainTrimMats = [];
+const matTrainRed = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xc9304d, roughness: 0.42, metalness: 0.25 }));
+const matTrainNavy = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x253869, roughness: 0.42, metalness: 0.28 }));
+const matTrainRoof = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xe6b85c, roughness: 0.38, metalness: 0.45 }));
+
+for (let c = 0; c < 4; c++) {
+  const car = new THREE.Group();
+  const isLoco = c === 0;
+  const body = new THREE.Mesh(geoRoundedCube, isLoco ? matTrainRed : matTrainNavy);
+  body.scale.set(1.85, isLoco ? 1.55 : 1.75, isLoco ? 3.2 : 3.4);
+  body.position.y = 1.15;
+  body.castShadow = true;
+  car.add(body);
+
+  // Roof + festive LED trim
+  const roof = new THREE.Mesh(geoSmallCube, matTrainRoof);
+  roof.scale.set(2.02, 0.25, isLoco ? 1.7 : 3.55);
+  roof.position.set(0, isLoco ? 2.15 : 2.12, isLoco ? -0.75 : 0);
+  car.add(roof);
+
+  const trimMat = makeGlowMat(0x55e8ff, 1.9);
+  trainTrimMats.push(trimMat);
+  const trim = new THREE.Mesh(geoSmallCube, trimMat);
+  trim.scale.set(2.08, 0.14, isLoco ? 3.25 : 3.52);
+  trim.position.set(0, 1.96, 0);
+  car.add(trim);
+
+  if (isLoco) {
+    // Smokestack + glowing headlight + volumetric forward headlight beam!
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.15, 8), matTrainNavy);
+    stack.position.set(0, 2.35, 0.95);
+    car.add(stack);
+
+    const headMat = makeGlowMat(0xfff0b0, 2.6);
+    trainWindowMats.push(headMat);
+    const headlight = new THREE.Mesh(geoSphereLow, headMat);
+    headlight.scale.set(0.55, 0.55, 0.35);
+    headlight.position.set(0, 1.35, 1.66);
+    car.add(headlight);
+
+    const hlBeamGeo = new THREE.CylinderGeometry(0.22, 1.9, 8.5, 12, 1, true);
+    hlBeamGeo.translate(0, -4.25, 0);
+    hlBeamGeo.rotateX(-Math.PI / 2);
+    const hlBeamMat = createVolumetricBeamMat(0xffdf88, 0.34);
+    const hlBeam = new THREE.Mesh(hlBeamGeo, hlBeamMat);
+    hlBeam.position.set(0, 1.32, 1.68);
+    car.add(hlBeam);
+    car.userData.hlBeamMat = hlBeamMat;
+  }
+
+  // Warm glowing passenger windows along both sides!
+  const winMat = makeGlowMat(0xffcf6b, 2.15);
+  trainWindowMats.push(winMat);
+  const winCount = isLoco ? 1 : 3;
+  for (let w = 0; w < winCount; w++) {
+    const wz = isLoco ? -0.75 : (w - 1) * 1.0;
+    const win = new THREE.Mesh(geoSmallCube, winMat);
+    win.scale.set(1.94, 0.68, 0.66);
+    win.position.set(0, 1.32, wz);
+    car.add(win);
+  }
+
+  scene.add(car);
+  trainCars.push({ group: car, offsetU: c * 0.0195 });
+}
+
+// Train lit steam puffs rising from the locomotive smokestack
+const trainSteamPuffs = [];
+for (let i = 0; i < 12; i++) {
+  const sMat = new THREE.SpriteMaterial({
+    map: softGlowTex,
+    color: 0xffdfaa,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false
+  });
+  const sp = new THREE.Sprite(sMat);
+  scene.add(sp);
+  trainSteamPuffs.push({ sprite: sp, mat: sMat, phase: i / 12 });
+}
+
+// ============================================================================
+// 19. ROW OF FOOD STALLS UNDER STRING LIGHTS WITH STEAM RISING
+// ============================================================================
+const stallGroup = new THREE.Group();
+scene.add(stallGroup);
+const stallAwnings = [0xe04856, 0x2ba89a, 0xe89b38, 0x9b4fd4, 0xd9487e];
+const stallGlowMats = [];
+const stallSteamPuffs = [];
+const stallPoleTops = [];
+const stallY = getTerrainHeight(-19, 21) + 0.5;
+
+for (let i = 0; i < 5; i++) {
+  const sx = -24.2 + i * 2.65;
+  const sz = 21.0 + (i % 2) * 0.35;
+  const g = new THREE.Group();
+  g.position.set(sx, stallY, sz);
+  g.rotation.y = 0.25;
+
+  const baseWood = new THREE.Mesh(geoRoundedCube, matWood);
+  baseWood.scale.set(2.1, 1.25, 1.6);
+  baseWood.position.y = 0.65;
+  baseWood.castShadow = true;
+  baseWood.receiveShadow = true;
+  g.add(baseWood);
+
+  // Corner timber posts
+  for (const px of [-0.95, 0.95]) {
+    for (const pz of [-0.68, 0.68]) {
+      const p = new THREE.Mesh(geoSmallCube, matWood);
+      p.scale.set(0.16, 2.5, 0.16);
+      p.position.set(px, 1.35, pz);
+      g.add(p);
+    }
+  }
+  // Striped colorful voxel awning
+  const awnMat = applyParkLighting(new THREE.MeshStandardMaterial({ color: stallAwnings[i], roughness: 0.55 }));
+  const awn = new THREE.Mesh(geoRoundedCube, awnMat);
+  awn.scale.set(2.35, 0.42, 2.05);
+  awn.position.set(0, 2.65, 0.15);
+  awn.rotation.x = 0.16;
+  awn.castShadow = true;
+  g.add(awn);
+
+  // Warm glowing stall interior counter + hanging lanterns
+  const intMat = makeGlowMat(0xffbb55, 2.1);
+  stallGlowMats.push(intMat);
+  const counterGlow = new THREE.Mesh(geoSmallCube, intMat);
+  counterGlow.scale.set(1.65, 0.35, 0.55);
+  counterGlow.position.set(0, 1.48, 0.32);
+  g.add(counterGlow);
+
+  for (const lx of [-0.65, 0.65]) {
+    const lan = new THREE.Mesh(geoSphereLow, intMat);
+    lan.scale.set(0.32, 0.38, 0.32);
+    lan.position.set(lx, 2.28, 0.85);
+    g.add(lan);
+  }
+
+  stallGroup.add(g);
+  stallPoleTops.push(new THREE.Vector3(sx, stallY + 3.6, sz + 1.8));
+
+  // Rising warm-lit cooking steam puffs above each food stall!
+  for (let k = 0; k < 4; k++) {
+    const stMat = new THREE.SpriteMaterial({
+      map: softGlowTex,
+      color: 0xffe4bd,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false
+    });
+    const sp = new THREE.Sprite(stMat);
+    scene.add(sp);
+    stallSteamPuffs.push({ sprite: sp, mat: stMat, x: sx, y0: stallY + 1.9, z: sz + 0.3, phase: (i * 0.23 + k * 0.25) % 1 });
+  }
+}
+
+// Overhead festoon string lights zig-zagging across the food stalls promenade!
+const stringLightBulbs = [];
+for (let i = 0; i < stallPoleTops.length; i++) {
+  const pt = stallPoleTops[i];
+  const pole = new THREE.Mesh(geoSmallCube, matWood);
+  pole.scale.set(0.18, 3.8, 0.18);
+  pole.position.set(pt.x, stallY + 1.9, pt.z);
+  scene.add(pole);
+  if (i < stallPoleTops.length - 1) {
+    const next = stallPoleTops[i + 1];
+    for (let s = 1; s <= 7; s++) {
+      const f = s / 8;
+      const sag = Math.sin(f * Math.PI) * 0.55;
+      stringLightBulbs.push({
+        x: lerp(pt.x, next.x, f),
+        y: lerp(pt.y, next.y, f) - sag,
+        z: lerp(pt.z, next.z, f),
+        seed: i * 0.17 + f
+      });
+    }
+  }
+}
+const stringBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const stringBulbMesh = new THREE.InstancedMesh(geoSphereLow, stringBulbMat, stringLightBulbs.length);
+for (let i = 0; i < stringLightBulbs.length; i++) {
+  dummy.position.set(stringLightBulbs[i].x, stringLightBulbs[i].y, stringLightBulbs[i].z);
+  dummy.scale.set(0.24, 0.24, 0.24);
+  dummy.updateMatrix();
+  stringBulbMesh.setMatrixAt(i, dummy.matrix);
+}
+stringBulbMesh.instanceMatrix.needsUpdate = true;
+scene.add(stringBulbMesh);
+
+// ============================================================================
+// 20. PARK LAMP POSTS & CIRCLING MOTHS
+// ============================================================================
+const lampPostSpots = [
+  [-2.5, 20.5], [7.5, 20.5], [14.0, 23.0], [-13.5, 19.5],
+  [12.5, -15.5], [-6.5, -16.0], [-14.0, -14.5]
+];
+const lampPostBulbs = [];
+const moths = [];
+const matLampMetal = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x383f54, roughness: 0.45, metalness: 0.65 }));
+
+for (let i = 0; i < lampPostSpots.length; i++) {
+  const [lx, lz] = lampPostSpots[i];
+  const gy = getTerrainHeight(Math.round(lx), Math.round(lz)) + 0.5;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 4.2, 6), matLampMetal);
+  pole.position.set(lx, gy + 2.1, lz);
+  pole.castShadow = true;
+  scene.add(pole);
+
+  const cap = new THREE.Mesh(geoSmallCube, matLampMetal);
+  cap.scale.set(0.65, 0.18, 0.65);
+  cap.position.set(lx, gy + 4.55, lz);
+  scene.add(cap);
+
+  const bMat = makeGlowMat(0xffd478, 2.25);
+  const bulb = new THREE.Mesh(geoRoundedCube, bMat);
+  bulb.scale.set(0.46, 0.58, 0.46);
+  bulb.position.set(lx, gy + 4.18, lz);
+  scene.add(bulb);
+  lampPostBulbs.push({ mat: bMat, x: lx, y: gy + 4.18, z: lz, seed: i * 0.21 });
+
+  // 4 tiny fluttering moths circling each lamp post!
+  for (let m = 0; m < 4; m++) {
+    moths.push({
+      cx: lx, cy: gy + 4.2 + (m - 1.5) * 0.22, cz: lz,
+      rad: 0.65 + (m % 3) * 0.28,
+      speed: (m % 2 === 0 ? 1 : -1) * (4.2 + m * 1.1),
+      phase: i * 1.7 + m * 1.9
+    });
+  }
+}
+
+// Add moths to Islet 3 lamp post too (added below)
+const mothMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.25, 0.85), toneMapped: true });
+const mothMesh = new THREE.InstancedMesh(geoSmallCube, mothMat, moths.length + 4);
+scene.add(mothMesh);
+
+// ============================================================================
+// 21. FOUR FLOATING ISLETS DRIFTING AROUND THE MAIN ISLAND!
+// ============================================================================
+function buildMiniIsletRock(rad, depth, seed) {
+  const rng = makeRng(seed);
+  const g = new THREE.Group();
+  const blocks = [];
+  const cols = [];
+  const rInt = Math.ceil(rad);
+  for (let x = -rInt; x <= rInt; x++) {
+    for (let z = -rInt; z <= rInt; z++) {
+      const d = Math.hypot(x, z);
+      if (d > rad + (hash2(x + seed, z) - 0.5) * 1.1) continue;
+      const bY = -Math.max(1, Math.round((1 - d / (rad + 0.8)) * depth + rng() * 1.8));
+      for (let y = bY; y <= 0; y++) {
+        blocks.push([x, y, z]);
+        const cHex = y === 0 ? 0x2b613f : (y === -1 ? 0x573a29 : (y < -depth * 0.65 ? 0x333952 : 0x4c546e));
+        cols.push(cHex);
+      }
+    }
+  }
+  const mesh = new THREE.InstancedMesh(geoRoundedCube, matTerrain, blocks.length);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  for (let i = 0; i < blocks.length; i++) {
+    dummy.position.set(blocks[i][0], blocks[i][1], blocks[i][2]);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1.01, 1.01, 1.01);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+    tmpCol.setHex(cols[i]);
+    mesh.setColorAt(i, tmpCol);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
+  g.add(mesh);
+  return g;
+}
+
+const floatingIslets = [];
+
+// --- Islet 1 (Left-Midground): Glowing Lantern Tree ---
+const islet1 = new THREE.Group();
+islet1.position.set(-43.5, -1.5, 11.5);
+islet1.add(buildMiniIsletRock(4.6, 8.8, 9101));
+// Sculpted bonsai lantern tree with lush dark emerald foliage & glowing golden lanterns!
+for (let y = 1; y <= 5; y++) {
+  const tr = new THREE.Mesh(geoRoundedCube, matTrunk);
+  tr.position.set(Math.sin(y * 0.45) * 0.45, y, 0);
+  tr.scale.set(0.85, 1.05, 0.85);
+  islet1.add(tr);
+}
+const i1LanternMats = [];
+for (let dx = -2; dx <= 2; dx++) {
+  for (let dy = 0; dy <= 3; dy++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      if (Math.hypot(dx, dz) <= 2.4 - dy * 0.45) {
+        const lf = new THREE.Mesh(geoRoundedCube, matIsletLeaves);
+        lf.position.set(dx + 0.3, 5 + dy, dz);
+        islet1.add(lf);
+      }
+    }
+  }
+}
+const i1LanternPts = [[-1.7, 4.1, 1.3], [2.0, 4.5, 1.0], [0.2, 4.0, 2.0], [-1.3, 6.2, 1.4], [1.6, 6.5, 1.0], [0.4, 8.6, 0.5], [-2.2, 5.5, -0.4]];
+for (const [lx, ly, lz] of i1LanternPts) {
+  const lMat = makeGlowMat(0xff9c38, 1.85);
+  i1LanternMats.push(lMat);
+  const ln = new THREE.Mesh(geoRoundedCube, lMat);
+  ln.scale.set(0.62, 0.82, 0.62);
+  ln.position.set(lx, ly, lz);
+  islet1.add(ln);
+}
+scene.add(islet1);
+floatingIslets.push({ group: islet1, baseY: -1.5, phase: 0.4, amp: 0.85, x: -43.5, z: 11.5, lanternMats: i1LanternMats });
+
+// --- Islet 2 (Back-Left): Mini Lighthouse with Turning Volumetric Beam! ---
+const islet2 = new THREE.Group();
+islet2.position.set(-39.5, 6.0, -21.5);
+islet2.add(buildMiniIsletRock(4.5, 8.2, 9202));
+const matLHWhite = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xebeff7, roughness: 0.5 }));
+const matLHRed = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xd93848, roughness: 0.5 }));
+for (let y = 0; y < 7; y++) {
+  const r = lerp(1.5, 0.95, y / 6);
+  const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r, 1.05, 8), y % 2 === 0 ? matLHWhite : matLHRed);
+  seg.position.y = 1.0 + y;
+  seg.castShadow = true;
+  islet2.add(seg);
+}
+const lhGlassMat = makeGlowMat(0xfff0b2, 2.0);
+const lhRoom = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 1.1, 8), lhGlassMat);
+lhRoom.position.y = 8.0;
+islet2.add(lhRoom);
+const lhCap = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.25, 8), matLHRed);
+lhCap.position.y = 9.15;
+islet2.add(lhCap);
+
+// Rotating lighthouse beam pivot!
+const lhBeamPivot = new THREE.Group();
+lhBeamPivot.position.y = 8.0;
+const lhBeamGeo = new THREE.CylinderGeometry(0.28, 3.6, 38, 16, 1, true);
+lhBeamGeo.translate(0, -19, 0);
+lhBeamGeo.rotateX(Math.PI / 2);
+const lhBeamMat = createVolumetricBeamMat(0xffe896, 0.34);
+const lhBeamA = new THREE.Mesh(lhBeamGeo, lhBeamMat);
+const lhBeamB = new THREE.Mesh(lhBeamGeo, lhBeamMat);
+lhBeamB.rotation.y = Math.PI;
+lhBeamPivot.add(lhBeamA, lhBeamB);
+islet2.add(lhBeamPivot);
+scene.add(islet2);
+floatingIslets.push({ group: islet2, baseY: 6.0, phase: 2.1, amp: 0.95, x: -39.5, z: -21.5, lhBeamPivot, lhBeamMat, lhGlassMat });
+
+// --- Islet 3 (Front-Right): Bench under a Lamp Post (with seated couple & moths!) ---
+const islet3 = new THREE.Group();
+islet3.position.set(36.5, -6.5, 24.5);
+islet3.add(buildMiniIsletRock(4.4, 7.2, 9303));
+// Wooden park bench
+const benchSeat = new THREE.Mesh(geoSmallCube, matWood);
+benchSeat.scale.set(2.5, 0.28, 0.95);
+benchSeat.position.set(-0.4, 1.05, 0.2);
+benchSeat.rotation.y = -0.35;
+islet3.add(benchSeat);
+const benchBack = new THREE.Mesh(geoSmallCube, matWood);
+benchBack.scale.set(2.5, 0.85, 0.22);
+benchBack.position.set(-0.55, 1.55, -0.22);
+benchBack.rotation.y = -0.35;
+islet3.add(benchBack);
+// Vintage lamp post next to bench
+const i3Pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 4.8, 6), matLampMetal);
+i3Pole.position.set(1.35, 2.9, -0.3);
+islet3.add(i3Pole);
+const i3BulbMat = makeGlowMat(0xffd275, 1.9);
+const i3Bulb = new THREE.Mesh(geoRoundedCube, i3BulbMat);
+i3Bulb.scale.set(0.62, 0.78, 0.62);
+i3Bulb.position.set(1.35, 5.4, -0.3);
+islet3.add(i3Bulb);
+// Cute seated couple on the bench!
+for (const [idxC, ox] of [[-0.45], [0.35]].entries()) {
+  const p = new THREE.Mesh(geoSmallCube, idxC === 0 ? matCozyPersonA : matCozyPersonB);
+  p.scale.set(0.55, 1.4, 0.55);
+  p.position.set(-0.4 + ox[0], 1.75, 0.25);
+  islet3.add(p);
+}
+scene.add(islet3);
+floatingIslets.push({ group: islet3, baseY: -6.5, phase: 3.9, amp: 0.78, x: 36.5, z: 24.5, i3BulbMat });
+
+// Add 4 moths circling Islet 3's lamp post
+for (let m = 0; m < 4; m++) {
+  moths.push({
+    cx: 37.85, cy: -1.1, cz: 24.2,
+    isletRef: islet3,
+    localOff: new THREE.Vector3(1.35, 5.4, -0.3),
+    rad: 0.78 + m * 0.18,
+    speed: (m % 2 === 0 ? 1 : -1) * (4.8 + m * 0.9),
+    phase: m * 1.6
+  });
+}
+
+// --- Islet 4 (Back-Right): Swing Hung with Glowing Neon! ---
+const islet4 = new THREE.Group();
+islet4.position.set(44.5, 11.4, -9.5);
+islet4.add(buildMiniIsletRock(4.6, 8.0, 9404));
+// Wooden A-frame swing arch
+for (const sx of [-2.0, 2.0]) {
+  const post = new THREE.Mesh(geoSmallCube, matWood);
+  post.scale.set(0.35, 5.2, 0.35);
+  post.position.set(sx, 3.1, 0);
+  islet4.add(post);
+}
+const topBar = new THREE.Mesh(geoSmallCube, matWood);
+topBar.scale.set(4.8, 0.38, 0.38);
+topBar.position.set(0, 5.65, 0);
+islet4.add(topBar);
+// Neon tube strip wrapped over the top frame
+const i4NeonPink = makeGlowMat(0xff44cc, 2.25);
+const i4NeonCyan = makeGlowMat(0x33eeff, 2.25);
+const neonBar = new THREE.Mesh(geoSmallCube, i4NeonPink);
+neonBar.scale.set(4.5, 0.22, 0.22);
+neonBar.position.set(0, 5.95, 0.15);
+islet4.add(neonBar);
+
+// Swinging neon seat pivot!
+const swingPivot = new THREE.Group();
+swingPivot.position.set(0, 5.5, 0);
+for (const rx of [-0.95, 0.95]) {
+  const rope = new THREE.Mesh(geoSmallCube, i4NeonCyan);
+  rope.scale.set(0.11, 3.4, 0.11);
+  rope.position.set(rx, -1.7, 0);
+  swingPivot.add(rope);
+}
+const swingSeat = new THREE.Mesh(geoSmallCube, i4NeonPink);
+swingSeat.scale.set(2.15, 0.24, 0.72);
+swingSeat.position.set(0, -3.45, 0);
+swingPivot.add(swingSeat);
+islet4.add(swingPivot);
+islet4.rotation.y = -0.5;
+scene.add(islet4);
+floatingIslets.push({ group: islet4, baseY: 11.4, phase: 5.2, amp: 0.9, x: 44.5, z: -9.5, swingPivot, i4NeonPink, i4NeonCyan });
+
+// ============================================================================
+// 22. LIFE: HUNDREDS OF TINY VOXEL PEOPLE (~3 voxels tall!), BALLOONS, GLOW STICKS,
+//     ROWBOATS WITH LANTERNS, SWANS, REEDS, FIREFLIES & RISING SKY LANTERNS!
+// ============================================================================
+const lifeRng = makeRng(99513);
+
+// --- 22A. Lake Reeds & Fireflies (already dancing on Frame 1!) ---
+const reedBlocks = [];
+for (let i = 0; i < 160; i++) {
+  const ang = lifeRng() * Math.PI * 2;
+  const r = 13.5 + lifeRng() * 5.0;
+  const x = Math.cos(ang) * r * 1.12;
+  const z = 4.8 + Math.sin(ang) * r * 0.92;
+  if (isLakeWater(x, z) && !isLakeWater(x + Math.cos(ang) * 2.2, z + Math.sin(ang) * 2.2)) {
+    const h = 1.2 + lifeRng() * 1.1;
+    reedBlocks.push({ x, z, h });
+  }
+}
+const matReed = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x255939, roughness: 0.82 }));
+const reedMesh = new THREE.InstancedMesh(geoSmallCube, matReed, Math.max(1, reedBlocks.length));
+for (let i = 0; i < reedBlocks.length; i++) {
+  const rb = reedBlocks[i];
+  dummy.position.set(rb.x, LAKE_Y + rb.h * 0.45, rb.z);
+  dummy.rotation.set((hash2(rb.x, rb.z) - 0.5) * 0.18, 0, (hash2(rb.z, rb.x) - 0.5) * 0.18);
+  dummy.scale.set(0.14, rb.h, 0.14);
+  dummy.updateMatrix();
+  reedMesh.setMatrixAt(i, dummy.matrix);
+}
+reedMesh.instanceMatrix.needsUpdate = true;
+scene.add(reedMesh);
+
+// 155 Fireflies weaving over the lake reeds and stream — ALREADY MOVING ON FRAME 1!
+const FIREFLY_COUNT = 155;
+const fireflyData = Array.from({ length: FIREFLY_COUNT }, (_, i) => {
+  const nearReed = reedBlocks.length > 0 && i < 115;
+  const anchor = nearReed
+    ? reedBlocks[i % reedBlocks.length]
+    : { x: lerp(-22, -13, lifeRng()), z: lerp(-16, 0, lifeRng()) };
+  return {
+    bx: anchor.x + (lifeRng() - 0.5) * 4.5,
+    by: (nearReed ? LAKE_Y + 0.9 : 2.5) + lifeRng() * 2.8,
+    bz: anchor.z + (lifeRng() - 0.5) * 4.5,
+    rx: 0.8 + lifeRng() * 1.6,
+    ry: 0.45 + lifeRng() * 0.9,
+    rz: 0.8 + lifeRng() * 1.6,
+    sx: 0.8 + lifeRng() * 1.1,
+    sy: 1.1 + lifeRng() * 1.2,
+    phase: lifeRng() * Math.PI * 2
+  };
+});
+const fireflyMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const fireflyMesh = new THREE.InstancedMesh(geoSphereLow, fireflyMat, FIREFLY_COUNT);
+scene.add(fireflyMesh);
+
+// --- 22B. Rowboats with Lanterns on the Lake (already gliding on Frame 1!) ---
+const boatSpecs = [
+  { cx: -6.5, cz: 7.5, rx: 3.4, rz: 2.2, phase: 0.2, speed: 0.24 },
+  { cx: 6.2, cz: 6.0, rx: 3.0, rz: 2.6, phase: 2.1, speed: -0.21 },
+  { cx: -3.0, cz: 14.5, rx: 4.0, rz: 1.5, phase: 4.0, speed: 0.19 },
+  { cx: 8.5, cz: 11.5, rx: 2.4, rz: 2.0, phase: 5.3, speed: -0.25 },
+  { cx: -10.5, cz: 1.5, rx: 2.2, rz: 2.8, phase: 1.1, speed: 0.22 }
+];
+const boats = [];
+const matBoatWood = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0x7a4a2b, roughness: 0.68 }));
+
+for (const bs of boatSpecs) {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(geoRoundedCube, matBoatWood);
+  hull.scale.set(1.25, 0.45, 2.75);
+  hull.position.y = 0.22;
+  hull.castShadow = true;
+  g.add(hull);
+  // Seated couple in boat
+  for (const [idxR, bz] of [[-0.45], [0.35]].entries()) {
+    const rider = new THREE.Mesh(geoSmallCube, idxR === 0 ? matCozyPersonA : matCozyPersonB);
+    rider.scale.set(0.48, 1.05, 0.48);
+    rider.position.set(0, 0.78, bz[0]);
+    g.add(rider);
+  }
+  // Bow lantern pole + warm glowing lantern!
+  const lPole = new THREE.Mesh(geoSmallCube, matWood);
+  lPole.scale.set(0.09, 1.15, 0.09);
+  lPole.position.set(0, 0.85, 1.25);
+  g.add(lPole);
+  const bLanMat = makeGlowMat(0xffc864, 2.2);
+  const bLan = new THREE.Mesh(geoSphereLow, bLanMat);
+  bLan.scale.set(0.36, 0.44, 0.36);
+  bLan.position.set(0, 1.32, 1.38);
+  g.add(bLan);
+  scene.add(g);
+  boats.push({ ...bs, group: g, lanMat: bLanMat });
+}
+
+// --- 22C. Swans on the Lake (already gliding on Frame 1!) ---
+const swanSpecs = [
+  { cx: -9.5, cz: 9.0, rx: 2.2, rz: 1.8, phase: 0.6, speed: 0.32 },
+  { cx: -8.2, cz: 10.5, rx: 2.0, rz: 1.6, phase: 1.4, speed: 0.30 },
+  { cx: 10.2, cz: 3.5, rx: 2.1, rz: 2.2, phase: 3.5, speed: -0.28 },
+  { cx: 2.5, cz: 15.8, rx: 2.8, rz: 1.2, phase: 4.8, speed: 0.26 }
+];
+const swans = [];
+const matSwan = applyParkLighting(new THREE.MeshStandardMaterial({ color: 0xf4f7ff, roughness: 0.42 }));
+for (const ss of swanSpecs) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(geoRoundedCube, matSwan);
+  body.scale.set(0.62, 0.48, 1.05);
+  body.position.y = 0.28;
+  g.add(body);
+  const neck = new THREE.Mesh(geoSmallCube, matSwan);
+  neck.scale.set(0.22, 0.72, 0.24);
+  neck.position.set(0, 0.68, 0.44);
+  neck.rotation.x = 0.22;
+  g.add(neck);
+  const head = new THREE.Mesh(geoSmallCube, matSwan);
+  head.scale.set(0.24, 0.22, 0.34);
+  head.position.set(0, 1.02, 0.58);
+  g.add(head);
+  scene.add(g);
+  swans.push({ ...ss, group: g });
+}
+
+// --- 22D. Paper Sky Lanterns Rising off the Lake & Drifting Past the Camera! ---
+const SKY_LANTERN_COUNT = 54;
+const skyLanternData = Array.from({ length: SKY_LANTERN_COUNT }, (_, i) => {
+  const isForeground = i < 7; // 7 hero lanterns drifting dramatically past the camera!
+  return {
+    isForeground,
+    x0: isForeground ? lerp(-24, 34, i / 6) : (lifeRng() - 0.5) * 26.0,
+    z0: isForeground ? lerp(42, 62, (i % 3) / 2) : lerp(-6, 18, lifeRng()),
+    yStart: isForeground ? lerp(4, 16, lifeRng()) : LAKE_Y + 0.5,
+    riseSpeed: isForeground ? 1.55 + lifeRng() * 0.7 : 1.7 + lifeRng() * 1.15,
+    cycleOff: lifeRng(), // staggered altitudes from frame 1!
+    swayAmp: 0.8 + lifeRng() * 1.6,
+    phase: lifeRng() * Math.PI * 2,
+    scale: isForeground ? 0.92 + lifeRng() * 0.26 : 0.56 + lifeRng() * 0.24
+  };
+});
+// Tapered warm glowing paper sky lantern shader (bright golden flame bottom fading into rich amber-red paper top!)
+const skyLanternGeo = new THREE.CylinderGeometry(0.42, 0.30, 0.92, 6);
+const skyLanternShellMat = new THREE.ShaderMaterial({
+  transparent: true,
+  vertexShader: /* glsl */`
+    varying vec3 vColor;
+    varying float vY;
+    void main() {
+      vY = position.y + 0.46;
+      #ifdef USE_INSTANCING_COLOR
+        vColor = instanceColor;
+      #else
+        vColor = vec3(1.5, 0.7, 0.15);
+      #endif
+      vec4 wp = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+        wp = instanceMatrix * wp;
+      #endif
+      gl_Position = projectionMatrix * modelViewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec3 vColor;
+    varying float vY;
+    void main() {
+      float h = clamp(vY / 0.92, 0.0, 1.0);
+      vec3 flame = vec3(1.85, 1.22, 0.35);
+      vec3 topPaper = vec3(1.15, 0.30, 0.05);
+      vec3 tint = mix(flame, topPaper, smoothstep(0.08, 0.92, h));
+      float lum = max(max(vColor.r, vColor.g), vColor.b);
+      gl_FragColor = vec4(tint * (lum * 0.72), 0.92);
+    }
+  `
+});
+const skyLanternMesh = new THREE.InstancedMesh(skyLanternGeo, skyLanternShellMat, SKY_LANTERN_COUNT);
+skyLanternMesh.setColorAt(0, new THREE.Color(1, 0.6, 0.2));
+scene.add(skyLanternMesh);
+
+// --- 22E. Hundreds of Tiny Voxel People (~3 voxels tall: legs + torso + head!) ---
+// Includes: strolling crowds on paths, Tunnel of Light walkers, lakeshore fountain audience,
+// couples on footbridge, Canopy Walk strollers, food stall patrons, silhouetted viewers,
+// families with glowing balloons, and kids waving glow sticks!
+const peopleList = [];
+const balloonsList = [];
+const glowSticksList = [];
+
+const coatPalette = [
+  0xd94b64, 0x3b84d9, 0xe8a846, 0x62b878, 0x9c66d4,
+  0xe37648, 0x4dbbd4, 0xd4629a, 0xe6d6b8, 0x4c5a82, 0xc73e4c
+];
+const skinPalette = [0xf2ccb0, 0xdeb08c, 0xc48b66, 0x9c6546, 0xf7dbc4];
+
+function addPerson(cfg) {
+  const isChild = !!cfg.isChild;
+  const hScale = isChild ? 0.72 : (0.94 + lifeRng() * 0.14);
+  const p = {
+    mode: cfg.mode, // 'tunnel', 'promenade', 'bridge', 'canopy', 'crowd', 'stalls', 'plaza'
+    x: cfg.x || 0,
+    y: cfg.y || 1.5,
+    z: cfg.z || 0,
+    u0: cfg.u0 || 0,
+    speed: cfg.speed || 0,
+    lane: cfg.lane || 0,
+    yaw: cfg.yaw || 0,
+    hScale,
+    isChild,
+    phase: lifeRng() * Math.PI * 2,
+    coatCol: new THREE.Color(coatPalette[Math.floor(lifeRng() * coatPalette.length)]),
+    pantsCol: new THREE.Color(lifeRng() < 0.5 ? 0x262e45 : 0x3a3240),
+    skinCol: new THREE.Color(skinPalette[Math.floor(lifeRng() * skinPalette.length)]),
+    hasBalloon: !!cfg.hasBalloon,
+    hasGlowStick: !!cfg.hasGlowStick
+  };
+  const idx = peopleList.length;
+  peopleList.push(p);
+  if (p.hasBalloon) {
+    balloonsList.push({
+      personIdx: idx,
+      hue: lifeRng(),
+      strLen: 1.55 + lifeRng() * 0.65,
+      phase: lifeRng() * Math.PI * 2
+    });
+  }
+  if (p.hasGlowStick) {
+    glowSticksList.push({
+      personIdx: idx,
+      hue: lifeRng() < 0.34 ? 0.52 : (lifeRng() < 0.68 ? 0.90 : 0.34),
+      phase: lifeRng() * Math.PI * 2
+    });
+  }
+}
+
+// 1) Strolling through the Tunnel of Light (48 people, some families with balloons & glow sticks!)
+for (let i = 0; i < 48; i++) {
+  const isChild = i % 6 === 2;
+  addPerson({
+    mode: 'tunnel',
+    u0: lifeRng(),
+    speed: (i % 2 === 0 ? 1 : -1) * (0.042 + lifeRng() * 0.025),
+    lane: (lifeRng() - 0.5) * 3.1,
+    isChild,
+    hasBalloon: i % 8 === 0,
+    hasGlowStick: isChild || i % 9 === 1
+  });
+}
+
+// 2) Lakeshore crowd watching the Dancing Fountains (78 people along the front promenade!)
+for (let i = 0; i < 78; i++) {
+  const ang = lerp(0.18, 2.55, i / 77) + (lifeRng() - 0.5) * 0.06;
+  const r = 17.0 + lifeRng() * 3.4;
+  const px = 1.0 + Math.cos(ang) * r * 1.08;
+  const pz = 5.0 + Math.sin(ang) * r * 0.96;
+  if (isLakeWater(px, pz) || isWaterfallChannel(px, pz)) continue;
+  const gy = getTerrainHeight(Math.round(px), Math.round(pz)) + 0.5;
+  const isChild = i % 5 === 3;
+  addPerson({
+    mode: 'crowd',
+    x: px, y: gy, z: pz,
+    yaw: Math.atan2(0 - px, 9.5 - pz) + (lifeRng() - 0.5) * 0.35,
+    isChild,
+    hasBalloon: i % 10 === 0,
+    hasGlowStick: isChild || i % 7 === 2
+  });
+}
+
+// 3) Strolling along curved pathways (64 walkers, already moving on Frame 1!)
+const walkPathCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-22, 1.5, 22),
+  new THREE.Vector3(-5, 1.5, 22.5),
+  new THREE.Vector3(12, 1.5, 21.5),
+  new THREE.Vector3(20, 2.0, -12),
+  new THREE.Vector3(8, 3.0, -16),
+  new THREE.Vector3(-7, 2.0, -15),
+  new THREE.Vector3(-19, 2.5, -10),
+  new THREE.Vector3(-24, 1.8, 16)
+], true);
+
+for (let i = 0; i < 64; i++) {
+  const isChild = i % 7 === 4;
+  addPerson({
+    mode: 'promenade',
+    u0: lifeRng(),
+    speed: (i % 2 === 0 ? 1 : -1) * (0.018 + lifeRng() * 0.014),
+    lane: (lifeRng() - 0.5) * 2.2,
+    isChild,
+    hasBalloon: i % 9 === 0,
+    hasGlowStick: isChild
+  });
+}
+
+// 4) Couples on the Footbridge (6 people = 3 cozy couples standing on the bridge!)
+for (let c = 0; c < 3; c++) {
+  const bx = (c - 1) * 1.9;
+  const archY = Math.cos((bx / 3.5) * Math.PI * 0.5) * 1.45 + 0.2;
+  for (const offset of [-0.35, 0.35]) {
+    const wp = new THREE.Vector3(bx + offset, archY, 0.45).applyAxisAngle(upVec, 0.25);
+    addPerson({
+      mode: 'bridge',
+      x: bridgeCenterX + wp.x,
+      y: bridgeBaseY + wp.y,
+      z: bridgeCenterZ + wp.z,
+      yaw: 0.25 + (offset < 0 ? 0.5 : -0.5)
+    });
+  }
+}
+
+// 5) Canopy Walk strollers up in the treetops (14 people!)
+for (let i = 0; i < 14; i++) {
+  addPerson({
+    mode: 'canopy',
+    u0: lifeRng(),
+    speed: (i % 2 === 0 ? 1 : -1) * (0.032 + lifeRng() * 0.018),
+    lane: (lifeRng() - 0.5) * 1.0,
+    hasGlowStick: i % 4 === 0
+  });
+}
+
+// 6) Food stalls patrons & chefs (24 people!)
+for (let i = 0; i < 24; i++) {
+  const sx = -24.5 + lifeRng() * 11.5;
+  const sz = 22.8 + lifeRng() * 2.6;
+  const gy = getTerrainHeight(Math.round(sx), Math.round(sz)) + 0.5;
+  const isChild = i % 5 === 1;
+  addPerson({
+    mode: 'stalls',
+    x: sx, y: gy, z: sz,
+    yaw: Math.PI + (lifeRng() - 0.5) * 0.7,
+    isChild,
+    hasBalloon: i % 6 === 0,
+    hasGlowStick: isChild
+  });
+}
+
+// 7) Silhouetted viewers around Light Tower plaza, Ferris Wheel & Carousel, and Field of Light border (46 people!)
+for (let i = 0; i < 46; i++) {
+  let px, pz, targetX = 0, targetZ = -3;
+  if (i < 16) { // Light Tower central plaza
+    const a = (i / 16) * Math.PI * 2 + 0.2;
+    const r = 4.6 + lifeRng() * 1.2;
+    px = TOWER_X + Math.cos(a) * r;
+    pz = TOWER_Z + Math.sin(a) * r;
+  } else if (i < 32) { // Ferris wheel & carousel plaza
+    const a = lifeRng() * Math.PI;
+    const isFW = i % 2 === 0;
+    px = (isFW ? FW_X : CAR_X) + Math.cos(a) * (5.2 + lifeRng() * 1.6);
+    pz = (isFW ? FW_Z : CAR_Z) + Math.sin(a) * (4.8 + lifeRng() * 1.4);
+    targetX = isFW ? FW_X : CAR_X;
+    targetZ = isFW ? FW_Z : CAR_Z;
+  } else { // Bordering Field of Light hillside
+    const a = lerp(-0.5, 1.4, (i - 32) / 14);
+    px = -24.0 + Math.cos(a) * 12.8;
+    pz = -13.5 + Math.sin(a) * 10.5;
+    targetX = -25.5; targetZ = -14.5;
+  }
+  if (isLakeWater(px, pz)) continue;
+  const gy = getTerrainHeight(Math.round(px), Math.round(pz)) + 0.5;
+  const isChild = i % 6 === 0;
+  addPerson({
+    mode: 'plaza',
+    x: px, y: gy, z: pz,
+    yaw: Math.atan2(targetX - px, targetZ - pz),
+    isChild,
+    hasBalloon: i % 8 === 3,
+    hasGlowStick: isChild || i % 7 === 0
+  });
+}
+
+// Create 3 instanced meshes for legs, torso, head (~3 voxels tall total: 0.95 + 1.05 + 0.75 = 2.75..3.0 voxels!)
+const pCount = peopleList.length;
+const pLegsMesh = new THREE.InstancedMesh(geoSmallCube, matPeople, pCount);
+const pTorsoMesh = new THREE.InstancedMesh(geoSmallCube, matPeople, pCount);
+const pHeadMesh = new THREE.InstancedMesh(geoSmallCube, matPeople, pCount);
+pLegsMesh.castShadow = true;
+pTorsoMesh.castShadow = true;
+pHeadMesh.castShadow = true;
+for (let i = 0; i < pCount; i++) {
+  pLegsMesh.setColorAt(i, peopleList[i].pantsCol);
+  pTorsoMesh.setColorAt(i, peopleList[i].coatCol);
+  pHeadMesh.setColorAt(i, peopleList[i].skinCol);
+}
+pLegsMesh.instanceColor.needsUpdate = true;
+pTorsoMesh.instanceColor.needsUpdate = true;
+pHeadMesh.instanceColor.needsUpdate = true;
+scene.add(pLegsMesh, pTorsoMesh, pHeadMesh);
+
+// Glowing balloons + strings
+const balloonMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const balloonMesh = new THREE.InstancedMesh(geoSphereLow, balloonMat, Math.max(1, balloonsList.length));
+const stringMat = new THREE.MeshBasicMaterial({ color: 0x8899bb, transparent: true, opacity: 0.45 });
+const balloonStringMesh = new THREE.InstancedMesh(geoSmallCube, stringMat, Math.max(1, balloonsList.length));
+scene.add(balloonMesh, balloonStringMesh);
+
+// Waving neon glow sticks
+const glowStickMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const glowStickMesh = new THREE.InstancedMesh(geoSmallCube, glowStickMat, Math.max(1, glowSticksList.length));
+scene.add(glowStickMesh);
+
+// ============================================================================
+// 23. FIREWORKS FINALE (Last ~3.2s: t = 10.7s..14.0s, reflected in lake & lighting smoke!)
+// ============================================================================
+const fwRng = makeRng(202612);
+const fireworkSpecs = [
+  { tDet: 10.95, x: -18.5, y: 27.5, z: -5.0, hue: 0.54, hue2: 0.90, style: 'chrys', size: 8.8 },
+  { tDet: 11.35, x: 17.5, y: 29.5, z: -6.0, hue: 0.11, hue2: 0.04, style: 'willow', size: 9.8 },
+  { tDet: 11.75, x: -6.5, y: 34.0, z: -3.0, hue: 0.89, hue2: 0.53, style: 'ring', size: 9.2 },
+  { tDet: 12.15, x: -24.0, y: 25.5, z: -8.0, hue: 0.38, hue2: 0.14, style: 'chrys', size: 8.6 },
+  { tDet: 12.38, x: 22.0, y: 27.5, z: -9.0, hue: 0.78, hue2: 0.95, style: 'chrys', size: 8.8 },
+  // Grand finale spread cleanly across wide sky (left, high center-right, right - zero white pile-up!)
+  { tDet: 12.75, x: -14.5, y: 33.0, z: -4.0, hue: 0.11, hue2: 0.05, style: 'willow', size: 11.2 },
+  { tDet: 12.92, x: 11.5, y: 34.5, z: -4.5, hue: 0.52, hue2: 0.88, style: 'ring', size: 10.2 },
+  { tDet: 13.08, x: 24.5, y: 29.0, z: -6.5, hue: 0.96, hue2: 0.13, style: 'chrys', size: 9.6 },
+  { tDet: 13.38, x: -23.0, y: 28.0, z: -2.0, hue: 0.45, hue2: 0.58, style: 'chrys', size: 9.0 },
+  { tDet: 13.52, x: 4.5, y: 31.5, z: -1.5, hue: 0.10, hue2: 0.92, style: 'willow', size: 10.0 }
+];
+
+const SPARKS_PER_FW = 96;
+const TRAIL_SAMPLES = 3; // head + 2 trailing beads per spark -> crisp luminous streaks!
+const TOTAL_FW_BEADS = fireworkSpecs.length * SPARKS_PER_FW * TRAIL_SAMPLES + fireworkSpecs.length * 6; // + rockets
+const fwSparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+const fwSparkMesh = new THREE.InstancedMesh(geoSmallCube, fwSparkMat, TOTAL_FW_BEADS);
+fwSparkMesh.setColorAt(0, new THREE.Color(1, 1, 1));
+fwSparkMesh.frustumCulled = false;
+scene.add(fwSparkMesh);
+
+// Precompute deterministic burst directions & illuminated smoke puffs for every firework!
+const fwParticles = [];
+const fwSmokeSprites = [];
+
+for (let f = 0; f < fireworkSpecs.length; f++) {
+  const fw = fireworkSpecs[f];
+  const dirs = [];
+  for (let s = 0; s < SPARKS_PER_FW; s++) {
+    let dx, dy, dz, spd;
+    if (fw.style === 'ring' && s < 48) {
+      const a = (s / 48) * Math.PI * 2;
+      dx = Math.cos(a); dy = (fwRng() - 0.5) * 0.12; dz = Math.sin(a);
+      spd = fw.size * (0.95 + fwRng() * 0.12);
+    } else {
+      // Fibonacci sphere + jitter for balanced full spherical chrysanthemum/willow!
+      const phi = Math.acos(1 - 2 * ((s + 0.5) / SPARKS_PER_FW));
+      const theta = Math.PI * (1 + Math.sqrt(5)) * s + fwRng() * 0.25;
+      dx = Math.sin(phi) * Math.cos(theta);
+      dy = Math.cos(phi);
+      dz = Math.sin(phi) * Math.sin(theta);
+      spd = fw.size * (fw.style === 'willow' ? (0.62 + fwRng() * 0.55) : (0.55 + fwRng() * 0.58));
+    }
+    dirs.push({
+      dx, dy, dz, spd,
+      useSec: s % 3 === 0,
+      drag: fw.style === 'willow' ? 0.65 : 1.05,
+      grav: fw.style === 'willow' ? 6.2 : 3.8,
+      twinkle: fwRng() * Math.PI * 2
+    });
+  }
+  fwParticles.push(dirs);
+
+  // Illuminated volumetric smoke clouds spawned at each burst!
+  const smokeGroup = [];
+  for (let k = 0; k < 10; k++) {
+    const sMat = new THREE.SpriteMaterial({
+      map: softGlowTex,
+      color: 0x33384a,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const sp = new THREE.Sprite(sMat);
+    scene.add(sp);
+    const phi = Math.acos(1 - 2 * fwRng());
+    const th = fwRng() * Math.PI * 2;
+    smokeGroup.push({
+      sprite: sp,
+      mat: sMat,
+      ox: Math.sin(phi) * Math.cos(th) * (1.2 + fwRng() * 3.8),
+      oy: Math.cos(phi) * (1.0 + fwRng() * 2.8),
+      oz: Math.sin(phi) * Math.sin(th) * (1.2 + fwRng() * 3.8),
+      baseScale: 5.5 + fwRng() * 5.5
+    });
+  }
+  fwSmokeSprites.push(smokeGroup);
+}
+
+// ============================================================================
+// 24. DETERMINISTIC SCENE POSE & UPDATE FUNCTION: poseScene(t)
+// ============================================================================
+const tmpPos = new THREE.Vector3();
+const tmpTan = new THREE.Vector3();
+const tmpRight = new THREE.Vector3();
+const tmpC1 = new THREE.Color();
+const tmpC2 = new THREE.Color();
+const tmpZeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+
+function poseScene(t) {
+  // Clamp or allow arbitrary t cleanly
+  const time = t;
+  const waveR = getWaveRadius(time);
+
+  // --- Camera Trajectory: wide panoramic view, slow ~30° orbit + gentle push-in ---
+  const uCam = clamp(time / DURATION, 0, 1);
+  // Smooth subtle ease in-out for cinematic glide
+  const uEase = uCam * uCam * (3 - 2 * uCam);
+  const uMix = lerp(uCam, uEase, 0.35);
+
+  const azimuth = lerp(0.42, -0.09, uMix); // ~29.5° slow graceful orbit!
+  const elev = lerp(0.35, 0.28, uMix);     // showcases full island, underside spikes, mist, moon & fireworks!
+  const dist = lerp(123.0, 105.0, uMix);   // wide panoramic diorama with gentle push-in toward tower & lake
+  const lookY = lerp(1.5, 4.4, smoothstep(0.12, 0.96, uCam));
+  const lookTargetX = lerp(0.0, -0.4, uMix);
+  const lookTargetZ = lerp(1.0, -1.0, uMix);
+
+  camera.position.set(
+    lookTargetX + Math.sin(azimuth) * Math.cos(elev) * dist,
+    lookY + Math.sin(elev) * dist,
+    lookTargetZ + Math.cos(azimuth) * Math.cos(elev) * dist
+  );
+  camera.lookAt(lookTargetX, lookY, lookTargetZ);
+  camera.updateMatrixWorld();
+
+  // --- Sky, Stars, Lake, Field of Light uniforms ---
+  skyMat.uniforms.uTime.value = time;
+  starMat.uniforms.uTime.value = time;
+  lakeMatUniforms.uTime.value = time;
+  fieldOrbMat.uniforms.uTime.value = time;
+
+  // --- Switch-On Wave Pulse (computed purely in 3D surface & lake shaders - zero floating geometry!) ---
+  const waveVis = smoothstep(0.18, 0.34, time) * (1.0 - smoothstep(1.92, 2.52, time));
+  waveInfo.set(waveR, waveVis * 1.15, TOWER_X, TOWER_Z);
+  waveRingMesh.visible = false;
+
+  // --- Reset all 52 dynamic colored park lights ---
+  for (let i = 0; i < NUM_PARK_LIGHTS; i++) parkLightPos[i].set(0, -500, 0, 0);
+  let lightSlot = 0;
+
+  // --- 1. Light Tower (centre) ---
+  const towerAct = getActivation(TOWER_X, TOWER_Z, 0.13, time);
+  // Pre-wave faint charge glow at t=0.0..0.18s
+  const towerCharge = smoothstep(0.0, 0.18, time) * 0.35;
+  const tPow = Math.max(towerCharge, towerAct);
+
+  crownCrystal.rotation.y = time * 0.85;
+  crownCrystal.rotation.x = Math.sin(time * 0.7) * 0.22;
+  crownHalo1.rotation.x = time * 1.15;
+  crownHalo1.rotation.y = time * 0.65;
+  crownHalo2.rotation.y = -time * 0.95;
+  crownHalo2.rotation.z = time * 0.55;
+
+  const towerHue = (0.53 + time * 0.045) % 1;
+  hslToRgb(towerHue, 0.94, 0.54, tmpC1);
+  crystalMat.color.copy(tmpC1).multiplyScalar(0.10 + tPow * 1.75);
+  hslToRgb((towerHue + 0.33) % 1, 0.94, 0.54, tmpC2);
+  crownHaloMat1.color.copy(tmpC2).multiplyScalar(0.06 + tPow * 1.55);
+  hslToRgb((towerHue + 0.66) % 1, 0.94, 0.54, tmpCol);
+  crownHaloMat2.color.copy(tmpCol).multiplyScalar(0.06 + tPow * 1.50);
+  crownSpriteMat.color.copy(tmpC1);
+  crownSpriteMat.opacity = tPow * 0.46;
+  crownSprite.scale.setScalar(8 + tPow * 7.5 + Math.sin(time * 4.5) * 0.8);
+
+  // Tower neon spine strips ripple upward!
+  for (let i = 0; i < towerNeonStrips.length; i++) {
+    const ns = towerNeonStrips[i];
+    const h = (towerHue + ns.u * 0.38 - time * 0.25 + ns.c * 0.08) % 1;
+    hslToRgb(h, 0.95, 0.54, tmpCol).multiplyScalar(0.05 + tPow * 1.65);
+    towerNeonMesh.setColorAt(i, tmpCol);
+  }
+  towerNeonMesh.instanceColor.needsUpdate = true;
+
+  // Sweeping Searchlight Cones & Laser Beams
+  for (let i = 0; i < searchlightBeams.length; i++) {
+    const b = searchlightBeams[i];
+    const yaw = b.baseYaw + time * b.yawSpeed;
+    const pitch = b.pitchBase + Math.sin(time * 0.65 + i * 1.3) * b.pitchAmp;
+    b.pivot.rotation.set(pitch, yaw, 0, 'YXZ');
+    hslToRgb((b.hueBase + time * 0.04) % 1, 0.94, 0.56, b.mat.uniforms.uColor.value);
+    b.mat.uniforms.uIntensity.value = towerAct * 0.24;
+  }
+  for (let i = 0; i < laserBeams.length; i++) {
+    const lb = laserBeams[i];
+    const yaw = lb.baseYaw + time * lb.yawSpeed;
+    const pitch = lb.pitchBase + Math.cos(time * 0.9 + i * 0.9) * 0.22;
+    lb.pivot.rotation.set(pitch, yaw, 0, 'YXZ');
+    hslToRgb((i / 8 + time * 0.07) % 1, 0.95, 0.56, lb.mat.uniforms.uColor.value);
+    lb.mat.uniforms.uIntensity.value = towerAct * 0.48;
+  }
+
+  // Real Lights 0, 1: Light Tower base plaza glow + sweeping ground spotlight pool!
+  setParkLight(lightSlot++, TOWER_X, 9.5, TOWER_Z, 28.0, tmpC1.r, tmpC1.g, tmpC1.b, tPow * 2.8);
+  const spotAng = time * 0.42;
+  setParkLight(lightSlot++, TOWER_X + Math.cos(spotAng) * 16, 6.5, TOWER_Z + Math.sin(spotAng) * 14, 20.0, tmpC2.r, tmpC2.g, tmpC2.b, towerAct * 2.1);
+
+  // --- 2. Tunnel of Light (~2,200 chasing bulbs + 6 real moving colored lights!) ---
+  for (let i = 0; i < tunnelBulbs.length; i++) {
+    const tb = tunnelBulbs[i];
+    const act = getActivation(tb.x, tb.z, tb.seed, time);
+    if (act <= 0.001) {
+      tmpCol.setRGB(0.05, 0.06, 0.10);
+    } else {
+      const chase = tb.u * 1.85 - time * 0.62 + Math.sin(tb.frac * Math.PI) * 0.14;
+      const pulse = 0.82 + 0.26 * Math.sin(tb.u * 18.0 - time * 6.5);
+      hslToRgb(chase, 0.96, 0.52, tmpCol).multiplyScalar(act * 1.42 * pulse);
+    }
+    tunnelBulbMesh.setColorAt(i, tmpCol);
+  }
+  if (tunnelBulbMesh.instanceColor) tunnelBulbMesh.instanceColor.needsUpdate = true;
+
+  for (let k = 0; k < 6; k++) {
+    const u = (k + 0.5) / 6;
+    const p = tunnelCurve.getPoint(u);
+    const act = getActivation(p.x, p.z, k * 0.19, time);
+    hslToRgb(u * 1.85 - time * 0.62, 0.96, 0.52, tmpC1);
+    setParkLight(lightSlot++, p.x, p.y + 3.2, p.z, 16.0, tmpC1.r, tmpC1.g, tmpC1.b, act * 2.45);
+  }
+
+  // --- 3. Field of Light Hillside (5 synced colored lights across the hillside!) ---
+  const folLightSpots = [
+    [-25.5, -14.5], [-31.0, -17.0], [-19.5, -16.5], [-29.0, -9.5], [-20.5, -9.0]
+  ];
+  for (let k = 0; k < folLightSpots.length; k++) {
+    const [fx, fz] = folLightSpots[k];
+    const gy = getTerrainHeight(Math.round(fx), Math.round(fz)) + 2.8;
+    const act = getActivation(fx, fz, k * 0.31, time);
+    const w1 = Math.sin(fx * 0.14 + fz * 0.11 - time * 0.72);
+    const w2 = Math.cos(fx * 0.09 - fz * 0.16 + time * 0.48);
+    hslToRgb(0.55 + w1 * 0.24 + w2 * 0.16 + time * 0.045, 0.94, 0.54, tmpC1);
+    setParkLight(lightSlot++, fx, gy, fz, 17.5, tmpC1.r, tmpC1.g, tmpC1.b, act * 2.3);
+  }
+
+  // --- 4. Dancing Fountains on the Lake (sleek jewel-like jets + spray + 4 real colored lights!) ---
+  let fDropIdx = 0;
+  for (let i = 0; i < FOUNTAIN_COUNT; i++) {
+    const f = fountains[i];
+    const act = getActivation(f.x, f.z, f.seed, time);
+    const waveSeq = 0.5 + 0.5 * Math.sin(time * 2.8 - i * 0.62);
+    const altSeq = 0.5 + 0.5 * Math.sin(time * 4.4 + (i % 2) * Math.PI);
+    const crescendo = 0.5 + 0.5 * Math.sin(time * 1.25 - Math.abs(i - 4) * 0.45);
+    const maxH = lerp(0.95, 3.4 + (waveSeq * 4.2 + altSeq * 2.0 + crescendo * 2.4), act);
+
+    const hue = (0.52 + time * 0.09 + i * 0.085) % 1;
+    hslToRgb(hue, 0.96, 0.52, tmpC1);
+    const glowCol = tmpC1.clone().multiplyScalar(act * 1.48);
+    const moonWaterCol = new THREE.Color(0.14, 0.24, 0.42);
+
+    tmpC2.copy(moonWaterCol).lerp(glowCol, act);
+    nozzleMesh.setColorAt(i, tmpC2);
+
+    for (let d = 0; d < DROPS_PER_FOUNTAIN; d++) {
+      const ds = fDropSeeds[fDropIdx];
+      const u = (ds.phase + time * (ds.isSpray ? 0.82 : 1.15)) % 1;
+      const y = LAKE_Y + 0.12 + 4.0 * u * (1.0 - u) * maxH;
+      const spread = (ds.isSpray ? 1.15 : 0.22) * ds.spread * u;
+      const dx = Math.cos(ds.ang) * spread;
+      const dz = Math.sin(ds.ang) * spread;
+      const sz = ds.isSpray ? lerp(0.16, 0.07, u) : lerp(0.24, 0.14, u);
+
+      dummy.position.set(f.x + dx, y, f.z + dz);
+      dummy.rotation.set(u * 3, ds.ang, 0);
+      dummy.scale.set(sz, ds.isSpray ? sz : sz * 2.2, sz);
+      dummy.updateMatrix();
+      fountainDropMesh.setMatrixAt(fDropIdx, dummy.matrix);
+
+      const litFactor = (1.0 - u * 0.35) * act;
+      tmpC2.copy(moonWaterCol).lerp(glowCol, litFactor);
+      fountainDropMesh.setColorAt(fDropIdx, tmpC2);
+      fDropIdx++;
+    }
+
+    if (i === 1 || i === 3 || i === 5 || i === 7) {
+      setParkLight(lightSlot++, f.x, LAKE_Y + maxH * 0.42 + 0.8, f.z, 16.5, tmpC1.r, tmpC1.g, tmpC1.b, act * (1.8 + maxH * 0.14));
+    }
+  }
+  nozzleMesh.instanceMatrix.needsUpdate = true;
+  nozzleMesh.instanceColor.needsUpdate = true;
+  fountainDropMesh.instanceMatrix.needsUpdate = true;
+  fountainDropMesh.instanceColor.needsUpdate = true;
+
+  // --- 5A. Giant Glowing Whale drifting over the Lake (rich sculpted cyan/gold panels, NO white blob!) ---
+  const wAng = time * 0.24 + 0.55;
+  const wx = Math.sin(wAng) * 7.2 + 0.5;
+  const wz = 3.5 + Math.cos(wAng * 0.75) * 4.5;
+  const wy = 9.8 + Math.sin(time * 0.95) * 1.1;
+  const nextWx = Math.sin(wAng + 0.05) * 7.2 + 0.5;
+  const nextWz = 3.5 + Math.cos((wAng + 0.05) * 0.75) * 4.5;
+  whaleGroup.position.set(wx, wy, wz);
+  whaleGroup.rotation.y = Math.atan2(nextWx - wx, nextWz - wz);
+  whaleGroup.rotation.x = Math.cos(time * 0.95) * 0.08;
+
+  const whaleAct = getActivation(wx, wz, 0.41, time);
+  const wPulse = 0.94 + 0.10 * Math.sin(time * 2.2);
+  whalePanelMat.color.setRGB(0.05, 0.84, 1.24).multiplyScalar(0.10 + whaleAct * wPulse);
+  whaleBellyMat.color.setRGB(1.32, 0.78, 0.16).multiplyScalar(0.08 + whaleAct * wPulse);
+  whaleGoldTrimMat.color.setRGB(1.58, 1.18, 0.34).multiplyScalar(0.08 + whaleAct * wPulse);
+
+  for (let i = 0; i < whaleSegments.length; i++) {
+    const seg = whaleSegments[i];
+    const swim = Math.sin(time * 2.6 - seg.idx * 0.52);
+    seg.group.position.y = swim * (0.08 + seg.idx * 0.075);
+    seg.group.position.x = Math.sin(time * 1.3 - seg.idx * 0.4) * (seg.idx * 0.035);
+    seg.group.rotation.x = Math.cos(time * 2.6 - seg.idx * 0.52) * 0.08;
+  }
+  setParkLight(lightSlot++, wx, wy - 1.8, wz, 20.0, 0.14, 0.86, 1.0, whaleAct * 2.2);
+  setParkLight(lightSlot++, wx, wy + 1.2, wz - 2.0, 15.0, 1.0, 0.72, 0.25, whaleAct * 1.25);
+
+  // --- 5B. School of Lantern Koi swimming gracefully above the lake ---
+  let koiAvgX = 0, koiAvgY = 0, koiAvgZ = 0;
+  for (let k = 0; k < koiList.length; k++) {
+    const koi = koiList[k];
+    const a = koi.phase + time * koi.speed;
+    const rx = 5.4 + koi.radOff;
+    const rz = 4.4 + koi.radOff * 0.7;
+    const kx = -7.5 + Math.cos(a) * rx;
+    const kz = 6.2 + Math.sin(a) * rz;
+    const ky = 3.8 + koi.yOff + Math.sin(time * 1.8 + koi.phase) * 0.55;
+    const dx = -Math.sin(a) * rx;
+    const dz = Math.cos(a) * rz;
+    koi.group.position.set(kx, ky, kz);
+    koi.group.rotation.y = Math.atan2(dx, dz);
+    koi.group.scale.setScalar(koi.scale);
+    koi.tailPivot.rotation.y = Math.sin(time * 6.5 + koi.phase * 3.0) * 0.45;
+    koiAvgX += kx; koiAvgY += ky; koiAvgZ += kz;
+  }
+  koiAvgX /= koiList.length; koiAvgY /= koiList.length; koiAvgZ /= koiList.length;
+  const koiAct = getActivation(koiAvgX, koiAvgZ, 0.55, time);
+  koiBodyMatA.color.setRGB(1.48, 0.44, 0.08).multiplyScalar(0.08 + koiAct);
+  koiBodyMatB.color.setRGB(1.55, 1.12, 0.34).multiplyScalar(0.08 + koiAct);
+  koiFinMat.color.setRGB(1.55, 0.26, 0.14).multiplyScalar(0.08 + koiAct);
+  setParkLight(lightSlot++, koiAvgX, koiAvgY, koiAvgZ, 14.0, 1.0, 0.44, 0.12, koiAct * 1.85);
+
+  // --- 5C. Huge Glowing Flowers Opening & Closing! ---
+  for (let i = 0; i < giantFlowers.length; i++) {
+    const fl = giantFlowers[i];
+    const act = getActivation(fl.x, fl.z, fl.phase * 0.13, time);
+    const open = 0.5 + 0.5 * Math.sin(time * 1.25 + fl.phase);
+    for (const p of fl.petals) {
+      const tilt = p.ring === 0 ? lerp(0.18, 0.82, open) : lerp(0.32, 1.22, open);
+      p.pivot.rotation.z = -tilt;
+    }
+    const bright = (0.65 + open * 0.45) * act;
+    fl.petalMat.uniforms.uPower.value = 0.08 + bright * 1.38;
+    fl.coreMat.color.setRGB(1.55, 1.18, 0.32).multiplyScalar(0.08 + bright * 1.15);
+    if (i < 3) {
+      setParkLight(lightSlot++, fl.x, fl.gy + 2.2, fl.z, 14.5, fl.baseColor.r, fl.baseColor.g, fl.baseColor.b, bright * 2.1);
+    }
+  }
+
+  // --- 5D. Floating Jellyfish Lanterns among the Trees ---
+  for (let i = 0; i < jellyList.length; i++) {
+    const jf = jellyList[i];
+    const act = getActivation(jf.x, jf.z, jf.phase * 0.17, time);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.2 + jf.phase);
+    jf.group.position.set(
+      jf.x + Math.sin(time * 0.7 + jf.phase) * 0.45,
+      jf.y + Math.sin(time * 1.1 + jf.phase) * 0.75,
+      jf.z + Math.cos(time * 0.65 + jf.phase) * 0.45
+    );
+    jf.bell.scale.set(1.0 + pulse * 0.14, 1.0 - pulse * 0.12, 1.0 + pulse * 0.14);
+    for (let tIdx = 0; tIdx < jf.tentacles.length; tIdx++) {
+      jf.tentacles[tIdx].rotation.z = Math.sin(time * 2.6 + jf.phase + tIdx) * 0.22;
+    }
+    jf.bellMat.uniforms.uPower.value = 0.08 + act * (1.28 + pulse * 0.35);
+    jf.tentMat.color.copy(jf.baseCol).multiplyScalar(0.06 + act * 1.15);
+  }
+  const jfActL = getActivation(-27, 9, 0.61, time);
+  setParkLight(lightSlot++, -27, 7.0, 9.5, 16.0, 0.28, 0.85, 1.0, jfActL * 1.95);
+
+  // --- 6A. Ferris Wheel Turning with Chasing LED Spoke Patterns! ---
+  ferrisWheelSpin.rotation.z = time * 0.34;
+  const fwAct = getActivation(FW_X, FW_Z, 0.77, time);
+  hubMat.color.setRGB(1.0, 0.85, 0.35).multiplyScalar(0.08 + fwAct * 2.3);
+  for (let i = 0; i < fwGondolas.length; i++) {
+    fwGondolas[i].pivot.rotation.z = -ferrisWheelSpin.rotation.z;
+    fwGondolas[i].winMat.color.setRGB(1.0, 0.88, 0.58).multiplyScalar(0.08 + fwAct * 1.85);
+  }
+  for (let i = 0; i < fwLeds.length; i++) {
+    const ld = fwLeds[i];
+    if (fwAct <= 0.001) {
+      tmpCol.setRGB(0.05, 0.06, 0.1);
+    } else {
+      const hue = ld.isRim
+        ? (ld.spoke / 12 + time * 0.22) % 1
+        : (ld.spoke / 12 - ld.ring * 0.45 + time * 0.35) % 1;
+      const chase = 0.65 + 0.45 * Math.sin(ld.ring * 8.0 - time * 7.0 + ld.spoke * 0.52);
+      hslToRgb(hue, 0.95, 0.56, tmpCol).multiplyScalar(fwAct * 2.05 * chase);
+    }
+    fwLedMesh.setColorAt(i, tmpCol);
+  }
+  fwLedMesh.instanceColor.needsUpdate = true;
+  hslToRgb((time * 0.16) % 1, 0.92, 0.56, tmpC1);
+  hslToRgb((time * 0.16 + 0.45) % 1, 0.92, 0.56, tmpC2);
+  setParkLight(lightSlot++, FW_X, FW_GROUND + FW_HUB_Y, FW_Z + 2.5, 22.0, tmpC1.r, tmpC1.g, tmpC1.b, fwAct * 2.4);
+  setParkLight(lightSlot++, FW_X, FW_GROUND + 3.5, FW_Z + 3.0, 15.0, tmpC2.r, tmpC2.g, tmpC2.b, fwAct * 1.75);
+
+  // --- 6B. Carousel Turning with Warm Golden Bulbs & Bobbing Horses! ---
+  carouselSpin.rotation.y = -time * 0.72;
+  const carAct = getActivation(CAR_X, CAR_Z, 0.83, time);
+  for (let h = 0; h < carouselHorses.length; h++) {
+    carouselHorses[h].horse.position.y = 1.75 + Math.sin(time * 3.1 + carouselHorses[h].phase) * 0.48;
+  }
+  for (let b = 0; b < 40; b++) {
+    const twinkle = 0.78 + 0.28 * Math.sin(time * 7.5 + b * 0.85);
+    tmpCol.setRGB(1.0, 0.76, 0.32).multiplyScalar(0.06 + carAct * 2.15 * twinkle);
+    carBulbMesh.setColorAt(b, tmpCol);
+  }
+  carBulbMesh.instanceColor.needsUpdate = true;
+  carFinial.material.color.setRGB(1.0, 0.82, 0.38).multiplyScalar(0.08 + carAct * 2.2);
+  setParkLight(lightSlot++, CAR_X, CAR_GROUND + 4.8, CAR_Z, 16.5, 1.0, 0.72, 0.28, carAct * 2.45);
+  setParkLight(lightSlot++, CAR_X, CAR_GROUND + 2.2, CAR_Z + 4.2, 12.0, 1.0, 0.62, 0.26, carAct * 1.45);
+
+  // --- 7. Fairy-Light Wrapped Trees & Canopy Walk Lanterns & Owl ---
+  for (let i = 0; i < fairyBulbs.length; i++) {
+    const fb = fairyBulbs[i];
+    const act = getActivation(fb.x, fb.z, fb.seed, time);
+    if (act <= 0.001) {
+      tmpCol.setRGB(0.04, 0.05, 0.08);
+    } else {
+      const tw = 0.72 + 0.35 * Math.sin(time * 4.2 + fb.seed * 31.0);
+      hslToRgb(fb.hue, 0.88, 0.62, tmpCol).multiplyScalar(act * 1.95 * tw);
+    }
+    fairyBulbMesh.setColorAt(i, tmpCol);
+  }
+  if (fairyBulbMesh.instanceColor) fairyBulbMesh.instanceColor.needsUpdate = true;
+
+  for (let i = 0; i < canopyLanterns.length; i++) {
+    const cl = canopyLanterns[i];
+    const act = getActivation(cl.x, cl.z, cl.phase * 0.13, time);
+    const sway = Math.sin(time * 2.1 + cl.phase) * 0.14;
+    dummy.position.set(cl.x + sway, cl.y, cl.z);
+    dummy.rotation.set(0, 0, sway * 1.2);
+    dummy.scale.set(0.46, 0.62, 0.46);
+    dummy.updateMatrix();
+    canopyLanternMesh.setMatrixAt(i, dummy.matrix);
+    hslToRgb(cl.hue, 0.94, 0.56, tmpCol).multiplyScalar(0.06 + act * 2.15);
+    canopyLanternMesh.setColorAt(i, tmpCol);
+  }
+  canopyLanternMesh.instanceMatrix.needsUpdate = true;
+  if (canopyLanternMesh.instanceColor) canopyLanternMesh.instanceColor.needsUpdate = true;
+
+  // Real warm lights for Canopy Walk & Fairy-Wrapped Woodland Groves!
+  setParkLight(lightSlot++, -27.5, 10.5, 11.5, 16.5, 1.0, 0.62, 0.26, getActivation(-27.5, 11.5, 0.21, time) * 2.0);
+  setParkLight(lightSlot++, 34.0, 8.5, 3.0, 15.0, 1.0, 0.74, 0.36, getActivation(34.0, 3.0, 0.34, time) * 1.7);
+  setParkLight(lightSlot++, -12.0, 9.0, -27.0, 15.0, 1.0, 0.76, 0.42, getActivation(-12.0, -27.0, 0.48, time) * 1.6);
+
+  // Owl turning its head curiously!
+  owlHead.rotation.y = Math.sin(time * 0.95) * 0.55;
+
+  // --- 8. Small Light Train Looping Smoothly Around the Park! ---
+  const trainHeadU = (0.04 + time * 0.045) % 1;
+  let locoPos = null;
+  let locoForward = null;
+  const locoPoint = trainCurve.getPointAt(trainHeadU);
+  const trainAct = getActivation(locoPoint.x, locoPoint.z, 0.27, time);
+
+  for (let c = 0; c < trainCars.length; c++) {
+    const tc = trainCars[c];
+    const u = ((trainHeadU - tc.offsetU) % 1 + 1) % 1;
+    const p = trainCurve.getPointAt(u);
+    const tang = trainCurve.getTangentAt(u).normalize();
+    tc.group.position.set(p.x, p.y + 0.16, p.z);
+    tc.group.lookAt(p.x + tang.x, p.y + 0.16 + tang.y, p.z + tang.z);
+    if (c === 0) {
+      locoPos = p;
+      locoForward = tang;
+      if (tc.group.userData.hlBeamMat) {
+        tc.group.userData.hlBeamMat.uniforms.uIntensity.value = trainAct * 0.38;
+      }
+    }
+  }
+  for (const wm of trainWindowMats) wm.color.setRGB(1.0, 0.80, 0.38).multiplyScalar(0.08 + trainAct * 2.25);
+  for (const tm of trainTrimMats) tm.color.setRGB(0.28, 0.92, 1.0).multiplyScalar(0.06 + trainAct * 1.9);
+
+  // Moving train lights (headlight pool ahead + warm cabin glow!)
+  setParkLight(lightSlot++, locoPos.x + locoForward.x * 4.5, locoPos.y + 2.2, locoPos.z + locoForward.z * 4.5, 13.0, 1.0, 0.85, 0.46, trainAct * 2.2);
+  setParkLight(lightSlot++, locoPos.x - locoForward.x * 5.0, locoPos.y + 2.5, locoPos.z - locoForward.z * 5.0, 11.5, 1.0, 0.68, 0.28, trainAct * 1.55);
+
+  // Rising lit steam puffs from locomotive smokestack!
+  for (let i = 0; i < trainSteamPuffs.length; i++) {
+    const sp = trainSteamPuffs[i];
+    const age = (sp.phase + time * 0.65) % 1;
+    const pastU = ((trainHeadU - age * 0.025) % 1 + 1) % 1;
+    const p = trainCurve.getPointAt(pastU);
+    sp.sprite.position.set(p.x + Math.sin(time * 2 + i) * age * 0.8, p.y + 2.9 + age * 4.2, p.z + Math.cos(time * 1.7 + i) * age * 0.8);
+    const sc = 0.9 + age * 2.6;
+    sp.sprite.scale.set(sc, sc, 1);
+    sp.mat.opacity = Math.sin(age * Math.PI) * (0.14 + trainAct * 0.34);
+  }
+
+  // --- 9. Food Stalls under String Lights + Rising Steam! ---
+  const stallAct = getActivation(-19, 21, 0.39, time);
+  for (const sm of stallGlowMats) sm.color.setRGB(1.0, 0.72, 0.32).multiplyScalar(0.06 + stallAct * 2.15);
+  for (let i = 0; i < stringLightBulbs.length; i++) {
+    const sb = stringLightBulbs[i];
+    const act = getActivation(sb.x, sb.z, sb.seed, time);
+    tmpCol.setRGB(1.0, 0.78, 0.40).multiplyScalar(0.06 + act * 2.1);
+    stringBulbMesh.setColorAt(i, tmpCol);
+  }
+  if (stringBulbMesh.instanceColor) stringBulbMesh.instanceColor.needsUpdate = true;
+
+  for (let i = 0; i < stallSteamPuffs.length; i++) {
+    const st = stallSteamPuffs[i];
+    const age = (st.phase + time * 0.38) % 1;
+    st.sprite.position.set(st.x + Math.sin(time * 1.6 + i) * age * 0.65, st.y0 + age * 3.4, st.z);
+    const sc = 0.85 + age * 2.1;
+    st.sprite.scale.set(sc, sc, 1);
+    st.mat.opacity = Math.sin(age * Math.PI) * (0.05 + stallAct * 0.26);
+  }
+  setParkLight(lightSlot++, -22.0, stallY + 3.6, 22.5, 16.0, 1.0, 0.64, 0.24, stallAct * 2.45);
+  setParkLight(lightSlot++, -16.0, stallY + 3.6, 22.5, 16.0, 1.0, 0.54, 0.26, stallAct * 2.35);
+
+  // --- 10. Footbridge & Park Lamp Posts + Circling Moths ---
+  const bridgeAct = getActivation(bridgeCenterX, bridgeCenterZ, 0.44, time);
+  for (const bm of bridgeLanternMats) bm.color.setRGB(1.0, 0.74, 0.32).multiplyScalar(0.06 + bridgeAct * 2.15);
+  setParkLight(lightSlot++, bridgeCenterX, bridgeBaseY + 3.0, bridgeCenterZ, 12.0, 1.0, 0.72, 0.32, bridgeAct * 1.85);
+
+  for (let i = 0; i < lampPostBulbs.length; i++) {
+    const lp = lampPostBulbs[i];
+    const act = getActivation(lp.x, lp.z, lp.seed, time);
+    lp.mat.color.setRGB(1.0, 0.80, 0.42).multiplyScalar(0.06 + act * 2.25);
+    if (i < 4) {
+      setParkLight(lightSlot++, lp.x, lp.y, lp.z, 11.0, 1.0, 0.78, 0.38, act * 1.65);
+    }
+  }
+
+  // --- 11. Illuminated Color-Cycling Waterfall + Glowing Mist + Stream Foam ---
+  const wfAct = getActivation(WF_X, WF_Z, 0.52, time);
+  const wfHue = (0.52 + time * 0.14) % 1;
+  hslToRgb(wfHue, 0.96, 0.50, tmpC1);
+  hslToRgb((wfHue + 0.18) % 1, 0.96, 0.50, tmpC2);
+
+  for (let i = 0; i < WF_DROPS; i++) {
+    const wd = wfDropData[i];
+    const u = (wd.phase + time * wd.speed) % 1; // already pouring on Frame 1!
+    const fallY = LAKE_Y - u * u * 16.5;
+    const outZ = WF_Z + wd.zOff * 0.7 + u * 2.4;
+    const spreadX = WF_X + wd.xOff * (0.82 + u * 0.30);
+    dummy.position.set(spreadX, fallY, outZ);
+    dummy.rotation.set(u * 4.0, wd.phase * 6.0, 0);
+    const sz = wd.size * 0.58;
+    dummy.scale.set(sz, sz * (1.85 + u * 1.4), sz);
+    dummy.updateMatrix();
+    wfMesh.setMatrixAt(i, dummy.matrix);
+
+    // Subtle moonlit silver-blue water before switch-on -> richly saturated cycling waterfall (zero white blow-out!)
+    const moonWater = new THREE.Color(0.14, 0.23, 0.40);
+    hslToRgb((wfHue + u * 0.28 + wd.colShift) % 1, 0.96, 0.50, tmpCol).multiplyScalar(1.36);
+    tmpCol.lerp(moonWater, 1.0 - wfAct);
+    wfMesh.setColorAt(i, tmpCol);
+  }
+  wfMesh.instanceMatrix.needsUpdate = true;
+  wfMesh.instanceColor.needsUpdate = true;
+
+  for (let i = 0; i < WF_MIST_COUNT; i++) {
+    const ms = wfMistSprites[i];
+    const swirl = ms.angle + time * 0.45;
+    const bob = Math.sin(time * 1.3 + ms.phase) * 1.4;
+    ms.sprite.position.set(
+      WF_X + Math.cos(swirl) * ms.rad,
+      ms.yBase + bob,
+      WF_Z + 3.2 + Math.sin(swirl) * ms.rad * 0.8
+    );
+    const sc = ms.scaleBase * (0.85 + 0.16 * Math.sin(time * 1.9 + ms.phase));
+    ms.sprite.scale.set(sc, sc, 1);
+    ms.mat.color.copy(tmpC2).lerp(new THREE.Color(0.20, 0.32, 0.58), 1.0 - wfAct);
+    ms.mat.opacity = lerp(0.10, 0.26, wfAct);
+  }
+  setParkLight(lightSlot++, WF_X, -7.5, WF_Z + 3.0, 22.0, tmpC1.r, tmpC1.g, tmpC1.b, wfAct * 2.55);
+  setParkLight(lightSlot++, WF_X, -15.5, WF_Z + 3.5, 22.0, tmpC2.r, tmpC2.g, tmpC2.b, wfAct * 2.45);
+
+  // Stream foam flowing downhill (already moving on Frame 1!)
+  for (let i = 0; i < streamFoamCount; i++) {
+    const sf = streamFoamData[i];
+    const u = (sf.u0 + time * sf.speed) % 1;
+    const z = lerp(-18, -1, u);
+    const cx = lerp(-23.0, -14.2, u) + Math.sin(u * Math.PI * 1.6) * 2.2 + sf.offX;
+    const sy = lerp(3.95, LAKE_Y + 0.22, u);
+    dummy.position.set(cx, sy, z);
+    dummy.rotation.set(0, u * 5, 0);
+    dummy.scale.set(0.32, 0.14, 0.55);
+    dummy.updateMatrix();
+    streamFoamMesh.setMatrixAt(i, dummy.matrix);
+  }
+  streamFoamMesh.instanceMatrix.needsUpdate = true;
+
+  // --- 12. Underside Crystal Veins & Hanging Fairy-Light Vines ---
+  for (let i = 0; i < crystalVoxels.length; i++) {
+    const cv = crystalVoxels[i];
+    const act = getActivation(cv.x, cv.z, cv.seed, time);
+    const pulse = 0.78 + 0.28 * Math.sin(time * 2.1 + cv.seed * 14.0);
+    // Faint mystical crystal gleam even in moonlight -> vibrant glowing veins after switch-on!
+    const power = lerp(0.28, 1.95 * pulse, act);
+    const hue = cv.seed > 0.5 ? 0.52 : 0.78; // aquamarine & electric amethyst!
+    hslToRgb(hue, 0.90, 0.58, tmpCol).multiplyScalar(power);
+    crystalMesh.setColorAt(i, tmpCol);
+  }
+  if (crystalMesh.instanceColor) crystalMesh.instanceColor.needsUpdate = true;
+  const crysAct = getActivation(0, 12, 0.22, time);
+  setParkLight(lightSlot++, -14, -10, 22, 24.0, 0.22, 0.88, 1.0, lerp(0.55, 2.35, crysAct));
+  setParkLight(lightSlot++, 15, -10, 20, 24.0, 0.72, 0.34, 1.0, lerp(0.55, 2.35, crysAct));
+
+  // Swaying hanging vines & their fairy lights!
+  for (let i = 0; i < vineNodes.length; i++) {
+    const vn = vineNodes[i];
+    const sway = Math.sin(time * 1.6 + vn.swayPhase + vn.k * 0.25) * (vn.k * 0.085);
+    dummy.position.set(vn.rx + sway, vn.ry, vn.rz + sway * 0.5);
+    dummy.rotation.set(0, 0, sway * 0.06);
+    dummy.scale.set(0.36, 0.96, 0.36);
+    dummy.updateMatrix();
+    vineMesh.setMatrixAt(i, dummy.matrix);
+  }
+  vineMesh.instanceMatrix.needsUpdate = true;
+
+  for (let i = 0; i < vineBulbs.length; i++) {
+    const vb = vineBulbs[i];
+    const sway = Math.sin(time * 1.6 + vb.swayPhase + vb.k * 0.25) * (vb.k * 0.085);
+    dummy.position.set(vb.rx + sway + 0.22, vb.ry, vb.rz + sway * 0.5 + 0.22);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.28, 0.28, 0.28);
+    dummy.updateMatrix();
+    vineBulbMesh.setMatrixAt(i, dummy.matrix);
+    const act = getActivation(vb.rx, vb.rz, vb.seed, time);
+    const tw = 0.72 + 0.32 * Math.sin(time * 4.5 + vb.seed * 20.0);
+    hslToRgb(vb.hue, 0.90, 0.60, tmpCol).multiplyScalar(0.05 + act * 2.1 * tw);
+    vineBulbMesh.setColorAt(i, tmpCol);
+  }
+  vineBulbMesh.instanceMatrix.needsUpdate = true;
+  if (vineBulbMesh.instanceColor) vineBulbMesh.instanceColor.needsUpdate = true;
+
+  // --- 13. Four Floating Islets Drifting Gently Around the Island! ---
+  for (let i = 0; i < floatingIslets.length; i++) {
+    const fi = floatingIslets[i];
+    const yNow = fi.baseY + Math.sin(time * 0.9 + fi.phase) * fi.amp;
+    fi.group.position.y = yNow;
+    const act = getActivation(fi.x, fi.z, 0.18 * i, time);
+
+    if (i === 0) { // Lantern tree islet
+      for (const lm of fi.lanternMats) lm.color.setRGB(1.0, 0.66, 0.26).multiplyScalar(0.06 + act * 2.25);
+      setParkLight(lightSlot++, fi.x, yNow + 5.8, fi.z, 14.0, 1.0, 0.64, 0.25, act * 2.1);
+    } else if (i === 1) { // Lighthouse islet with turning beam!
+      fi.lhBeamPivot.rotation.y = time * 1.05;
+      fi.lhBeamMat.uniforms.uIntensity.value = act * 0.36;
+      fi.lhGlassMat.color.setRGB(1.0, 0.92, 0.65).multiplyScalar(0.08 + act * 2.6);
+      setParkLight(lightSlot++, fi.x, yNow + 8.0, fi.z, 15.0, 1.0, 0.90, 0.58, act * 2.1);
+    } else if (i === 2) { // Bench under lamp post islet
+      fi.i3BulbMat.color.setRGB(1.0, 0.80, 0.42).multiplyScalar(0.06 + act * 2.35);
+      setParkLight(lightSlot++, fi.x + 1.35, yNow + 5.0, fi.z - 0.3, 13.0, 1.0, 0.78, 0.38, act * 2.0);
+    } else if (i === 3) { // Neon swing islet!
+      fi.swingPivot.rotation.x = Math.sin(time * 2.2) * 0.38;
+      fi.i4NeonPink.color.setRGB(1.0, 0.26, 0.82).multiplyScalar(0.06 + act * 2.25);
+      fi.i4NeonCyan.color.setRGB(0.20, 0.94, 1.0).multiplyScalar(0.06 + act * 2.25);
+      setParkLight(lightSlot++, fi.x, yNow + 4.5, fi.z, 14.5, 0.92, 0.32, 0.95, act * 2.15);
+    }
+  }
+
+  // Update Moths circling all lamp posts (including Islet 3!)
+  for (let i = 0; i < moths.length; i++) {
+    const m = moths[i];
+    const cx = m.isletRef ? m.isletRef.position.x + m.localOff.x : m.cx;
+    const cy = m.isletRef ? m.isletRef.position.y + m.localOff.y : m.cy;
+    const cz = m.isletRef ? m.isletRef.position.z + m.localOff.z : m.cz;
+    const a = m.phase + time * m.speed;
+    dummy.position.set(
+      cx + Math.cos(a) * m.rad,
+      cy + Math.sin(time * 7.5 + m.phase) * 0.22,
+      cz + Math.sin(a) * m.rad
+    );
+    dummy.rotation.set(0, -a, Math.sin(time * 24.0 + m.phase) * 0.6);
+    dummy.scale.set(0.16, 0.08, 0.14);
+    dummy.updateMatrix();
+    mothMesh.setMatrixAt(i, dummy.matrix);
+  }
+  mothMesh.instanceMatrix.needsUpdate = true;
+
+  // --- 14. Fireflies (ALREADY MOVING & TWINKLING ON FRAME 1!) ---
+  for (let i = 0; i < FIREFLY_COUNT; i++) {
+    const ff = fireflyData[i];
+    const px = ff.bx + Math.sin(time * ff.sx + ff.phase) * ff.rx;
+    const py = ff.by + Math.sin(time * ff.sy + ff.phase * 1.7) * ff.ry;
+    const pz = ff.bz + Math.cos(time * ff.sx * 0.85 + ff.phase) * ff.rz;
+    const blink = 0.28 + 0.72 * Math.pow(0.5 + 0.5 * Math.sin(time * 3.8 + ff.phase * 4.0), 1.8);
+    const sz = 0.14 + blink * 0.11;
+    dummy.position.set(px, py, pz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(sz, sz, sz);
+    dummy.updateMatrix();
+    fireflyMesh.setMatrixAt(i, dummy.matrix);
+    tmpCol.setRGB(0.95, 1.0, 0.35).multiplyScalar(1.95 * blink);
+    fireflyMesh.setColorAt(i, tmpCol);
+  }
+  fireflyMesh.instanceMatrix.needsUpdate = true;
+  fireflyMesh.instanceColor.needsUpdate = true;
+
+  // --- 15. Rowboats & Swans (ALREADY GLIDING ON FRAME 1!) ---
+  for (let i = 0; i < boats.length; i++) {
+    const b = boats[i];
+    const a = b.phase + time * b.speed;
+    const bx = b.cx + Math.cos(a) * b.rx;
+    const bz = b.cz + Math.sin(a) * b.rz;
+    const dx = -Math.sin(a) * b.rx * b.speed;
+    const dz = Math.cos(a) * b.rz * b.speed;
+    b.group.position.set(bx, LAKE_Y + Math.sin(time * 2.2 + b.phase) * 0.04, bz);
+    b.group.rotation.y = Math.atan2(dx, dz);
+    b.group.rotation.z = Math.sin(time * 1.9 + b.phase) * 0.04;
+    const bAct = getActivation(bx, bz, i * 0.23, time);
+    b.lanMat.color.setRGB(1.0, 0.76, 0.34).multiplyScalar(0.18 + bAct * 2.15);
+  }
+  for (let i = 0; i < swans.length; i++) {
+    const sw = swans[i];
+    const a = sw.phase + time * sw.speed;
+    const sx = sw.cx + Math.cos(a) * sw.rx;
+    const sz = sw.cz + Math.sin(a) * sw.rz;
+    const dx = -Math.sin(a) * sw.rx * sw.speed;
+    const dz = Math.cos(a) * sw.rz * sw.speed;
+    sw.group.position.set(sx, LAKE_Y + 0.02, sz);
+    sw.group.rotation.y = Math.atan2(dx, dz);
+  }
+
+  // --- 16. Rising Paper Sky Lanterns (rising off the lake & drifting past camera!) ---
+  for (let i = 0; i < SKY_LANTERN_COUNT; i++) {
+    const sl = skyLanternData[i];
+    const span = sl.isForeground ? 42.0 : 48.0;
+    const prog = (sl.cycleOff + (time * sl.riseSpeed) / span) % 1;
+    const ly = sl.yStart + prog * span;
+    // Gentle breeze drifting slightly toward camera & right as they rise!
+    const lx = sl.x0 + prog * 7.5 + Math.sin(time * 0.8 + sl.phase) * sl.swayAmp;
+    const lz = sl.z0 + prog * 11.5 + Math.cos(time * 0.7 + sl.phase) * sl.swayAmp * 0.7;
+    const fadeEdge = smoothstep(0.0, 0.08, prog) * (1.0 - smoothstep(0.90, 1.0, prog));
+
+    // Sky lanterns awaken smoothly as wave passes lake (with a few early moonlit ones gently warming up!)
+    const slAct = sl.isForeground
+      ? smoothstep(1.2, 2.6, time)
+      : getActivation(sl.x0, sl.z0, sl.cycleOff, time);
+    const vis = slAct * fadeEdge;
+
+    if (vis <= 0.01) {
+      skyLanternMesh.setMatrixAt(i, tmpZeroMat);
+    } else {
+      const sc = sl.scale * (0.75 + 0.25 * vis);
+      dummy.position.set(lx, ly, lz);
+      dummy.rotation.set(Math.sin(time * 1.4 + sl.phase) * 0.08, time * 0.4 + sl.phase, Math.cos(time * 1.2 + sl.phase) * 0.08);
+      dummy.scale.set(sc * 0.65, sc * 0.92, sc * 0.65);
+      dummy.updateMatrix();
+      skyLanternMesh.setMatrixAt(i, dummy.matrix);
+      const flick = 0.88 + 0.16 * Math.sin(time * 6.0 + sl.phase * 5.0);
+      tmpCol.setRGB(1.0, 0.48, 0.10).multiplyScalar(1.68 * vis * flick);
+      skyLanternMesh.setColorAt(i, tmpCol);
+    }
+  }
+  skyLanternMesh.instanceMatrix.needsUpdate = true;
+  if (skyLanternMesh.instanceColor) skyLanternMesh.instanceColor.needsUpdate = true;
+  // Soft warm ambient glow from rising sky lanterns above the lake!
+  setParkLight(lightSlot++, 1.0, 15.0, 6.0, 18.0, 1.0, 0.58, 0.20, getActivation(0, 6, 0.5, time) * 1.15);
+
+  // --- 17. Hundreds of Tiny Voxel People (~3 voxels tall!) + Balloons + Glow Sticks ---
+  // ALREADY STROLLING & MOVING ON FRAME 1!
+  const personWorldPos = new Float32Array(pCount * 3);
+  const personWorldYaw = new Float32Array(pCount);
+
+  for (let i = 0; i < pCount; i++) {
+    const p = peopleList[i];
+    let px = p.x, py = p.y, pz = p.z, yaw = p.yaw;
+    let stepBob = 0;
+
+    if (p.mode === 'tunnel') {
+      const u = ((p.u0 + time * p.speed) % 1 + 1) % 1;
+      tunnelCurve.getPoint(u, tmpPos);
+      tunnelCurve.getTangent(u, tmpTan).normalize();
+      tmpRight.crossVectors(upVec, tmpTan).normalize();
+      px = tmpPos.x + tmpRight.x * p.lane;
+      pz = tmpPos.z + tmpRight.z * p.lane;
+      py = getTerrainHeight(Math.round(px), Math.round(pz)) + 0.5;
+      yaw = Math.atan2(tmpTan.x * Math.sign(p.speed), tmpTan.z * Math.sign(p.speed));
+      stepBob = Math.abs(Math.sin(time * 7.2 + p.phase)) * 0.16;
+    } else if (p.mode === 'promenade') {
+      const u = ((p.u0 + time * p.speed) % 1 + 1) % 1;
+      walkPathCurve.getPointAt(u, tmpPos);
+      walkPathCurve.getTangentAt(u, tmpTan).normalize();
+      tmpRight.crossVectors(upVec, tmpTan).normalize();
+      px = tmpPos.x + tmpRight.x * p.lane;
+      pz = tmpPos.z + tmpRight.z * p.lane;
+      const gh = getTerrainHeight(Math.round(px), Math.round(pz));
+      py = Math.max(1.5, gh + 0.5);
+      yaw = Math.atan2(tmpTan.x * Math.sign(p.speed), tmpTan.z * Math.sign(p.speed));
+      stepBob = Math.abs(Math.sin(time * 6.8 + p.phase)) * 0.15;
+    } else if (p.mode === 'canopy') {
+      const u = ((p.u0 + time * p.speed) % 1 + 1) % 1;
+      canopyCurve.getPoint(u, tmpPos);
+      canopyCurve.getTangent(u, tmpTan).normalize();
+      tmpRight.crossVectors(upVec, tmpTan).normalize();
+      px = tmpPos.x + tmpRight.x * p.lane;
+      pz = tmpPos.z + tmpRight.z * p.lane;
+      py = tmpPos.y + 0.18;
+      yaw = Math.atan2(tmpTan.x * Math.sign(p.speed), tmpTan.z * Math.sign(p.speed));
+      stepBob = Math.abs(Math.sin(time * 6.2 + p.phase)) * 0.14;
+    } else {
+      // Standing / swaying / cheering crowds on promenade, stalls, footbridge, plazas
+      stepBob = Math.abs(Math.sin(time * 2.8 + p.phase)) * 0.08;
+      yaw = p.yaw + Math.sin(time * 1.4 + p.phase) * 0.18;
+    }
+
+    const s = p.hScale;
+    personWorldPos[i * 3] = px;
+    personWorldPos[i * 3 + 1] = py + stepBob;
+    personWorldPos[i * 3 + 2] = pz;
+    personWorldYaw[i] = yaw;
+
+    // Legs (~1.0 voxel tall)
+    dummy.position.set(px, py + 0.48 * s + stepBob, pz);
+    dummy.rotation.set(0, yaw, Math.sin(time * 6.8 + p.phase) * (p.speed ? 0.08 : 0.02));
+    dummy.scale.set(0.56 * s, 0.96 * s, 0.48 * s);
+    dummy.updateMatrix();
+    pLegsMesh.setMatrixAt(i, dummy.matrix);
+
+    // Torso (~1.1 voxels tall)
+    dummy.position.set(px, py + 1.48 * s + stepBob, pz);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(0.68 * s, 1.08 * s, 0.52 * s);
+    dummy.updateMatrix();
+    pTorsoMesh.setMatrixAt(i, dummy.matrix);
+
+    // Head (~0.75 voxels tall -> total ~2.8–3.0 voxels tall!)
+    dummy.position.set(px, py + 2.38 * s + stepBob, pz);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(0.60 * s, 0.72 * s, 0.58 * s);
+    dummy.updateMatrix();
+    pHeadMesh.setMatrixAt(i, dummy.matrix);
+  }
+  pLegsMesh.instanceMatrix.needsUpdate = true;
+  pTorsoMesh.instanceMatrix.needsUpdate = true;
+  pHeadMesh.instanceMatrix.needsUpdate = true;
+
+  // Glowing Balloons held by families
+  for (let i = 0; i < balloonsList.length; i++) {
+    const b = balloonsList[i];
+    const pi = b.personIdx;
+    const px = personWorldPos[pi * 3];
+    const py = personWorldPos[pi * 3 + 1] + 2.2 * peopleList[pi].hScale;
+    const pz = personWorldPos[pi * 3 + 2];
+    const bx = px + Math.sin(time * 2.1 + b.phase) * 0.25 + 0.38;
+    const by = py + b.strLen + Math.cos(time * 2.6 + b.phase) * 0.12;
+    const bz = pz + Math.cos(time * 1.9 + b.phase) * 0.2;
+
+    dummy.position.set(bx, by, bz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.72, 0.86, 0.72);
+    dummy.updateMatrix();
+    balloonMesh.setMatrixAt(i, dummy.matrix);
+
+    const bAct = getActivation(px, pz, b.hue, time);
+    hslToRgb(b.hue, 0.94, 0.54, tmpCol).multiplyScalar(0.14 + bAct * 1.35);
+    balloonMesh.setColorAt(i, tmpCol);
+
+    // String connecting hand to balloon
+    dummy.position.set((px + 0.3 + bx) * 0.5, (py + by) * 0.5, (pz + bz) * 0.5);
+    dummy.scale.set(0.05, b.strLen, 0.05);
+    dummy.updateMatrix();
+    balloonStringMesh.setMatrixAt(i, dummy.matrix);
+  }
+  balloonMesh.instanceMatrix.needsUpdate = true;
+  if (balloonMesh.instanceColor) balloonMesh.instanceColor.needsUpdate = true;
+  balloonStringMesh.instanceMatrix.needsUpdate = true;
+
+  // Kids waving neon Glow Sticks!
+  for (let i = 0; i < glowSticksList.length; i++) {
+    const gs = glowSticksList[i];
+    const pi = gs.personIdx;
+    const s = peopleList[pi].hScale;
+    const px = personWorldPos[pi * 3];
+    const py = personWorldPos[pi * 3 + 1] + 1.85 * s;
+    const pz = personWorldPos[pi * 3 + 2];
+    const yaw = personWorldYaw[pi];
+    const wave = Math.sin(time * 8.5 + gs.phase) * 0.65;
+    const rx = Math.cos(yaw) * 0.45;
+    const rz = -Math.sin(yaw) * 0.45;
+
+    dummy.position.set(px + rx, py + 0.35 + Math.abs(wave) * 0.2, pz + rz);
+    dummy.rotation.set(0.2, yaw, wave);
+    dummy.scale.set(0.11, 0.85, 0.11);
+    dummy.updateMatrix();
+    glowStickMesh.setMatrixAt(i, dummy.matrix);
+
+    const gsAct = getActivation(px, pz, gs.hue, time);
+    hslToRgb(gs.hue, 0.96, 0.56, tmpCol).multiplyScalar(0.16 + gsAct * 1.48);
+    glowStickMesh.setColorAt(i, tmpCol);
+  }
+  glowStickMesh.instanceMatrix.needsUpdate = true;
+  if (glowStickMesh.instanceColor) glowStickMesh.instanceColor.needsUpdate = true;
+
+  // --- 18. Fireworks Finale (t = 10.7s..14.0s, reflected in lake & lighting up own smoke!) ---
+  let beadIdx = 0;
+  // Track active burst flashes to illuminate both the island AND neighboring smoke clouds!
+  const activeBursts = [];
+
+  for (let f = 0; f < fireworkSpecs.length; f++) {
+    const fw = fireworkSpecs[f];
+    const dt = time - fw.tDet;
+    const rocketDur = 0.78;
+    const burstDur = 2.65;
+
+    // 1) Ascending rocket with trailing sparks before detonation
+    if (dt >= -rocketDur && dt < 0.0) {
+      const u = (dt + rocketDur) / rocketDur; // 0..1
+      const ry = lerp(1.0, fw.y, 1.0 - Math.pow(1.0 - u, 1.7));
+      for (let r = 0; r < 6; r++) {
+        const lag = r * 0.032;
+        const ru = Math.max(0, u - lag);
+        const yLag = lerp(1.0, fw.y, 1.0 - Math.pow(1.0 - ru, 1.7));
+        const sc = lerp(0.48, 0.16, r / 5);
+        dummy.position.set(fw.x + Math.sin(ru * 18 + f) * 0.35, yLag, fw.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(sc, sc * 2.4, sc);
+        dummy.updateMatrix();
+        fwSparkMesh.setMatrixAt(beadIdx, dummy.matrix);
+        tmpCol.setRGB(1.0, 0.86, 0.45).multiplyScalar(2.6 * (1.0 - r * 0.14));
+        fwSparkMesh.setColorAt(beadIdx, tmpCol);
+        beadIdx++;
+      }
+    } else {
+      for (let r = 0; r < 6; r++) {
+        fwSparkMesh.setMatrixAt(beadIdx++, tmpZeroMat);
+      }
+    }
+
+    // 2) Bursting chrysanthemum / willow / ring shell!
+    if (dt >= 0.0 && dt < burstDur) {
+      const life = dt / burstDur;
+      const flash = Math.exp(-dt * 2.15);
+      hslToRgb(fw.hue, 0.94, 0.58, tmpC1);
+      hslToRgb(fw.hue2, 0.94, 0.58, tmpC2);
+      activeBursts.push({ x: fw.x, y: fw.y, z: fw.z, col: tmpC1.clone(), flash });
+
+      const dirs = fwParticles[f];
+      for (let s = 0; s < SPARKS_PER_FW; s++) {
+        const p = dirs[s];
+        const col = p.useSec ? tmpC2 : tmpC1;
+        const tw = 0.72 + 0.35 * Math.sin(dt * 22.0 + p.twinkle);
+        const fade = Math.pow(1.0 - life, 1.25) * tw;
+
+        for (let tr = 0; tr < TRAIL_SAMPLES; tr++) {
+          const tSample = Math.max(0.001, dt - tr * 0.048);
+          // Exponential drag analytic integral: pos = v0 * (1 - exp(-k*t)) / k - 0.5 * g * t^2
+          const dragDist = p.spd * (1.0 - Math.exp(-p.drag * tSample)) / p.drag;
+          const sx = fw.x + p.dx * dragDist;
+          const sy = fw.y + p.dy * dragDist - 0.5 * p.grav * tSample * tSample;
+          const sz = fw.z + p.dz * dragDist;
+          const sc = lerp(0.30, 0.11, tr / (TRAIL_SAMPLES - 1)) * (0.65 + 0.45 * (1.0 - life));
+
+          dummy.position.set(sx, sy, sz);
+          dummy.rotation.set(tSample * 3, s, 0);
+          dummy.scale.set(sc, sc * 1.25, sc);
+          dummy.updateMatrix();
+          fwSparkMesh.setMatrixAt(beadIdx, dummy.matrix);
+
+          const trailBright = lerp(2.15, 0.95, tr / (TRAIL_SAMPLES - 1)) * fade;
+          tmpCol.copy(col).multiplyScalar(trailBright);
+          // Crisp bright hot flash right at initial burst core (never blows out whole sky!)
+          if (dt < 0.16 && tr === 0) {
+            tmpCol.lerp(new THREE.Color(2.1, 1.9, 1.6), (1.0 - dt / 0.16) * 0.45);
+          }
+          fwSparkMesh.setColorAt(beadIdx, tmpCol);
+          beadIdx++;
+        }
+      }
+    } else {
+      for (let s = 0; s < SPARKS_PER_FW * TRAIL_SAMPLES; s++) {
+        fwSparkMesh.setMatrixAt(beadIdx++, tmpZeroMat);
+      }
+    }
+  }
+  fwSparkMesh.instanceMatrix.needsUpdate = true;
+  if (fwSparkMesh.instanceColor) fwSparkMesh.instanceColor.needsUpdate = true;
+
+  // 3) Illuminated Firework Smoke Clouds (wispy night smoke lit softly from within - zero white blob!)
+  for (let f = 0; f < fireworkSpecs.length; f++) {
+    const fw = fireworkSpecs[f];
+    const dt = time - fw.tDet;
+    const smokeGroup = fwSmokeSprites[f];
+    if (dt >= 0.04 && dt < 3.4) {
+      const expand = 0.55 + smoothstep(0, 1.8, dt) * 1.55;
+      const opBase = smoothstep(0.04, 0.30, dt) * (1.0 - smoothstep(1.3, 3.4, dt));
+
+      // Subtle atmospheric illumination from own burst + neighboring bursts (strictly below bloom threshold!)
+      let sr = 0.06, sg = 0.07, sb = 0.14;
+      for (let b = 0; b < activeBursts.length; b++) {
+        const ab = activeBursts[b];
+        const dist = Math.hypot(ab.x - fw.x, ab.y - fw.y, ab.z - fw.z);
+        const att = 1.0 / (1.0 + dist * dist * 0.012);
+        const glow = ab.flash * att * 0.85;
+        sr += ab.col.r * glow;
+        sg += ab.col.g * glow;
+        sb += ab.col.b * glow;
+      }
+
+      for (let k = 0; k < smokeGroup.length; k++) {
+        const sm = smokeGroup[k];
+        sm.sprite.visible = true;
+        sm.sprite.position.set(
+          fw.x + sm.ox * expand + dt * 0.45,
+          fw.y + sm.oy * expand + dt * 0.65,
+          fw.z + sm.oz * expand
+        );
+        const sc = sm.baseScale * (0.65 + dt * 0.42);
+        sm.sprite.scale.set(sc, sc, 1);
+        // Cap strictly <= 0.88 so smoke NEVER triggers white bloom washout, only shows vivid colored lit wisps!
+        sm.mat.color.setRGB(clamp(sr, 0, 0.88), clamp(sg, 0, 0.88), clamp(sb, 0, 0.88));
+        sm.mat.opacity = opBase * 0.22;
+      }
+    } else {
+      for (let k = 0; k < smokeGroup.length; k++) smokeGroup[k].sprite.visible = false;
+    }
+  }
+
+  // Assign up to 5 real park lights to the brightest currently active firework bursts (flashes across the whole island!)
+  activeBursts.sort((a, b) => b.flash - a.flash);
+  for (let i = 0; i < Math.min(5, activeBursts.length) && lightSlot < NUM_PARK_LIGHTS; i++) {
+    const ab = activeBursts[i];
+    setParkLight(lightSlot++, ab.x, ab.y * 0.72, ab.z, 62.0, ab.col.r, ab.col.g, ab.col.b, ab.flash * 3.8);
+  }
+}
+
+// ============================================================================
+// 25. DETERMINISTIC RENDER API: window.renderAt(t) + LIVE LOOP PLAYBACK
+// ============================================================================
+let externalControl = false;
+let rafId = null;
+
+window.renderAt = function renderAt(t) {
+  externalControl = true;
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  poseScene(t);
+  composer.render();
+};
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pr);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(pr);
+  composer.setSize(w, h);
+  bloomPass.resolution.set(w, h);
+  starMat.uniforms.uPixelRatio.value = (h / 720) * pr;
+  if (externalControl) composer.render();
+});
+
+// Expose renderer GPU diagnostics for automated verification
+window.getWebGLInfo = function () {
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  return {
+    vendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+    renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+  };
+};
+
+// Live smooth playback when opened directly in a browser
+const startWall = performance.now();
+function animateLive(now) {
+  if (externalControl) return;
+  const t = ((now - startWall) * 0.001) % DURATION;
+  poseScene(t);
+  composer.render();
+  rafId = requestAnimationFrame(animateLive);
+}
+
+// Initial render & signal readiness for deterministic capture
+poseScene(0.0);
+composer.render();
+window.__lightParkReady = true;
+rafId = requestAnimationFrame(animateLive);
+</script>
+</body>
+</html>

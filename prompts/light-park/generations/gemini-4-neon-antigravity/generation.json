@@ -1,0 +1,45 @@
+{
+  "label": "Gemini 4 Neon (Antigravity)",
+  "date": "2026-12-03",
+  "harness": "Antigravity (via T3 Code), as a delegated agent",
+  "model_requested": "gemini-4-neon",
+  "model_reported": "gemini-4-neon-xhigh",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 45,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T14:26:17Z",
+    "final_reply": "2026-12-03T15:11:27Z"
+  },
+  "gpu": "AMD Radeon(TM) Graphics (integrated); the PC's NVIDIA GeForce RTX 3090 was not used",
+  "three_js": "0.174.0",
+  "renderer": "procedural voxel scene with rounded voxels, baked 26-neighbour AO, a 52-light custom shader light system, a linear-HDR planar mirror lake, ACES and high-threshold bloom; 2560x1440 capture through renderAt with playwright-core driving Edge through ANGLE (Direct3D 11), downscaled with Lanczos in ffmpeg (agent's description)",
+  "render_seconds": 239.5,
+  "html_lines": 4504,
+  "html_bytes": 179652,
+  "video": {
+    "file": "light-park.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 17184457
+  },
+  "tokens": {
+    "source": "T3 Code's turn record, read from Antigravity's own usage files (not cross-checked against a second source)",
+    "input_total": 11199162,
+    "input_uncached": 369346,
+    "input_cache_read": 10829816,
+    "input_cache_write": 0,
+    "output_total_incl_reasoning": 192938,
+    "reasoning": 47890
+  },
+  "estimated_api_price_usd": 5.63,
+  "price_basis": "Google AI Studio paid Standard: $3 / 1M input, $0.15 / 1M cached input (implicit caching), $15 / 1M output incl. thinking",
+  "follow_up_messages": [],
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, in the format of the Giza prompt, and saved as the demo-light-park skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" Four generations started within 47 seconds of each other on the same PC (NVIDIA GeForce RTX 3090 plus integrated AMD Radeon graphics), so they shared it. There were no follow-up messages. Its capture ran on the integrated AMD GPU, which is why its final render is the slowest. The orchestrating session did not audit this run's log for skill loads or folder listings. build_time_minutes is wall-clock from the prompt to the final reply (45 min 10 s). The agent's files are copied unchanged, except that the local folder path in NOTES.md and render.mjs is replaced with <this folder>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-03, for the tier the run used. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": "node_modules (npm install restores playwright-core from package.json)"
+}

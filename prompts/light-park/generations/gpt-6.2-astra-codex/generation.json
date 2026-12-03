@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.2 Astra (Codex)",
+  "date": "2026-12-03",
+  "harness": "Codex CLI 0.173.0 (via T3 Code), as a delegated agent",
+  "model_requested": "gpt-6.2-astra",
+  "model_reported": "gpt-6.2-astra",
+  "reasoning_effort": "xhigh",
+  "service_tier": "priority (T3 Code's default for this model; OpenAI renamed it Fast mode on 2026-07-30)",
+  "build_time_minutes": 16,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T14:26:32Z",
+    "final_reply": "2026-12-03T14:42:34Z"
+  },
+  "gpu": "AMD Radeon hardware renderer through ANGLE (Direct3D 11), per NOTES.md",
+  "three_js": "0.170.0",
+  "renderer": "procedural voxel scene; 2560x1440 capture through renderAt with Playwright driving Edge 158 through ANGLE (Direct3D 11), lossless PNG frames piped into ffmpeg 8.1 and downscaled with Lanczos (agent's description)",
+  "render_seconds": 86.1,
+  "html_lines": 439,
+  "html_bytes": 60054,
+  "video": {
+    "file": "light-park.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "h264 High, yuv420p, CRF 17, faststart",
+    "audio": null,
+    "size_bytes": 14031605
+  },
+  "tokens": {
+    "source": "T3 Code's turn record; matches the Codex rollout log exactly",
+    "input_total": 3892283,
+    "input_uncached": 59323,
+    "input_cache_read": 3832960,
+    "input_cache_write": 0,
+    "output_total_incl_reasoning": 46773,
+    "reasoning": 10622
+  },
+  "estimated_api_price_usd": 7.76,
+  "estimated_api_price_usd_at_standard_tier": 3.88,
+  "price_basis": "OpenAI Fast (ex-priority) tier: $16 / 1M input, $0.80 / 1M cached input, $80 / 1M output; Standard is half",
+  "follow_up_messages": [],
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, in the format of the Giza prompt, and saved as the demo-light-park skill a few minutes before the runs. That session started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in; T3 Code added one line in front: \"Act as the implementation sub-agent for this task.\" Four generations started within 47 seconds of each other on the same PC (NVIDIA GeForce RTX 3090 plus integrated AMD Radeon graphics), so they shared it. There were no follow-up messages. In its first minute it read the installed demo-light-park skill's SKILL.md and PROMPT.md (PROMPT.md is the same text as prompt.md) and listed the light-park folder names. build_time_minutes is wall-clock from the prompt to the final reply (16 min 2 s). Its tooling folder .tools (npm installs) is not copied. The agent's files are copied unchanged, except that the local folder path in NOTES.md is replaced with <this folder>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-03, for the tier the run used. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": "node_modules (npm install restores playwright-core from package.json)"
+}
