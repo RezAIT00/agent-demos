@@ -1,0 +1,25 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "date": "2026-12-03",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 51,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": null,
+  "renderer": "custom Python renderer written by the agent: cel-shaded rasteriser and sky shaders in moderngl, 2D art in skia-python, compositing and effects in moderngl, skia, OpenCV and numpy, encoded with ffmpeg; soundtrack synthesized in Python with numpy and scipy",
+  "film_title": "一撃 ONE STRIKE",
+  "video": {
+    "file": "one_strike.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 660,
+    "duration_seconds": 27.5,
+    "codec": "h264 High, yuv420p, BT.709, CRF 17 capped at 24 Mbit/s (about 22.7 Mbit/s), faststart",
+    "audio": "AAC 320k, 48 kHz stereo, -14.4 LUFS integrated, true peak -1.0 dBTP",
+    "size_bytes": 78983387,
+    "not_in_repo": "the intermediate soundtrack WAV and silent video (the source rebuilds them). one_strike.mp4 is the delivered file, renamed from ONE_STRIKE.mp4."
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5 and every response in the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model, or that it differs from the one behind the earlier Sonnet 5.6 (next) entry. This was not a fresh session with only prompt.md. It was a delegated session, started by another Claude session, that had first answered one short question (\"print reasoning effort (number)\" with \"15\"). That coordinating session then told it to read prompt.md from this repo and carry it out word for word, and added setup notes: do not open generations/ or the READMEs that describe earlier results, work in an empty folder, use no subagents, publish nothing, reuse no other projects, and, because other agents were rendering on the same PC, kill no processes by name and drive no open apps. It also asked the final reply to give the video path, length, resolution, fps, measured peak flashes per second and the three weakest moments. There were no follow-up instructions during the build. The session log shows no subagents or skills, and from this repo only prompt.md was read, plus a listing of the prompt folder's file names. The context was compacted twice during the build. NOTES.md was written at publishing time from the agent's final report; the thumbnail, stills and sheets were rendered from the delivered video at publishing time."
+}
