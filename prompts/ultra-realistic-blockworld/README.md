@@ -25,8 +25,11 @@ Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty ou
 | Generation | Still | Harness | Effort | Build time | Files |
 |---|---|---|---|---|---|
 | [Sonnet 5.6 (next)](generations/sonnet-5.6-next/) | <img src="generations/sonnet-5.6-next/stills/film_03.20s.png" width="260" alt="Sonnet 5.6 (next), low sun over the ocean at 3.2 s"> | Claude Code (T3 Code) | xhigh | 252 min | [video](generations/sonnet-5.6-next/blockworld.mp4) · [html](generations/sonnet-5.6-next/blockworld.html) · [notes](generations/sonnet-5.6-next/NOTES.md) |
+| [Opus 5.5 (Claude Code)](generations/opus-5.5-claude-code/) | <img src="generations/opus-5.5-claude-code/stills/film_01_sunrise.png" width="260" alt="Opus 5.5 (Claude Code), sunrise"> | Claude Code | high | 165 min | [video](generations/opus-5.5-claude-code/blockworld.mp4) · [html](generations/opus-5.5-claude-code/blockworld.html) · [notes](generations/opus-5.5-claude-code/NOTES.md) |
 
 Build time is wall-clock time from sending the prompt to the agent's final reply.
+
+The Opus 5.5 (Claude Code) generation is **LITHOS**. It has about 75 block types, 11 biomes, survival and creative modes, crafting, smelting, animals, night creatures and weather. Its [`NOTES.md`](generations/opus-5.5-claude-code/NOTES.md) lists the controls, techniques and measured performance. The source is in [`source/`](generations/opus-5.5-claude-code/source/), and the video is the full 80 MB render.
 
 The Sonnet 5.6 (next) generation is **ASHLAR**. It has 84 block types, 11 biomes, survival and creative modes, crafting, smelting, animals, night creatures and weather. Its 252-minute build time includes about 35 minutes when the session sat idle: a 2-minute accidental stop and two provider connection errors. The agent's [`NOTES.md`](generations/sonnet-5.6-next/NOTES.md) lists the controls, techniques, measured performance and its own known weak spots. Some examples:
 - Frame 0 of the film is nearly black, so pick `stills/film_03.20s.png` as a thumbnail.
