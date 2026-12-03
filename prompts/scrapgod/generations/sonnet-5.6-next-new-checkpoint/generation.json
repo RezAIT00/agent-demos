@@ -1,0 +1,27 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "date": "2026-12-03",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 111,
+  "tokens": {
+    "total": 63145036,
+    "input": 16502,
+    "output": 917415,
+    "output_that_was_thinking": 317389,
+    "cache_write": 1906441,
+    "cache_read": 60304678,
+    "source": "the build session's own running usage totals, taken at the end of the build minus those before the prompt, so context compaction calls are included. The coordinating session and the showcase video made afterwards are not counted."
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.160.0",
+  "renderer": "three.js WebGL; the agent tested it in headless Chrome on the GPU at 1920x1080",
+  "game_name": "SCRAPGOD",
+  "game_file": {
+    "file": "scrapgod.html",
+    "size_bytes": 563792,
+    "note": "one file; three.js 0.160.0 and its addons load from jsdelivr through an import map, so the page needs a network connection. Everything else is generated in code. build.py rebuilds it byte for byte from src/."
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5 and every response in the build reported claude-sonnet-5-5 as the executed model; this entry does not verify the model, or that it differs from the one behind the Sonnet 5.6 (next) entries. The agent ran as a delegated session started by another Claude session. Before the prompt, it had answered one short question (\"print reasoning effort (number)\" with \"15\"). It was then sent prompt.md as one message, with one line added in front by the harness saying that another agent sent it, which prompt.md leaves out. The prompt was written by the coordinating session (claude-sonnet-5-5) from the repo owner's short requests, and that session wrote none of the code. There were no follow-up messages during the build. The agent used no subagents, skills or web search. The context was compacted automatically five times, and build time includes that. NOTES.md is the agent's final report with its local links made relative. The stills are the agent's own screenshot sheets, taken with scripts, god mode and some forced kills."
+}
