@@ -1,0 +1,17 @@
+{
+  "name": "first-light",
+  "private": true,
+  "type": "module",
+  "description": "FIRST LIGHT - 40 s deterministic 3D showcase",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "still": "node tools/still.mjs",
+    "sheet": "node tools/sheet.mjs",
+    "audio": "node tools/audio.mjs",
+    "render": "node tools/render.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.19.0",
+    "three": "0.187.0"
+  }
+}

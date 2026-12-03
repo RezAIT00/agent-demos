@@ -1,0 +1,44 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "date": "2026-12-03",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "agents": 3,
+  "build_time_minutes": 93,
+  "agent_minutes": {
+    "world": 62,
+    "film": 70,
+    "producer": 93
+  },
+  "tokens": {
+    "total": 97928154,
+    "input": 964,
+    "output": 755644,
+    "cache_write": 1636699,
+    "cache_read": 95534847,
+    "by_agent": {
+      "world": 34594869,
+      "film": 43454560,
+      "producer": 19878725
+    },
+    "source": "session logs of the three agents; may leave out context compaction calls; the coordinating session is not counted"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": "0.187.0",
+  "renderer": "three.js (WebGL2) rendered frame by frame in headless Chrome or Edge, with the agents' own post-processing; encoded with ffmpeg; soundtrack synthesized in Python with numpy and scipy",
+  "film_title": "FIRST LIGHT",
+  "video": {
+    "file": "first_light_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at 15 Mbit/s, faststart (a copy made at publishing time; 41.3 dB average and 36.6 dB worst-frame PSNR against the master)",
+    "audio": "AAC 320k, 48 kHz stereo, -14.0 LUFS integrated, true peak -1.13 dBTP (copied from the master)",
+    "size_bytes": 77190303,
+    "not_in_repo": "the delivered master first_light.mp4 (CRF 17 capped at 24 Mbit/s, 114725562 bytes, too large for GitHub) and soundtrack.wav (the source rebuilds it)"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" to match the repo owner's label for the Anime Impact Scene run made by a sibling session the same day. The harness requested claude-sonnet-5-5 and every response reported claude-sonnet-5-5 as the executed model; this entry does not verify the model independently. Each of the three sessions had first answered one short question (\"print reasoning effort (number)\" with \"15\"). A coordinating Claude session then wrote CONTRACT.md and sent each its message. No follow-up instructions were sent. The session logs show no subagents, skills or web tools. The context was compacted twice in the World session and once in the Film session. Other agents on the same PC were rendering other projects at the same time, so build time is not a clean speed measure. NOTES.md was written at publishing time from the three final reports; the stills, thumbnail and smaller video were made from the delivered film. TEAM.md, CONTRACT.md and the source are copied unchanged."
+}

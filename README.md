@@ -38,6 +38,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Giza](prompts/giza/) | A voxel diorama of Giza around 2560 BC on a floating island at dawn, with the Great Pyramid of Khufu two-thirds built, sledge gangs hauling blocks up the supply ramp, the quarry, the workers' town and the flooded Nile harbor: one three.js HTML file and a 14-second video | 4 |
 | [The Living Bridge](prompts/living-bridge/) | A 24-second three.js film of army ants building with their own bodies: a raid, a bridge of linked ants that widens and slides as ants join and leave it, and a hanging nest with the queen inside, with a synthesized soundtrack timed from the film's own simulations | 1 |
 | [Light Park](prompts/light-park/) | A voxel diorama of a light park on a floating island at night that switches on in a wave from a central light tower: a tunnel of light, a field of glowing orbs, dancing fountains on a mirror lake, giant lantern sculptures, a Ferris wheel, sky lanterns and a fireworks finale, where every installation must light its surroundings. One three.js HTML file and a 14-second video | 4 |
+| [First Light (3 Agents)](prompts/first-light/) | A 40-second 4:5 three.js film, all in code with a synthesized soundtrack, in which an orbital shipyard finishes a starship and launches it at sunrise, built by three agents (models, camera and effects, sound and render) working in one folder | 1 |
 
 ## Layout
 
