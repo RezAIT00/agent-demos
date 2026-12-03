@@ -40,6 +40,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Light Park](prompts/light-park/) | A voxel diorama of a light park on a floating island at night that switches on in a wave from a central light tower: a tunnel of light, a field of glowing orbs, dancing fountains on a mirror lake, giant lantern sculptures, a Ferris wheel, sky lanterns and a fireworks finale, where every installation must light its surroundings. One three.js HTML file and a 14-second video | 4 |
 | [First Light (3 Agents)](prompts/first-light/) | A 40-second 4:5 three.js film, all in code with a synthesized soundtrack, in which an orbital shipyard finishes a starship and launches it at sunrise, built by three agents (models, camera and effects, sound and render) working in one folder | 1 |
 | [SCRAPGOD](prompts/scrapgod/) | A playable first-person shooter in one three.js HTML file, with grapple-driven movement, robots that come apart piece by piece, and a final boss built from the debris left on the floor | 1 |
+| [Ten Thousand Years, One Spot](prompts/ten-thousand-years/) | A 60-second three.js film of one river bend across ten thousand years in a single locked-off shot: forest, village, cathedral town, industry, glass towers, a space elevator, ruin and forest again, with a synthesized soundtrack | 1 |
 
 ## Layout
 

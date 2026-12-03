@@ -1,0 +1,42 @@
+{
+  "label": "Sonnet 5.5 (Claude Code)",
+  "date": "2026-12-03",
+  "harness": "Claude Code 2.1.334 (via T3 Code), as a subagent",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 135,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T17:07:46Z",
+    "final_reply": "2026-12-03T19:22:28Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.170.0",
+  "renderer": "batched procedural geometry with a per-vertex build and death schedule, instanced vegetation, planar water reflection, two static 4096 shadow cascades, tilt-shift, bloom and ACES; 3840x2160 capture through renderAt with playwright-core driving the Playwright Chromium headless shell through ANGLE (Direct3D 11), scaled to 1080p with lanczos in ffmpeg (agent's description)",
+  "render_seconds": 208.9,
+  "html_bytes": 386759,
+  "video": {
+    "file": "ten-thousand-years-share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 1800,
+    "duration_seconds": 60.0,
+    "codec": "h264 High, yuv420p, two-pass at 11 Mbit/s, faststart (a copy made at publishing time; SSIM 0.978, 42.4 dB average and 39.1 dB worst-frame PSNR against the master)",
+    "audio": "AAC 48 kHz stereo, about 262 kbps, -16.3 LUFS integrated, true peak -1.5 dBFS (copied from the master; levels as measured by the agent)",
+    "size_bytes": 84255314,
+    "not_in_repo": "the delivered master ten-thousand-years.mp4 (CRF 17, 155428877 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the agent's session log, 341 API responses from the prompt to the final reply; may leave out context compaction calls; the effort-check reply (47,331 tokens) and the coordinating session are not counted",
+    "total": 80434032,
+    "input_total": 79739656,
+    "input_uncached": 706,
+    "input_cache_read": 77676011,
+    "input_cache_write": 2062939,
+    "output_total_incl_reasoning": 694376
+  },
+  "follow_up_messages": [],
+  "notes": "The session first answered one question, \"print reasoning effort (number)\", with \"15\". A coordinating Claude Sonnet 5.5 session then sent a second message. It did not paste prompt.md: it pointed the agent to this prompt's lines in a file that held four film prompts, changed the output folder (the file named a folder this account could not write to) and added machine facts: the tools on PATH, that Edge and Playwright were present, the GPU, the free disk space, that three other agents were rendering at the same time, that foreground shell calls are capped at 10 minutes, to leave other folders alone, not to hand back while a render was running, and to report anything unfinished, unverified or different from the brief. No follow-up instructions were sent. The session log shows no subagents, web searches or skill loads. The context was compacted four times. The PC and GPU were shared with the other three film agents, so build time is not a clean speed measure. An earlier attempt at this prompt was stopped by the repo owner after under 3 minutes (106,195 tokens) before this run started. The agent's files are copied unchanged; the video here is a smaller re-encode.",
+  "not_in_repo": "node_modules (npm install restores it from package.json) and work/ (render segments and review frames)"
+}
