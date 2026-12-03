@@ -41,6 +41,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [First Light (3 Agents)](prompts/first-light/) | A 40-second 4:5 three.js film, all in code with a synthesized soundtrack, in which an orbital shipyard finishes a starship and launches it at sunrise, built by three agents (models, camera and effects, sound and render) working in one folder | 1 |
 | [SCRAPGOD](prompts/scrapgod/) | A playable first-person shooter in one three.js HTML file, with grapple-driven movement, robots that come apart piece by piece, and a final boss built from the debris left on the floor | 1 |
 | [Ten Thousand Years, One Spot](prompts/ten-thousand-years/) | A 60-second three.js film of one river bend across ten thousand years in a single locked-off shot: forest, village, cathedral town, industry, glass towers, a space elevator, ruin and forest again, with a synthesized soundtrack | 1 |
+| [Post-ASI Island](prompts/post-asi/) | A voxel diorama of a hopeful post-ASI civilization on a vast floating island at golden hour, with the Steward, a rotating ring hovering over the island, at its centre, a space elevator, arcology trees, a district that builds itself and a waterfall that flows upward: one three.js HTML file and a 16-second 1920×1080 looping video | 4 |
 
 ## Layout
 

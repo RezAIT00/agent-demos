@@ -1,0 +1,46 @@
+{
+  "label": "Sonnet 5.5 (Devin)",
+  "date": "2026-12-03",
+  "harness": "Devin (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5-medium with thought_level xhigh",
+  "model_reported": "Devin's session record lists claude-sonnet-5-5-xhigh; T3 Code did not report the executed model",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 66,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T20:52:06Z",
+    "final_reply": "2026-12-03T21:58:01Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti (ANGLE, Direct3D 11), shared with the other three runs",
+  "three_js": "0.187.0",
+  "renderer": "dense voxel grids meshed with face culling and per-vertex ambient occlusion, MeshStandardMaterial with an HDR glow attribute, 8192 shadow map, PMREM sky environment, Unreal bloom and ACES; HDR targets with 4x MSAA rendered at 3840x2160 and downsampled with a 4x4 filter; playwright-core driving headless Chrome, PNGs piped into ffmpeg (agent's description)",
+  "render_seconds": 60,
+  "html_lines": 3010,
+  "html_bytes": 219637,
+  "source": "16 files in src/ (2,966 lines); build.mjs joins them into post-asi.html. tools/ holds the render, check and screenshot scripts and the agent's patch scripts patch1.py to patch10.py",
+  "video": {
+    "file": "post-asi.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 480,
+    "duration_seconds": 16.0,
+    "codec": "h264 High, yuv420p, bt709, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 29021095
+  },
+  "loop_seam": "renderAt(16) differs from renderAt(0) by at most 3/255 on under 1% of pixels (agent's check)",
+  "tokens": {
+    "source": "Devin's local session database: per-response metrics (input, output, cache read, cache creation), 123 responses, deduplicated by request id. Thinking tokens are not reported separately.",
+    "total": 46657094,
+    "input_uncached": 32641,
+    "input_cache_read": 45132038,
+    "input_cache_write": 1044597,
+    "output_total_incl_thinking": 447818
+  },
+  "estimated_api_price_usd": 11.67,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $2.50 / 1M cache write (5-minute rate assumed)",
+  "follow_up_messages": [],
+  "notes": "Started as a delegated task with no parent history. The task message was prompt.md word for word with {{FOLDER}} filled in; T3 Code put one line in front: \"Act as the implementation sub-agent for this task.\" There were no follow-up messages. In its first minutes it read the installed demo-tokyo skill's SKILL.md and listed the folder names in ~/demos, ~/demos/post-asi, ~/demos/tokyo and ~/demos/dubai; it opened no file from another run. It used no subagents or web search. The orbit is a +-20 degree sine swing rather than a one-way arc, and the self-building arcology is recycled into the fabricator in the last ~3 s so the loop closes. NOTES.md is the agent's report, copied unchanged.",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-03. The run went through Devin, so this is not what was billed.",
+  "not_in_repo": "node_modules (npm install restores three and playwright-core from package.json)"
+}

@@ -1,0 +1,76 @@
+{
+  "label": "GPT-6.2 Astra (Codex)",
+  "date": "2026-12-03",
+  "harness": "Codex 0.173.0 (via T3 Code), as a delegated agent; the first session ran through T3 Code's Codex provider and the finishing session through its Codex CLI provider",
+  "model_requested": "gpt-6.2-astra",
+  "model_reported": "gpt-6.2-astra",
+  "reasoning_effort": "xhigh",
+  "service_tier": "default (Standard) in both sessions' logs",
+  "build_time_minutes": 37,
+  "active_minutes": 35,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T20:52:50Z",
+    "first_session_failed": "2026-12-03T21:11:03Z",
+    "follow_up_1_sent": "2026-12-03T21:11:20Z",
+    "follow_up_1_failed": "2026-12-03T21:11:49Z",
+    "follow_up_2_sent": "2026-12-03T21:12:22Z",
+    "follow_up_2_failed": "2026-12-03T21:12:23Z",
+    "codex_cli_session_sent": "2026-12-03T21:13:20Z",
+    "final_reply": "2026-12-03T21:29:27Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti (ANGLE, Direct3D 11), shared with the other three runs",
+  "three_js": "0.170.0",
+  "renderer": "procedural scene with instanced meshes and an orthographic camera, shadow map, depth-based ambient occlusion, HDR bloom and ACES; capture at 3840x2160 through renderAt with playwright-core 1.55.0 driving headless Chrome, lossless PNGs piped into ffmpeg 7.1 and downscaled with Lanczos (agent's description)",
+  "render_seconds": 134.19,
+  "html_lines": 403,
+  "html_bytes": 66410,
+  "source": "the HTML is the source; .work/ holds the capture script (capture.cjs), the check scripts and the Python edit scripts (refine.py, polish.py, finalize.py)",
+  "video": {
+    "file": "post-asi.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 480,
+    "duration_seconds": 16.0,
+    "codec": "h264 High, yuv420p, bt709, CRF 17, faststart",
+    "audio": null,
+    "size_bytes": 32546576
+  },
+  "loop_seam": "the 3840x2160 PNGs rendered at 0 s and 16 s have the same SHA-256 (agent's check, in .work/verification.json and NOTES.md)",
+  "tokens": {
+    "source": "the last token_count total in each Codex rollout log, summed over the three sessions. Output includes reasoning.",
+    "total": 5510979,
+    "input_uncached": 136052,
+    "input_cache_read": 5313280,
+    "input_cache_write": 0,
+    "output_total_incl_reasoning": 61647,
+    "reasoning": 12575,
+    "by_session": {
+      "first_session_failed": {"total": 843825, "input_uncached": 39076, "input_cache_read": 767616, "output_total_incl_reasoning": 37133, "reasoning": 5428},
+      "fresh_context_retry_failed": {"total": 0},
+      "codex_cli_session": {"total": 4667154, "input_uncached": 96976, "input_cache_read": 4545664, "output_total_incl_reasoning": 24514, "reasoning": 7147}
+    }
+  },
+  "estimated_api_price_usd": 5.68,
+  "price_basis": "GPT-6.2 Astra Standard tier as listed by third-party price trackers on 2026-12-03: $8 / 1M input, $0.40 / 1M cached input, $40 / 1M output (OpenAI's own page was not checked)",
+  "follow_up_messages": [
+    {
+      "sent_utc": "2026-12-03T21:11:20Z",
+      "why": "the first session ended with HTTP 400 Bad Request after about 18 minutes",
+      "text": "Your previous turn was cut off by an API error (HTTP 400 Bad Request) right after you fixed the levitation crystals and confirmed the capture browser runs on the RTX 4070 Ti. Your work is still on disk in <this folder> (post-asi.html, .work/, stills/). Continue the same task from where you left off and finish every deliverable in the original brief (post-asi.mp4, stills/, NOTES.md, and the final reply with paths, ffprobe stats and summary), at the same quality bar."
+    },
+    {
+      "sent_utc": "2026-12-03T21:12:22Z",
+      "why": "the continuation failed with the same error; this was sent with a fresh context, and failed in under a second on its first request",
+      "text": "A note in front of the full prompt.md (folder filled in): \"Note before the brief: you already started this exact task in an earlier session that was cut off by an unrecoverable API error. Your own work from it is in <this folder> (post-asi.html is your draft scene, .work/ holds your capture tooling, stills/ is empty). In that session you had already moved the levitation crystals into view, exposed the rock strata, checked the framing across the orbit, and confirmed the capture browser runs on the RTX 4070 Ti through Direct3D 11. Review those files, continue from them, and finish every deliverable below. If an image file you open fails to load, re-save it as a smaller PNG or JPEG rather than retrying the same file.\""
+    },
+    {
+      "sent_utc": "2026-12-03T21:13:20Z",
+      "why": "T3 Code's Codex provider was rejecting every gpt-6.2-astra request, while its Codex CLI provider answered a one-word test; the same note and prompt were sent there as a new session",
+      "text": "\"Act as the implementation sub-agent for this task.\" (added by T3 Code), then the same note and full prompt.md as the previous message"
+    }
+  ],
+  "notes": "Started as a delegated task with no parent history. The first task message was prompt.md word for word with {{FOLDER}} filled in; T3 Code put one line in front: \"Act as the implementation sub-agent for this task.\" The first session wrote post-asi.html and its capture tooling, then failed with HTTP 400 Bad Request. The finishing session continued from those files and wrote the video, stills and NOTES.md. build_time_minutes is wall-clock from the first prompt to the final reply (36 min 37 s), including the failures; active_minutes leaves out the 1.5 minutes between sessions. Neither session used skills, subagents or web search or opened another run's folder. NOTES.md is the agent's report, copied unchanged (its \"?\" characters are the agent's own encoding of multiplication signs).",
+  "pricing_note": "Estimated API price = the run's tokens at the model's list prices on 2026-12-03, for the tier the logs show. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": ".work/node_modules (npm ci --prefix .work restores playwright-core), the agent's review frames and previews in .work/, and its render logs"
+}

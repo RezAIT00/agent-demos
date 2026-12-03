@@ -1,0 +1,21 @@
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const root = path.resolve('.');
+const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+page.on('pageerror', e => console.log('[pageerror]', (e.stack || e.message).slice(0, 600)));
+page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[page]', m.text().slice(0, 300)); });
+await page.route('https://cdn.jsdelivr.net/npm/three@0.187.0/**', route => { const rel = route.request().url().split('three@0.187.0/')[1].split('?')[0]; const f = path.join(root, 'node_modules/three', rel); fs.existsSync(f) ? route.fulfill({ body: fs.readFileSync(f), contentType: 'text/javascript' }) : route.abort(); });
+await page.goto(pathToFileURL(path.join(root, 'post-asi.html')).href + '?render=1&ss=' + (process.argv[2] || '1'));
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 200000 });
+const info = await page.evaluate(() => { const gl = document.querySelector('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e.UNMASKED_RENDERER_WEBGL); });
+console.log('GPU:', info);
+const grab = t => page.evaluate(t => { window.renderAt(t); return document.querySelector('canvas').toDataURL('image/png'); }, t);
+const t0 = Date.now(); const a = await grab(0); console.log('first frame', Date.now() - t0, 'ms');
+const t1 = Date.now(); const b = await grab(16); console.log('second frame', Date.now() - t1, 'ms');
+const c = await grab(5), d = await grab(5), e2 = await grab(0);
+console.log('t0==t16', a === b, ' t5==t5', c === d, ' t0 repeat', a === e2);
+if (a !== b) { fs.writeFileSync('stills/chk_0.png', Buffer.from(a.split(',')[1], 'base64')); fs.writeFileSync('stills/chk_16.png', Buffer.from(b.split(',')[1], 'base64')); }
+await browser.close();

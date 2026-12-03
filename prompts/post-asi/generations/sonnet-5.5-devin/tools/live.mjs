@@ -1,0 +1,13 @@
+import { chromium } from 'playwright-core';
+import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+const root = path.resolve('.');
+const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await p.route('https://cdn.jsdelivr.net/npm/three@0.187.0/**', route => { const rel = route.request().url().split('three@0.187.0/')[1].split('?')[0]; const f = path.join(root, 'node_modules/three', rel); fs.existsSync(f) ? route.fulfill({ body: fs.readFileSync(f), contentType: 'text/javascript' }) : route.abort(); });
+await p.goto(pathToFileURL(path.join(root, 'post-asi.html')).href);
+await p.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
+await p.waitForTimeout(3000);
+await p.screenshot({ path: 'stills/live_check.png' });
+console.log('errors:', JSON.stringify(errs), 'renderAt type:', await p.evaluate(() => typeof window.renderAt));
+await b.close();

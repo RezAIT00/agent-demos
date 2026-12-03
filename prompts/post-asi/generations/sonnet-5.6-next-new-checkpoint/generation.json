@@ -1,0 +1,48 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "date": "2026-12-03",
+  "harness": "Claude Code (via T3 Code), as a delegated agent",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 85,
+  "timeline_utc": {
+    "routing_question_sent": "2026-12-03T20:52:51Z",
+    "routing_question_answered": "2026-12-03T20:52:55Z",
+    "prompt_sent": "2026-12-03T20:53:20Z",
+    "final_reply": "2026-12-03T22:18:14Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti (ANGLE, Direct3D 11), shared with the other three runs",
+  "three_js": "0.170.0",
+  "renderer": "own voxel mesher with per-vertex and sky ambient occlusion, half-float HDR pipeline with mip-chain bloom, haze, ACES and grade; 4096 shadow map with a 20-tap Vogel-disk filter; offline frames at 5760x3240 (3x3 supersampling) resolved in the composite shader; puppeteer-core driving headless Chrome, PNGs piped into ffmpeg (agent's description)",
+  "render_seconds": 65,
+  "html_lines": 5165,
+  "html_bytes": 272090,
+  "source": "12 files in src/ (5,129 lines); tools/build.mjs joins them into post-asi.html",
+  "video": {
+    "file": "post-asi.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 480,
+    "duration_seconds": 16.0,
+    "codec": "h264 High, yuv420p, bt709, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 75894276
+  },
+  "loop_seam": "check.mjs on the final build: renderAt(16) identical to renderAt(0); in stress tests about 1 render in 1,000 had one pixel off by 1/255",
+  "tokens": {
+    "source": "the Claude Code session log, one usage record per API response (171 responses, deduplicated by message id). Includes the routing question and two automatic context compactions. The coordinating session is not counted. Thinking tokens are not reported separately.",
+    "total": 39685958,
+    "input_uncached": 348,
+    "input_cache_read": 38290366,
+    "input_cache_write_1h": 936528,
+    "output_total_incl_thinking": 458716
+  },
+  "estimated_api_price_usd": 12.16,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5 and every response in the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. Before the prompt, the session was asked one question, \"print reasoning effort (number)\" (T3 Code put \"Act as the implementation sub-agent for this task.\" in front), and answered \"15\", which is the owner's check that the session is routed. prompt.md was then sent into the same session as one message, with {{FOLDER}} filled in and nothing added. The agent used no subagents, skills or web search, and read nothing outside its own folder. Context was compacted automatically twice; build time includes that. NOTES.md is the agent's report, copied unchanged except that the local folder path is replaced with <this folder>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's list prices on 2026-12-03. The run went through a subscription plan, so nothing was billed per token.",
+  "not_in_repo": "tools/node_modules (npm install in tools/ restores puppeteer-core and three) and the agent's scratch folder work/ (test renders, browser profiles)"
+}

@@ -1,0 +1,46 @@
+{
+  "label": "Opus 5.5 (Devin)",
+  "date": "2026-12-03",
+  "harness": "Devin (via T3 Code), as a delegated agent",
+  "model_requested": "claude-opus-5-5-medium with thought_level xhigh",
+  "model_reported": "Devin's session record lists claude-opus-5-5-xhigh; T3 Code did not report the executed model",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 79,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T20:52:28Z",
+    "final_reply": "2026-12-03T22:11:01Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti (ANGLE, Direct3D 11), shared with the other three runs",
+  "three_js": "0.187.0",
+  "renderer": "432x230x226 voxel grid meshed with face culling and baked per-vertex ambient occlusion (330k faces), 8192 PCF shadow map, PMREM sky environment, GTAO, UnrealBloom and ACES; composer at 5760x3240 (3x supersampling) with an exact 3x3 box downsample, MSAA off in render mode; level camera with lens shift; playwright-core 1.65.1 driving headless Chrome, PNGs piped into ffmpeg (agent's description)",
+  "render_seconds": 122,
+  "html_lines": 3290,
+  "html_bytes": 198802,
+  "source": "13 files in src/ (3,257 lines); tools/build.mjs joins them into post-asi.html. tools/ also holds render.mjs, diff.mjs and frame_check.mjs",
+  "video": {
+    "file": "post-asi.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 480,
+    "duration_seconds": 16.0,
+    "codec": "h264 High, yuv420p, bt709, CRF 16, faststart",
+    "audio": null,
+    "size_bytes": 36499379
+  },
+  "loop_seam": "renderAt(16) byte-identical to renderAt(0); re-rendering a frame is byte-identical (agent's check)",
+  "tokens": {
+    "source": "Devin's local session database: per-response metrics (input, output, cache read, cache creation), 119 responses, deduplicated by request id. Thinking tokens are not reported separately.",
+    "total": 48157298,
+    "input_uncached": 77337,
+    "input_cache_read": 47034438,
+    "input_cache_write": 624066,
+    "output_total_incl_thinking": 421457
+  },
+  "estimated_api_price_usd": 21.27,
+  "price_basis": "Claude Opus 5.5 list prices: $4 / 1M input, $20 / 1M output, $0.20 / 1M cache read, $5 / 1M cache write (5-minute rate assumed)",
+  "follow_up_messages": [],
+  "notes": "Started as a delegated task with no parent history. The task message was prompt.md word for word with {{FOLDER}} filled in; T3 Code put one line in front: \"Act as the implementation sub-agent for this task.\" There were no follow-up messages. In its first minutes it read the installed demo-disney-world skill's SKILL.md and listed the folder names in ~/demos, ~/demos/disney-world (including the file names inside its earlier runs) and this prompt's Devin Sonnet output folder, which was being built at the same time; it opened no file from another run. It used no subagents or web search. The orbit is a +-20 degree sine swing with a 4.5% push-in. NOTES.md is the agent's report, copied unchanged except that the local folder path is replaced with <this folder>.",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-03. The run went through Devin, so this is not what was billed.",
+  "not_in_repo": "node_modules (npm i restores playwright-core 1.65.1 from package.json)"
+}

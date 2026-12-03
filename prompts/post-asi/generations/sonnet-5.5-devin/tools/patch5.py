@@ -1,0 +1,12 @@
+p='src/65_fauna.js'
+s=open(p,encoding='utf8').read()
+s=s.replace("body.position.y = 0.3 * 3 * 0 + 0; g.add(body);","body.position.y = 0.9; g.add(body);")
+s=s.replace("l.position.set((x - 18) * 0.3, 11.2 * 0.3, (z) * 0.3);","l.position.set((x - 18) * 0.3, 13 * 0.3, (z) * 0.3);")
+s=s.replace("body.castShadow = true; body.position.y = 0.9 * 0 + 3.7 * 0.3 * 0; g.add(body);","body.castShadow = true; g.add(body);")
+s=s.replace("l.position.set((x - 12) * 0.3, 11.4 * 0.3, z * 0.3);","l.position.set((x - 12) * 0.3, 13 * 0.3, z * 0.3);")
+s=s.replace("const dx = -Math.sin(a) * rx, dz = Math.cos(a) * rz, yaw = Math.atan2(dx, dz) - Math.PI / 2 * 0 + 0;","const dx = -Math.sin(a) * rx, dz = Math.cos(a) * rz;")
+s=s.replace("h.g.rotation.y = yaw - Math.PI / 2;           // model forward is +x","h.g.rotation.y = Math.atan2(-dz, dx);           // model forward is +x")
+s=s.replace("TMP.e.set(0, Math.atan2(1, 0.5) * (v > 0 ? 1 : -1) * 0.0 + (v > 0 ? 1.1 : -2.0) + 0, 0.12 * Math.sin(TAU * (6 * t / LOOP + i)), 'YXZ');","TMP.e.set(0, Math.atan2(-0.5 * (v > 0 ? 1 : -1), v > 0 ? 1 : -1), 0.12 * Math.sin(TAU * (6 * t / LOOP + i)), 'YXZ');")
+s=s.replace("const g = makeMammoth(m.sc); HERD.push","const g = makeMammoth(m.sc * 0.85); HERD.push")
+open(p,'w',encoding='utf8').write(s)
+print('ok')

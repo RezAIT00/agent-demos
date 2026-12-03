@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post-ASI Civilization - a voxel diorama</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #10183a; overflow: hidden; }
+  canvas { display: block; }
+  #gl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  #out { position: fixed; left: 0; top: 0; }
+  body.render #gl { left: 0; top: 0; transform: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<script>
+  window.addEventListener('error', e => { window.__error = String((e.error && e.error.stack) || e.message); });
+  window.addEventListener('unhandledrejection', e => { window.__error = String((e.reason && e.reason.stack) || e.reason); });
+</script>
+<script type="module">
