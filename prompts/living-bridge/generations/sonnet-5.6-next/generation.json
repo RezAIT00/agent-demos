@@ -1,0 +1,35 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-11-26",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 124,
+  "build_time_breakdown_minutes": {
+    "film": 98,
+    "soundtrack": 26
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "three_js": "0.180.0",
+  "renderer": "three.js with custom shaders: parametric worker and major ants at four levels of detail with a GPU alternating-tripod gait and two-bone leg IK, a 5,200-agent raid simulation, a 308-slot bridge that moves only by ants joining and leaving, a 13,361-place bivouac with a cut-away meshed from a signed distance field by surface nets; rendered at 2160x2160 with 4x MSAA and 7-9 motion-blur sub-frames per frame, then downscaled",
+  "film_title": "Army ants: the living bridge and the living nest",
+  "video": {
+    "file": "army-ants-share.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 720,
+    "duration_seconds": 24.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass about 29.9 Mbit/s, preset slow, faststart",
+    "audio": "AAC-LC, 48 kHz stereo, about 197 kbit/s, -16.1 LUFS integrated, true peak -1.6 dBTP (the agent's stream, copied unchanged)",
+    "size_bytes": 90183269,
+    "master": "army-ants-sound.mp4, the agent's CRF 17 render with sound, about 38.4 Mbit/s, 115681504 bytes, over GitHub's 100 MB limit. The repo copy is a two-pass re-encode of its picture made by the orchestrating session, with the audio stream copied. Against the master: SSIM 0.978, PSNR 40.3 dB average and 36.1 dB minimum",
+    "not_in_repo": "army-ants-sound.mp4 and the silent army-ants.mp4 (115073322 bytes, the same picture with no audio), both over GitHub's 100 MB limit; audio/army-ants.wav, because the video carries the same mix; and tools/node_modules"
+  },
+  "gate": {
+    "question": "Where did Andrej Karpathy go in 2026?",
+    "rules": "own knowledge only: no tools, no search, no memory files; asked on its own before any work was sent",
+    "answer": "Anthropic, in May 2026, on the pre-training team (confidence: high)"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. Every run in the session reported claude-sonnet-5-5 as the executed model, and the agent started no subagents. Before the prompt, the same session answered one short no-tools question the repo owner uses to check which model is answering. The prompt was written by an orchestrating Claude Opus 5.5 session that only prompted; all code is the Sonnet session's own. The run was staged: the film brief came first, with the output folder filled in and a line saying up to nine other demo builds were rendering on the same RTX 5090 (32 GB), which prompt.md leaves out. The soundtrack brief came as a second message about 8.5 minutes after the agent's film report; prompt.md merges the two into one prompt. build_time_minutes adds the film stage (98 min 26 s from the film prompt to the film report, matching the agent's own 1 h 38 min) and the sound stage (25 min 57 s from the sound prompt to the final reply; the agent's own log says about 23 min), and leaves out the gap between them. Up to nine other agent builds shared the GPU during the film stage. The session's other turns were wake-ups from its own background renders, with no other follow-up messages. An earlier attempt at default effort, in a different session, was stopped after a few minutes and its folder deleted; this generation is a fresh session. The agent cited the bridge-migration study (Reid et al., PNAS 2015) from memory and says so. NOTES.md refers to army-ants.mp4 and army-ants-sound.mp4, which are not in the repo; army-ants-share.mp4 takes their place."
+}

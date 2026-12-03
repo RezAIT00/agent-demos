@@ -1,0 +1,1423 @@
+{
+ "wav": {
+  "integratedLUFS": -16,
+  "loudnessRangeLU": 4.7,
+  "truePeakDBTP": -2.7,
+  "probe": {
+   "programs": [],
+   "stream_groups": [],
+   "streams": [
+    {
+     "index": 0,
+     "codec_name": "pcm_s24le",
+     "codec_type": "audio",
+     "sample_rate": "48000",
+     "channels": 2,
+     "r_frame_rate": "0/0",
+     "duration": "24.000000",
+     "bit_rate": "2304000",
+     "nb_read_packets": "282"
+    }
+   ],
+   "format": {
+    "duration": "24.000000",
+    "size": "6912044",
+    "bit_rate": "2304014"
+   }
+  },
+  "signal": {
+   "samples": 1152000,
+   "samplePeakDBFS": -2.75,
+   "clippedSamples": 0
+  }
+ },
+ "mp4": {
+  "integratedLUFS": -16.1,
+  "loudnessRangeLU": 4.7,
+  "truePeakDBTP": -1.6,
+  "probe": {
+   "programs": [],
+   "stream_groups": [],
+   "streams": [
+    {
+     "index": 0,
+     "codec_name": "h264",
+     "profile": "High",
+     "codec_type": "video",
+     "width": 1080,
+     "height": 1080,
+     "pix_fmt": "yuv420p",
+     "r_frame_rate": "30/1",
+     "start_time": "0.000000",
+     "duration": "24.000000",
+     "bit_rate": "38354802",
+     "nb_frames": "720",
+     "nb_read_packets": "720"
+    },
+    {
+     "index": 1,
+     "codec_name": "aac",
+     "profile": "LC",
+     "codec_type": "audio",
+     "sample_rate": "48000",
+     "channels": 2,
+     "r_frame_rate": "0/0",
+     "start_time": "0.000000",
+     "duration": "24.000000",
+     "bit_rate": "196785",
+     "nb_frames": "1126",
+     "nb_read_packets": "1126"
+    }
+   ],
+   "format": {
+    "duration": "24.000000",
+    "size": "115681504",
+    "bit_rate": "38560501"
+   }
+  },
+  "signal": {
+   "samples": 1152000,
+   "samplePeakDBFS": -1.74,
+   "clippedSamples": 0
+  }
+ },
+ "picture": {
+  "silentOriginalSha256": "00143a9e885d70e359531b92dc54a71eda73ba409ae9745cdca03d22ba17902c",
+  "originalVideoStreamMd5": "MD5=196bf52d63b5f83342ee5eb2439e6030",
+  "soundVideoStreamMd5": "MD5=196bf52d63b5f83342ee5eb2439e6030",
+  "videoStreamIdentical": true
+ },
+ "gaps": {
+  "windowMs": 20,
+  "checked": "0.10-23.70 s",
+  "quietestDBFS": -29.4,
+  "quietestAt": 0.42,
+  "windowsBelowMinus50": 0
+ },
+ "fades": {
+  "firstSample": 0,
+  "lastSample": 0,
+  "first10msDBFS": -48,
+  "last20msDBFS": -62.1
+ },
+ "clicks": {
+  "largestSampleStep": 0.718,
+  "at": 6.367,
+  "isolatedSpikes": 0,
+  "spikesAwayFromAnyCue": 0,
+  "examples": [],
+  "stepAtHardCut": 0.0062
+ },
+ "avSync": [
+  {
+   "atSeconds": 2,
+   "lagSamples": 0,
+   "correlation": 0.9962
+  },
+  {
+   "atSeconds": 6.4,
+   "lagSamples": 0,
+   "correlation": 0.9935
+  },
+  {
+   "atSeconds": 12,
+   "lagSamples": 0,
+   "correlation": 0.9972
+  },
+  {
+   "atSeconds": 18.1,
+   "lagSamples": 0,
+   "correlation": 0.9997
+  },
+  {
+   "atSeconds": 23.5,
+   "lagSamples": 0,
+   "correlation": 0.9998
+  }
+ ],
+ "avStartTimes": {
+  "video": 0,
+  "audio": 0
+ },
+ "alignment": {
+  "hitsOnSheet": 58,
+  "everyCueIsScheduledOnItsFrameBoundary": true,
+  "soloOnsets": {
+   "tested": 58,
+   "insideTheirOwnFrame": 58,
+   "medianOffsetMs": 0.042,
+   "latestOffsetMs": 18.21,
+   "earliestOffsetSamples": 0,
+   "over2ms": [
+    "f529 bivouac complete: the mass settles: +12.08 ms",
+    "f544 cut-away: the front wall starts to part (low rush and unzipping legs): +18.21 ms",
+    "f665 the wall starts to knit shut: +15.48 ms"
+   ],
+   "outsideFrame": [],
+   "onsets": [
+    {
+     "frame": 3,
+     "label": "cricket 2 leaps (hop 1)",
+     "onsetSample": 4802,
+     "expectedSample": 4800,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 15,
+     "label": "cricket 1 leaps (hop 1)",
+     "onsetSample": 24001,
+     "expectedSample": 24000,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 15,
+     "label": "cricket 2 lands",
+     "onsetSample": 24003,
+     "expectedSample": 24000,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 24,
+     "label": "cricket 7 leaps (hop 1)",
+     "onsetSample": 38403,
+     "expectedSample": 38400,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 27,
+     "label": "cricket 3 leaps (hop 1)",
+     "onsetSample": 43201,
+     "expectedSample": 43200,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 29,
+     "label": "cricket 1 lands",
+     "onsetSample": 46403,
+     "expectedSample": 46400,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 30,
+     "label": "cricket 2 leaps (hop 2)",
+     "onsetSample": 48002,
+     "expectedSample": 48000,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 34,
+     "label": "spider 2 bolts",
+     "onsetSample": 54402,
+     "expectedSample": 54400,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 37,
+     "label": "cricket 7 lands",
+     "onsetSample": 59202,
+     "expectedSample": 59200,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 39,
+     "label": "cricket 3 lands",
+     "onsetSample": 62401,
+     "expectedSample": 62400,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 44,
+     "label": "cricket 6 leaps (hop 1)",
+     "onsetSample": 70401,
+     "expectedSample": 70400,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 45,
+     "label": "hero major starts to open its jaws (stridulating creak)",
+     "onsetSample": 72004,
+     "expectedSample": 72000,
+     "offsetSamples": 4,
+     "offsetMs": 0.08,
+     "inItsFrame": true
+    },
+    {
+     "frame": 47,
+     "label": "cricket 1 leaps (hop 2)",
+     "onsetSample": 75201,
+     "expectedSample": 75200,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 57,
+     "label": "cricket 7 leaps (hop 2)",
+     "onsetSample": 91202,
+     "expectedSample": 91200,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 57,
+     "label": "cricket 6 lands",
+     "onsetSample": 91203,
+     "expectedSample": 91200,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 57,
+     "label": "spider 3 bolts",
+     "onsetSample": 91205,
+     "expectedSample": 91200,
+     "offsetSamples": 5,
+     "offsetMs": 0.1,
+     "inItsFrame": true
+    },
+    {
+     "frame": 59,
+     "label": "hero major: jaws wide (click)",
+     "onsetSample": 94401,
+     "expectedSample": 94400,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 64,
+     "label": "cricket 3 leaps (hop 2)",
+     "onsetSample": 102402,
+     "expectedSample": 102400,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 83,
+     "label": "cricket 3 lands",
+     "onsetSample": 132802,
+     "expectedSample": 132800,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 83,
+     "label": "cricket 6 leaps (hop 2)",
+     "onsetSample": 132801,
+     "expectedSample": 132800,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 89,
+     "label": "hero major snaps its jaws shut",
+     "onsetSample": 142401,
+     "expectedSample": 142400,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 96,
+     "label": "cricket 3 leaps (hop 3)",
+     "onsetSample": 153602,
+     "expectedSample": 153600,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 96,
+     "label": "cricket 6 lands",
+     "onsetSample": 153603,
+     "expectedSample": 153600,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 105,
+     "label": "cricket 6 leaps (hop 3)",
+     "onsetSample": 168001,
+     "expectedSample": 168000,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 122,
+     "label": "spider 3 bolts",
+     "onsetSample": 195203,
+     "expectedSample": 195200,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 150,
+     "label": "score: deep drum on the cut",
+     "onsetSample": 240003,
+     "expectedSample": 240000,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 185,
+     "label": "claws latch: first chain",
+     "onsetSample": 296000,
+     "expectedSample": 296000,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 189,
+     "label": "claws latch: first chain",
+     "onsetSample": 302400,
+     "expectedSample": 302400,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 191,
+     "label": "claws latch: first chain",
+     "onsetSample": 305600,
+     "expectedSample": 305600,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 193,
+     "label": "claws latch: first chain",
+     "onsetSample": 308800,
+     "expectedSample": 308800,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 194,
+     "label": "claws latch: first chain",
+     "onsetSample": 310400,
+     "expectedSample": 310400,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 195,
+     "label": "claws latch: first chain",
+     "onsetSample": 312000,
+     "expectedSample": 312000,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 199,
+     "label": "claws latch: first chain",
+     "onsetSample": 318400,
+     "expectedSample": 318400,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 200,
+     "label": "claws latch: first chain",
+     "onsetSample": 320000,
+     "expectedSample": 320000,
+     "offsetSamples": 0,
+     "offsetMs": 0,
+     "inItsFrame": true
+    },
+    {
+     "frame": 200,
+     "label": "first unbroken span from leaf to leaf (claws knit together)",
+     "onsetSample": 320004,
+     "expectedSample": 320000,
+     "offsetSamples": 4,
+     "offsetMs": 0.08,
+     "inItsFrame": true
+    },
+    {
+     "frame": 200,
+     "label": "score: the span closes (kalimba D + A, low drum)",
+     "onsetSample": 320004,
+     "expectedSample": 320000,
+     "offsetSamples": 4,
+     "offsetMs": 0.08,
+     "inItsFrame": true
+    },
+    {
+     "frame": 219,
+     "label": "score: first ant out onto the span (rising three notes)",
+     "onsetSample": 350403,
+     "expectedSample": 350400,
+     "offsetSamples": 3,
+     "offsetMs": 0.06,
+     "inItsFrame": true
+    },
+    {
+     "frame": 360,
+     "label": "score: dusk falls (deep drum, bamboo drone fades in)",
+     "onsetSample": 576006,
+     "expectedSample": 576000,
+     "offsetSamples": 6,
+     "offsetMs": 0.13,
+     "inItsFrame": true
+    },
+    {
+     "frame": 453,
+     "label": "strands start reaching for the forest floor (fibrous creak)",
+     "onsetSample": 724806,
+     "expectedSample": 724800,
+     "offsetSamples": 6,
+     "offsetMs": 0.13,
+     "inItsFrame": true
+    },
+    {
+     "frame": 529,
+     "label": "bivouac complete: the mass settles",
+     "onsetSample": 846980,
+     "expectedSample": 846400,
+     "offsetSamples": 580,
+     "offsetMs": 12.08,
+     "inItsFrame": true
+    },
+    {
+     "frame": 540,
+     "label": "score: the finished nest (long low boom)",
+     "onsetSample": 864016,
+     "expectedSample": 864000,
+     "offsetSamples": 16,
+     "offsetMs": 0.33,
+     "inItsFrame": true
+    },
+    {
+     "frame": 544,
+     "label": "cut-away: the front wall starts to part (low rush and unzipping legs)",
+     "onsetSample": 871274,
+     "expectedSample": 870400,
+     "offsetSamples": 874,
+     "offsetMs": 18.21,
+     "inItsFrame": true
+    },
+    {
+     "frame": 544,
+     "label": "score: rising kalimba as the wall opens",
+     "onsetSample": 870405,
+     "expectedSample": 870400,
+     "offsetSamples": 5,
+     "offsetMs": 0.1,
+     "inItsFrame": true
+    },
+    {
+     "frame": 580,
+     "label": "score: chord as the window stands open",
+     "onsetSample": 928004,
+     "expectedSample": 928000,
+     "offsetSamples": 4,
+     "offsetMs": 0.08,
+     "inItsFrame": true
+    },
+    {
+     "frame": 604,
+     "label": "a major at a gallery mouth snaps its jaws",
+     "onsetSample": 966401,
+     "expectedSample": 966400,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 606,
+     "label": "a major at a gallery mouth snaps its jaws",
+     "onsetSample": 969601,
+     "expectedSample": 969600,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 608,
+     "label": "a major at a gallery mouth snaps its jaws (door guard)",
+     "onsetSample": 972801,
+     "expectedSample": 972800,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 608,
+     "label": "a major lunges",
+     "onsetSample": 972801,
+     "expectedSample": 972800,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 621,
+     "label": "the queen: a low breath as her gaster swells",
+     "onsetSample": 993646,
+     "expectedSample": 993600,
+     "offsetSamples": 46,
+     "offsetMs": 0.96,
+     "inItsFrame": true
+    },
+    {
+     "frame": 625,
+     "label": "a major at a gallery mouth snaps its jaws",
+     "onsetSample": 1000001,
+     "expectedSample": 1000000,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 629,
+     "label": "a major at a gallery mouth snaps its jaws",
+     "onsetSample": 1006401,
+     "expectedSample": 1006400,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 640,
+     "label": "a major lunges",
+     "onsetSample": 1024002,
+     "expectedSample": 1024000,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 647,
+     "label": "a major lunges",
+     "onsetSample": 1035201,
+     "expectedSample": 1035200,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 663,
+     "label": "a major at a gallery mouth snaps its jaws",
+     "onsetSample": 1060801,
+     "expectedSample": 1060800,
+     "offsetSamples": 1,
+     "offsetMs": 0.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 665,
+     "label": "the wall starts to knit shut",
+     "onsetSample": 1064743,
+     "expectedSample": 1064000,
+     "offsetSamples": 743,
+     "offsetMs": 15.48,
+     "inItsFrame": true
+    },
+    {
+     "frame": 676,
+     "label": "the queen: a low breath as her gaster swells",
+     "onsetSample": 1081649,
+     "expectedSample": 1081600,
+     "offsetSamples": 49,
+     "offsetMs": 1.02,
+     "inItsFrame": true
+    },
+    {
+     "frame": 711,
+     "label": "sealed: the last gap closes",
+     "onsetSample": 1137602,
+     "expectedSample": 1137600,
+     "offsetSamples": 2,
+     "offsetMs": 0.04,
+     "inItsFrame": true
+    },
+    {
+     "frame": 711,
+     "label": "score: sealed (low drum and open D chord, ringing to the end)",
+     "onsetSample": 1137606,
+     "expectedSample": 1137600,
+     "offsetSamples": 6,
+     "offsetMs": 0.13,
+     "inItsFrame": true
+    }
+   ]
+  },
+  "searchAllHitsTogether": {
+   "located": 56,
+   "within2ms": 53,
+   "withinOneFrame": 53,
+   "maxAbsLagSamples": 3197,
+   "exactSample": 45,
+   "within4samples": 49,
+   "notLocated": [
+    "f544 cut-away: the front wall starts to part (low rush and unzipping legs) (r=0.069)",
+    "f676 the queen: a low breath as her gaster swells (r=0.188)"
+   ],
+   "moreThan2msOff": [
+    "f37 cricket 7 lands: 3197 samples (r=0.584)",
+    "f200 score: the span closes (kalimba D + A, low drum): 3102 samples (r=0.598)",
+    "f711 score: sealed (low drum and open D chord, ringing to the end): 3022 samples (r=0.482)"
+   ]
+  },
+  "searchInFinishedMp4": {
+   "located": 48,
+   "within2ms": 45,
+   "withinOneFrame": 47,
+   "maxAbsLagSamples": 3197,
+   "exactSample": 39,
+   "within4samples": 41,
+   "notLocated": [
+    "f24 cricket 7 leaps (hop 1) (r=0.095)",
+    "f34 spider 2 bolts (r=0.106)",
+    "f57 cricket 7 leaps (hop 2) (r=0.163)",
+    "f57 spider 3 bolts (r=0.1)",
+    "f122 spider 3 bolts (r=0.095)",
+    "f360 score: dusk falls (deep drum, bamboo drone fades in) (r=0.154)",
+    "f453 strands start reaching for the forest floor (fibrous creak) (r=0.124)",
+    "f544 cut-away: the front wall starts to part (low rush and unzipping legs) (r=0.073)",
+    "f665 the wall starts to knit shut (r=0.064)",
+    "f676 the queen: a low breath as her gaster swells (r=0.157)"
+   ],
+   "moreThan2msOff": [
+    "f37 cricket 7 lands: 3197 samples (r=0.207)",
+    "f544 score: rising kalimba as the wall opens: -659 samples (r=0.401)",
+    "f621 the queen: a low breath as her gaster swells: 756 samples (r=0.522)"
+   ]
+  },
+  "hits": [
+   {
+    "frame": 3,
+    "label": "cricket 2 leaps (hop 1)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.836
+    }
+   },
+   {
+    "frame": 15,
+    "label": "cricket 1 leaps (hop 1)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.87
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.658
+    }
+   },
+   {
+    "frame": 15,
+    "label": "cricket 2 lands",
+    "isolated": {
+     "lag": 0,
+     "r": 0.427
+    },
+    "mp4": {
+     "lag": -35,
+     "r": 0.322
+    }
+   },
+   {
+    "frame": 24,
+    "label": "cricket 7 leaps (hop 1)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.095
+    }
+   },
+   {
+    "frame": 27,
+    "label": "cricket 3 leaps (hop 1)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.542
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.335
+    }
+   },
+   {
+    "frame": 29,
+    "label": "cricket 1 lands",
+    "isolated": {
+     "lag": 0,
+     "r": 0.66
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.42
+    }
+   },
+   {
+    "frame": 30,
+    "label": "cricket 2 leaps (hop 2)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.828
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.509
+    }
+   },
+   {
+    "frame": 34,
+    "label": "spider 2 bolts",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.106
+    }
+   },
+   {
+    "frame": 37,
+    "label": "cricket 7 lands",
+    "isolated": {
+     "lag": 3197,
+     "r": 0.584
+    },
+    "mp4": {
+     "lag": 3197,
+     "r": 0.207
+    }
+   },
+   {
+    "frame": 39,
+    "label": "cricket 3 lands",
+    "isolated": {
+     "lag": 0,
+     "r": 0.903
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.286
+    }
+   },
+   {
+    "frame": 44,
+    "label": "cricket 6 leaps (hop 1)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.946
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.484
+    }
+   },
+   {
+    "frame": 45,
+    "label": "hero major starts to open its jaws (stridulating creak)",
+    "isolated": {
+     "lag": -1,
+     "r": 0.295
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.206
+    }
+   },
+   {
+    "frame": 47,
+    "label": "cricket 1 leaps (hop 2)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.94
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.492
+    }
+   },
+   {
+    "frame": 57,
+    "label": "cricket 6 lands",
+    "isolated": {
+     "lag": 0,
+     "r": 0.541
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.251
+    }
+   },
+   {
+    "frame": 57,
+    "label": "cricket 7 leaps (hop 2)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.383
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.163
+    }
+   },
+   {
+    "frame": 57,
+    "label": "spider 3 bolts",
+    "isolated": {
+     "lag": 0,
+     "r": 0.262
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.1
+    }
+   },
+   {
+    "frame": 59,
+    "label": "hero major: jaws wide (click)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.91
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.293
+    }
+   },
+   {
+    "frame": 64,
+    "label": "cricket 3 leaps (hop 2)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.462
+    }
+   },
+   {
+    "frame": 83,
+    "label": "cricket 3 lands",
+    "isolated": {
+     "lag": 0,
+     "r": 0.502
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.221
+    }
+   },
+   {
+    "frame": 83,
+    "label": "cricket 6 leaps (hop 2)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.839
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.316
+    }
+   },
+   {
+    "frame": 89,
+    "label": "hero major snaps its jaws shut",
+    "isolated": {
+     "lag": 0,
+     "r": 0.994
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.482
+    }
+   },
+   {
+    "frame": 96,
+    "label": "cricket 3 leaps (hop 3)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.774
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.317
+    }
+   },
+   {
+    "frame": 96,
+    "label": "cricket 6 lands",
+    "isolated": {
+     "lag": 0,
+     "r": 0.632
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.261
+    }
+   },
+   {
+    "frame": 105,
+    "label": "cricket 6 leaps (hop 3)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.416
+    }
+   },
+   {
+    "frame": 122,
+    "label": "spider 3 bolts",
+    "isolated": {
+     "lag": 0,
+     "r": 0.998
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.095
+    }
+   },
+   {
+    "frame": 150,
+    "label": "score: deep drum on the cut",
+    "isolated": {
+     "lag": -69,
+     "r": 0.727
+    },
+    "mp4": {
+     "lag": -69,
+     "r": 0.288
+    }
+   },
+   {
+    "frame": 185,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.992
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.685
+    }
+   },
+   {
+    "frame": 189,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.702
+    }
+   },
+   {
+    "frame": 191,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.997
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.807
+    }
+   },
+   {
+    "frame": 193,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.995
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.534
+    }
+   },
+   {
+    "frame": 194,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.994
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.848
+    }
+   },
+   {
+    "frame": 195,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.997
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.875
+    }
+   },
+   {
+    "frame": 199,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.6
+    }
+   },
+   {
+    "frame": 200,
+    "label": "claws latch: first chain",
+    "isolated": {
+     "lag": 0,
+     "r": 0.672
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.563
+    }
+   },
+   {
+    "frame": 200,
+    "label": "first unbroken span from leaf to leaf (claws knit together)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.692
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.535
+    }
+   },
+   {
+    "frame": 200,
+    "label": "score: the span closes (kalimba D + A, low drum)",
+    "isolated": {
+     "lag": 3102,
+     "r": 0.598
+    },
+    "mp4": {
+     "lag": -1,
+     "r": 0.326
+    }
+   },
+   {
+    "frame": 219,
+    "label": "score: first ant out onto the span (rising three notes)",
+    "isolated": {
+     "lag": -2,
+     "r": 0.878
+    },
+    "mp4": {
+     "lag": -1,
+     "r": 0.29
+    }
+   },
+   {
+    "frame": 360,
+    "label": "score: dusk falls (deep drum, bamboo drone fades in)",
+    "isolated": {
+     "lag": -75,
+     "r": 0.681
+    },
+    "mp4": {
+     "lag": -55,
+     "r": 0.154
+    }
+   },
+   {
+    "frame": 453,
+    "label": "strands start reaching for the forest floor (fibrous creak)",
+    "isolated": {
+     "lag": -2,
+     "r": 0.982
+    },
+    "mp4": {
+     "lag": 1415,
+     "r": 0.124
+    }
+   },
+   {
+    "frame": 529,
+    "label": "bivouac complete: the mass settles",
+    "isolated": {
+     "lag": 0,
+     "r": 0.997
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.717
+    }
+   },
+   {
+    "frame": 540,
+    "label": "score: the finished nest (long low boom)",
+    "isolated": {
+     "lag": -82,
+     "r": 0.429
+    },
+    "mp4": {
+     "lag": -82,
+     "r": 0.218
+    }
+   },
+   {
+    "frame": 544,
+    "label": "cut-away: the front wall starts to part (low rush and unzipping legs)",
+    "isolated": {
+     "lag": -1944,
+     "r": 0.069
+    },
+    "mp4": {
+     "lag": -631,
+     "r": 0.073
+    }
+   },
+   {
+    "frame": 544,
+    "label": "score: rising kalimba as the wall opens",
+    "isolated": {
+     "lag": -3,
+     "r": 0.747
+    },
+    "mp4": {
+     "lag": -659,
+     "r": 0.401
+    }
+   },
+   {
+    "frame": 580,
+    "label": "score: chord as the window stands open",
+    "isolated": {
+     "lag": 0,
+     "r": 0.655
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.533
+    }
+   },
+   {
+    "frame": 604,
+    "label": "a major at a gallery mouth snaps its jaws",
+    "isolated": {
+     "lag": 0,
+     "r": 0.563
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.465
+    }
+   },
+   {
+    "frame": 606,
+    "label": "a major at a gallery mouth snaps its jaws",
+    "isolated": {
+     "lag": 0,
+     "r": 0.613
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.555
+    }
+   },
+   {
+    "frame": 608,
+    "label": "a major at a gallery mouth snaps its jaws (door guard)",
+    "isolated": {
+     "lag": 0,
+     "r": 0.981
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.75
+    }
+   },
+   {
+    "frame": 608,
+    "label": "a major lunges",
+    "isolated": {
+     "lag": 0,
+     "r": 0.229
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.205
+    }
+   },
+   {
+    "frame": 621,
+    "label": "the queen: a low breath as her gaster swells",
+    "isolated": {
+     "lag": -60,
+     "r": 0.737
+    },
+    "mp4": {
+     "lag": 756,
+     "r": 0.522
+    }
+   },
+   {
+    "frame": 625,
+    "label": "a major at a gallery mouth snaps its jaws",
+    "isolated": {
+     "lag": 0,
+     "r": 0.905
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.53
+    }
+   },
+   {
+    "frame": 629,
+    "label": "a major at a gallery mouth snaps its jaws",
+    "isolated": {
+     "lag": 0,
+     "r": 0.981
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.828
+    }
+   },
+   {
+    "frame": 640,
+    "label": "a major lunges",
+    "isolated": {
+     "lag": 0,
+     "r": 0.993
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.307
+    }
+   },
+   {
+    "frame": 647,
+    "label": "a major lunges",
+    "isolated": {
+     "lag": 0,
+     "r": 0.997
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.332
+    }
+   },
+   {
+    "frame": 663,
+    "label": "a major at a gallery mouth snaps its jaws",
+    "isolated": {
+     "lag": 0,
+     "r": 0.996
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.509
+    }
+   },
+   {
+    "frame": 665,
+    "label": "the wall starts to knit shut",
+    "isolated": {
+     "lag": 0,
+     "r": 0.701
+    },
+    "mp4": {
+     "lag": -787,
+     "r": 0.064
+    }
+   },
+   {
+    "frame": 676,
+    "label": "the queen: a low breath as her gaster swells",
+    "isolated": {
+     "lag": -42,
+     "r": 0.188
+    },
+    "mp4": {
+     "lag": -43,
+     "r": 0.157
+    }
+   },
+   {
+    "frame": 711,
+    "label": "sealed: the last gap closes",
+    "isolated": {
+     "lag": 0,
+     "r": 0.765
+    },
+    "mp4": {
+     "lag": 0,
+     "r": 0.433
+    }
+   },
+   {
+    "frame": 711,
+    "label": "score: sealed (low drum and open D chord, ringing to the end)",
+    "isolated": {
+     "lag": 3022,
+     "r": 0.482
+    },
+    "mp4": {
+     "lag": -39,
+     "r": 0.216
+    }
+   }
+  ]
+ }
+}
