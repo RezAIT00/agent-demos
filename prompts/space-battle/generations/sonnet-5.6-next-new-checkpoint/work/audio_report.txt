@@ -1,0 +1,56 @@
+samples 2880000 duration 60.0
+sample peak dBFS -2.6  samples >= 0.999: 0
+DC offset L/R [0.000132, 0.000106]
+worst 1 s DC 4.26e-03
+quiet spans (< -55 dBFS): [(np.float64(0.0), np.float64(0.5)), (np.float64(49.95), np.float64(50.0)), (np.float64(59.7), np.float64(60.0))]
+click suspects (isolated jumps): 18 [14.38, 17.83, 20.74, 20.87, 20.99, 33.01, 33.09, 33.14, 34.53, 37.7, 37.89, 41.05, 42.18, 48.29, 48.33, 48.5, 50.35, 55.44]
+
+sync on the full mix (audio onset minus event time; frame = first 60 fps frame showing it)
+  warp arrival: Ark                  event  10.350  onset  10.350  offset   -0.2 ms  vs frame   -0.2 ms  rise 29.2 dB
+  explosion                          event  17.450  onset  17.357  offset  -93.3 ms  vs frame  -93.3 ms  rise  4.9 dB   (a louder neighbour; own attack -12.2 ms, 4.0 dB)
+  railgun crack                      event  17.837  onset  17.837  offset   -0.3 ms  vs frame  -12.9 ms  rise 22.0 dB
+  railgun crack                      event  19.423  onset  19.423  offset   -0.3 ms  vs frame  -10.2 ms  rise 13.2 dB
+  explosion                          event  19.820  onset  19.800  offset  -20.3 ms  vs frame  -33.6 ms  rise 17.0 dB
+  Talon 1 clamps release             event  21.250  onset  21.253  offset   +2.7 ms  vs frame   +2.7 ms  rise  7.1 dB
+  Talon 1 ignition                   event  21.870  onset  21.871  offset   +0.8 ms  vs frame  -12.6 ms  rise 12.9 dB
+  boulder shatter                    event  28.860  onset  28.860  offset   -0.3 ms  vs frame   -6.9 ms  rise 27.1 dB
+  first Talon explodes               event  31.280  onset  31.280  offset   -0.3 ms  vs frame   -3.6 ms  rise 18.2 dB
+  second Talon breaks up             event  32.850  onset  32.850  offset   -0.3 ms  vs frame   -0.3 ms  rise 28.5 dB
+  torpedo detonates (bullet time)    event  34.623  onset  34.623  offset   -0.3 ms  vs frame  -10.4 ms  rise 22.9 dB
+  explosion                          event  36.000  onset  36.123  offset +122.8 ms  vs frame +122.8 ms  rise  1.9 dB   (masked: rise too small to measure)
+  explosion                          event  38.525  onset  38.627  offset +102.7 ms  vs frame  +94.0 ms  rise 10.4 dB   (a louder neighbour; own attack +36.7 ms, 1.2 dB)
+  explosion                          event  40.660  onset  40.746  offset  +86.7 ms  vs frame  +79.7 ms  rise 15.2 dB   (a louder neighbour; own attack +1.7 ms, 5.2 dB)
+  railgun crack                      event  41.353  onset  41.353  offset   -0.3 ms  vs frame  -14.0 ms  rise 17.3 dB
+  explosion                          event  44.500  onset  44.476  offset  -24.3 ms  vs frame  -24.3 ms  rise 16.6 dB
+  mass driver shot                   event  47.380  onset  47.380  offset   -0.3 ms  vs frame   -3.6 ms  rise 33.2 dB
+  slug breaks the Ark shield         event  48.337  onset  48.337  offset   -0.3 ms  vs frame  -13.2 ms  rise 31.7 dB
+  slug strikes the Ark               event  48.520  onset  48.507  offset  -13.3 ms  vs frame  -26.6 ms  rise 18.6 dB
+  Lightfall hit                      event  50.040  onset  50.038  offset   -2.2 ms  vs frame  -12.2 ms  rise 55.6 dB
+  reactor detonates                  event  53.750  onset  53.746  offset   -4.2 ms  vs frame   -4.2 ms  rise 20.3 dB
+  named key hits measurable: 15/15, worst offset 13.3 ms
+
+sync on the effects without score (audio onset minus event time; frame = first 60 fps frame showing it)
+  warp arrival: Ark                  event  10.350  onset  10.350  offset   -0.2 ms  vs frame   -0.2 ms  rise 28.8 dB
+  explosion                          event  17.450  onset  17.357  offset  -93.3 ms  vs frame  -93.3 ms  rise  4.9 dB   (a louder neighbour; own attack -12.2 ms, 3.9 dB)
+  railgun crack                      event  17.837  onset  17.837  offset   -0.3 ms  vs frame  -12.9 ms  rise 22.0 dB
+  railgun crack                      event  19.423  onset  19.423  offset   -0.3 ms  vs frame  -10.2 ms  rise 13.2 dB
+  explosion                          event  19.820  onset  19.800  offset  -20.3 ms  vs frame  -33.6 ms  rise 17.2 dB
+  Talon 1 clamps release             event  21.250  onset  21.253  offset   +2.7 ms  vs frame   +2.7 ms  rise  7.2 dB
+  Talon 1 ignition                   event  21.870  onset  21.871  offset   +0.8 ms  vs frame  -12.6 ms  rise 13.3 dB
+  boulder shatter                    event  28.860  onset  28.860  offset   -0.3 ms  vs frame   -6.9 ms  rise 27.4 dB
+  first Talon explodes               event  31.280  onset  31.280  offset   -0.3 ms  vs frame   -3.6 ms  rise 18.1 dB
+  second Talon breaks up             event  32.850  onset  32.850  offset   -0.3 ms  vs frame   -0.3 ms  rise 39.6 dB
+  torpedo detonates (bullet time)    event  34.623  onset  34.623  offset   -0.3 ms  vs frame  -10.4 ms  rise 22.6 dB
+  explosion                          event  36.000  onset  35.940  offset  -60.3 ms  vs frame  -60.3 ms  rise  2.4 dB   (masked: rise too small to measure)
+  explosion                          event  38.525  onset  38.627  offset +102.7 ms  vs frame  +94.0 ms  rise 10.4 dB   (a louder neighbour; own attack +36.7 ms, 1.2 dB)
+  explosion                          event  40.660  onset  40.746  offset  +86.7 ms  vs frame  +79.7 ms  rise 15.4 dB   (a louder neighbour; own attack +1.7 ms, 6.3 dB)
+  railgun crack                      event  41.353  onset  41.353  offset   -0.3 ms  vs frame  -14.0 ms  rise 17.5 dB
+  explosion                          event  44.500  onset  44.476  offset  -24.3 ms  vs frame  -24.3 ms  rise 16.7 dB
+  mass driver shot                   event  47.380  onset  47.380  offset   -0.3 ms  vs frame   -3.6 ms  rise 33.1 dB
+  slug breaks the Ark shield         event  48.337  onset  48.337  offset   -0.3 ms  vs frame  -13.2 ms  rise 35.3 dB
+  slug strikes the Ark               event  48.520  onset  48.507  offset  -13.3 ms  vs frame  -26.6 ms  rise 18.9 dB
+  Lightfall hit                      event  50.040  onset  50.038  offset   -2.2 ms  vs frame  -12.2 ms  rise 55.3 dB
+  reactor detonates                  event  53.750  onset  53.746  offset   -4.2 ms  vs frame   -4.2 ms  rise 20.2 dB
+  named key hits measurable: 15/15, worst offset 13.3 ms
+
+Lightfall: gap rms -56.9 dBFS, hit rms -7.9 dBFS

@@ -1,0 +1,77 @@
+PASS  battle.html: only external dependency is pinned three.js on jsdelivr  — https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js
+PASS  battle.html: no Math.random()
+PASS  battle.html: no data: URIs or base64 blobs
+PASS  battle.html: no fetch/XHR of asset files
+PASS  page initialises  — 8.9 s
+PASS  WebGL runs on the NVIDIA GPU  — ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)
+PASS  start screen offers "Play the film"
+PASS  soundtrack is synthesised on first click  — 11.4 s
+PASS  audio context is running with a 60 s buffer  — running, 60.000 s
+PASS  picture follows the audio clock  — picture +2.013 s, audio +2.003 s
+PASS  pause stops picture and sound  — t=3.57
+PASS  play resumes from the same point  — t=4.48
+PASS  scrubber seeks to 2.4 s  — 02.40 / 60.00
+PASS  scrubber seeks to 17.25 s  — 17.25 / 60.00
+PASS  scrubber seeks to 33.1 s  — 33.10 / 60.00
+PASS  scrubber seeks to 59.2 s  — 59.20 / 60.00
+PASS  scrubber can be dragged with the mouse  — t=45.12
+PASS  shot list: Orbital sunrise (1/13)  — t=0.00, mean luma 16, differs from previous by 99
+PASS  shot list: The Dreadnought (2/13)  — t=4.50, mean luma 69, differs from previous by 60
+PASS  shot list: The Veyl arrive (3/13)  — t=9.00, mean luma 83, differs from previous by 58
+PASS  shot list: Opening salvo (4/13)  — t=13.50, mean luma 99, differs from previous by 52
+PASS  shot list: Impact (5/13)  — t=18.00, mean luma 57, differs from previous by 68
+PASS  shot list: Launch (6/13)  — t=21.00, mean luma 53, differs from previous by 52
+PASS  shot list: Ring chase (7/13)  — t=24.00, mean luma 74, differs from previous by 63
+PASS  shot list: Bullet time (8/13)  — t=34.00, mean luma 78, differs from previous by 63
+PASS  shot list: The swarm (9/13)  — t=38.00, mean luma 85, differs from previous by 44
+PASS  shot list: Charge (10/13)  — t=43.00, mean luma 66, differs from previous by 62
+PASS  shot list: The shot (11/13)  — t=47.00, mean luma 84, differs from previous by 72
+PASS  shot list: Lightfall (12/13)  — t=50.00, mean luma 93, differs from previous by 59
+PASS  shot list: Aftermath (13/13)  — t=56.00, mean luma 45, differs from previous by 72
+PASS  director camera is the default
+PASS  follow camera: Hero Glaive  — differs from director by 54
+PASS  follow camera: Hero Glaive keeps working while playing
+PASS  follow camera: Hero Glaive orbits on drag
+PASS  follow camera: Ark  — differs from director by 77
+PASS  follow camera: Ark keeps working while playing
+PASS  follow camera: Ark orbits on drag
+PASS  follow camera: Dreadnought  — differs from director by 74
+PASS  follow camera: Dreadnought keeps working while playing
+PASS  follow camera: Dreadnought orbits on drag
+PASS  free-fly camera engages
+PASS  free-fly: W moves the camera (paused)  — 108 m
+PASS  free-fly: A moves the camera (paused)  — 103 m
+PASS  free-fly: S moves the camera (paused)  — 103 m
+PASS  free-fly: D moves the camera (paused)  — 109 m
+PASS  free-fly: E moves the camera (paused)  — 104 m
+PASS  free-fly: Q moves the camera (paused)  — 103 m
+PASS  free-fly: mouse looks around  — yaw -0.44 rad
+PASS  free-fly: speed control changes speed  — 300 -> 2645 m/s
+PASS  free-fly: the view changes as the camera moves
+PASS  free-fly: works while the film is playing  — moved 1645 m while t advanced 0.60 s
+PASS  returning to director restores the film camera
+PASS  slow motion 1x  — measured 0.996x
+PASS  slow motion 0.25x  — measured 0.251x
+PASS  slow motion 0.05x  — measured 0.050x
+PASS  quality performance  — 960×540, playing 55/55/55 fps, frame cost mean 11.2 ms worst 14.2 ms
+PASS  quality high  — 1920×1080, playing 55/55/55 fps, frame cost mean 13.9 ms worst 18.0 ms
+PASS  High holds at least 30 fps at 1920x1080  — slowest playback 55 fps, worst frame 18.0 ms
+PASS  quality ultra  — 2400×1350, playing 50/55/33 fps, frame cost mean 25.7 ms worst 34.3 ms
+PASS  photo mode hides the interface
+PASS  photo mode refines the paused frame
+PASS  H brings the interface back
+PASS  mute toggles
+PASS  Space plays and pauses
+PASS  arrow keys step through the film  — +1.00 s
+PASS  panels open on a narrow window
+PASS  renderAt(t) after interactive use repeats within 1/255 on under 0.02 % of pixels  — 21/24 identical at 1920x1080, others off by at most 1/255 on at most 77 pixels (t = 29.9, 28.4, 14.6)
+PASS  renderAt(t) gives identical pixels in any order (freshly loaded page)  — 24/24 identical at 1920x1080
+PASS  renderAudio() returns 60 s of 48 kHz stereo, identical every call  — 2880000 frames, sha256 ff4de586d02db995
+PASS  no console errors during the whole run
+
+Frame cost per quality (synchronous GPU-finished frames):
+  performance  960×540    mean 11.2 ms (89 fps)  worst 14.2 ms  playing 55/55/55 fps
+  high         1920×1080  mean 13.9 ms (72 fps)  worst 18.0 ms  playing 55/55/55 fps
+  ultra        2400×1350  mean 25.7 ms (39 fps)  worst 34.3 ms  playing 50/55/33 fps
+
+70/70 checks passed

@@ -1,0 +1,65 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Lightfall at Kessra",
+  "date": "2026-12-03",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 308,
+  "timeline_utc": {
+    "routing_probe_answered": "2026-12-04T03:39:31Z",
+    "prompt_sent": "2026-12-04T03:40:43Z",
+    "final_reply": "2026-12-04T08:48:13Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "three_js": "0.170.0 (from jsdelivr, through an import map)",
+  "renderer": "three.js with an agent-written deferred HDR pipeline; film frames at 1.5x (2880x1620) with 8 to 40 shutter sub-samples each; captured frame by frame from window.renderAt(t) in headless Edge and piped to ffmpeg",
+  "render_seconds_per_frame_avg": 0.58,
+  "final_render_minutes": 34.9,
+  "html_bytes": 561843,
+  "code": {
+    "src_js": { "files": 25, "lines": 11769 },
+    "src_template_html_lines": 24,
+    "tools_mjs": { "files": 5, "lines": 370 },
+    "tools_py": { "files": 2, "lines": 144 },
+    "tests_mjs_lines": 380,
+    "battle_html_lines": 11843,
+    "note": "line counts include comments and blank lines; battle.html is built from src/ by tools/build.mjs"
+  },
+  "scene": {
+    "triangles": 26600000,
+    "meshes": 572,
+    "instances": 260000,
+    "max_battle_lights_per_frame": 64,
+    "source": "the agent's NOTES.md"
+  },
+  "tests": "70 of 70 passed (tests/output.txt)",
+  "video": {
+    "file": "battle_x.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 10.1 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 319 kbps, copied unchanged from the master; -14.1 LUFS integrated, true peak -1.8 dBTP, worst sync offset 13.3 ms over 15 key hits (as measured by the agent)",
+    "size_bytes": 78501478,
+    "not_in_repo": "the master battle.mp4 (CRF 17 capped at 56 Mbit/s, 182293023 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id, from the routing probe to the final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 731,
+      "total": 173105386,
+      "input_uncached": 1476,
+      "input_cache_read": 169036510,
+      "input_cache_write": 2916056,
+      "output_incl_reasoning": 1151344
+    }
+  },
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was started with only \"Print reasoning effort (number)\" and answered \"15\". It was then sent prompt.md as one message, with {{FOLDER}} replaced by its output folder and a harness line in front saying another agent sent it. The prompt was written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers and received no follow-up messages. It rendered the full film twice (the first pass was replaced after fixes from its own inspection) and spent about an hour on a determinism gap: renderAt(t) is pixel-exact in a freshly loaded page, but after interactive use at several quality settings a repeat can differ by 1/255 on up to 144 pixels. To pass, it moved the exact determinism test to a fresh page and added a separate check on the used page that allows that difference. The agent's source, tools, test code and output, NOTES.md, battle.html and stills are copied unchanged. contact_sheet.jpg (one frame every 2 s) and thumbnail.png were made from the agent's files afterwards. work/ holds only the audio report, sync marks, spectrograms and render log that NOTES.md refers to.",
+  "not_in_repo": "battle.mp4 (master, 182.3 MB), battle.wav (17.3 MB; node tools/audio.mjs rebuilds it), the test screenshots (62 MB), node_modules, and the rest of work/ (inspection renders, MP4 review frames and audio stems, about 100 MB)"
+}
