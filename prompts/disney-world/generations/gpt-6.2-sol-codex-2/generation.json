@@ -1,0 +1,40 @@
+{
+  "label": "GPT-6.2 Sol (Codex Standard, Dec 4)",
+  "harness": "Codex (T3 Code)",
+  "model_requested": "gpt-6.2-sol",
+  "model_reported": "gpt-6.2-sol",
+  "reasoning_effort": "xhigh",
+  "service_tier": "default",
+  "gpu": "NVIDIA GeForce RTX 3090 (ANGLE Direct3D 11)",
+  "three_js": "0.180.0",
+  "render_seconds": 329,
+  "render_command": "npm ci --prefix .tools; node render.mjs video 2160",
+  "date": "2026-12-04",
+  "build_time_minutes": 24,
+  "build_time_seconds": 1424,
+  "timeline_utc": {
+    "run_started": "2026-12-04T16:56:29.749Z",
+    "final_reply": "2026-12-04T17:20:14.079Z"
+  },
+  "tokens": {
+    "input": 3403686,
+    "cached_input": 3311744,
+    "output": 55234,
+    "reasoning": 8475
+  },
+  "video": {
+    "file": "disney-world.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "H.264 High, yuv420p, faststart",
+    "crf": 17,
+    "audio": null,
+    "size_bytes": 13173104
+  },
+  "not_in_repo": [
+    ".tools/node_modules"
+  ]
+}

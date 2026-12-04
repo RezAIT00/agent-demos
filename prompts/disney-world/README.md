@@ -11,6 +11,20 @@ Each generation delivers:
 
 Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty output folder.
 
+## December 4, 2026 generations
+
+The [comparison video](comparison-2026-12-04.mp4) plays all three 1080×1080 loops together and shows build times and token counts.
+
+<img src="comparison-2026-12-04.png" width="600" alt="Disney World dioramas by Gemini 4 Neon, MiniMax M4 and GPT-6.2 Sol next to their build statistics">
+
+| Generation | First frame | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [Gemini 4 Neon (Antigravity, Dec 4)](generations/gemini-4-neon-antigravity-2/) | <img src="generations/gemini-4-neon-antigravity-2/stills/frame_000_0.0s.png" width="260" alt="Gemini 4 Neon (Antigravity, Dec 4), first frame"> | Antigravity (T3 Code) | xhigh | 29m 03s | [video](generations/gemini-4-neon-antigravity-2/disney-world.mp4) · [html](generations/gemini-4-neon-antigravity-2/disney-world.html) · [notes](generations/gemini-4-neon-antigravity-2/NOTES.md) |
+| [MiniMax M4 (OpenCode Coding Plan)](generations/minimax-m4-opencode-coding-plan/) | <img src="generations/minimax-m4-opencode-coding-plan/stills/frame_0000_t0.00s.png" width="260" alt="MiniMax M4 (OpenCode Coding Plan), first frame"> | OpenCode (T3 Code, MiniMax Coding Plan) | default | 1h 26m 11s | [video](generations/minimax-m4-opencode-coding-plan/disney-world.mp4) · [html](generations/minimax-m4-opencode-coding-plan/disney-world.html) · [notes](generations/minimax-m4-opencode-coding-plan/NOTES.md) |
+| [GPT-6.2 Sol (Codex Standard, Dec 4)](generations/gpt-6.2-sol-codex-2/) | <img src="generations/gpt-6.2-sol-codex-2/stills/disney-world-00s.png" width="260" alt="GPT-6.2 Sol (Codex Standard, Dec 4), first frame"> | Codex (T3 Code) · Standard | xhigh | 23m 44s | [video](generations/gpt-6.2-sol-codex-2/disney-world.mp4) · [html](generations/gpt-6.2-sol-codex-2/disney-world.html) · [notes](generations/gpt-6.2-sol-codex-2/NOTES.md) |
+
+All three runs used the original benchmark prompt with their own output folder substituted. Build times measure elapsed time from run start to final reply, and input token totals include cached tokens.
+
 ## Side by side
 
 [`comparison.mp4`](comparison.mp4) plays the four loops in a 2×2 grid (1200×1200, 30 fps, 12 s). This is its frame at 5 s:

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Walt Disney World — voxel diorama</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #1b2340; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: .7em;
+    color: #fff3de; font: 600 15px/1.4 system-ui, "Segoe UI", sans-serif; letter-spacing: .09em;
+    background: linear-gradient(#2b4ea0, #7d78c8 45%, #f7a0b8 78%, #ffc9a0); transition: opacity .7s; }
+  #boot i { font-style: normal; font-size: 22px; }
+  #boot.done { opacity: 0; pointer-events: none; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="boot"><i>&#10022;</i><span id="bootmsg">building the island&hellip;</span></div>
+<script type="module">
