@@ -1,0 +1,30 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "date": "2026-12-03",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 166,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-03T19:21:37.950Z",
+    "final_reply": "2026-12-03T22:07:41.164Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "three_js": "0.170.0",
+  "renderer": "Procedural three.js geometry and finishes, with 48 subframes per frame. Rendered at 3840×2160 and downscaled to 1080p. Sound synthesized with OfflineAudioContext.",
+  "video": {
+    "file": "first-tick-share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 1800,
+    "duration_seconds": 60.0,
+    "codec": "H.264 High, yuv420p, BT.709, two-pass at 11.5 Mbit/s, faststart",
+    "audio": "AAC LC, 48 kHz stereo, about 260 kbit/s, copied from the master",
+    "size_bytes": 88671613,
+    "not_in_repo": "The delivered master first-tick.mp4 (143372093 bytes) exceeds GitHub's file size limit. The video here was re-encoded for publication."
+  },
+  "notes": "The repo owner supplied the checkpoint label. The harness requested and reported claude-sonnet-5-5. A coordinating session delegated the build after the agent answered '15' to 'print reasoning effort (number)'. The coordinator pointed it to the original prompt file and gave it machine notes about Windows 11, installed tools, available disk space, the non-elevated session and leaving sibling projects alone. The published prompt replaces the original output path with {{FOLDER}}. Build time is from the brief to the final reply in T3 Code. The agent's NOTES.md gives an approximate total of 2 h 48 min including renders.",
+  "not_in_repo": "Installed dependencies (restore with npm ci) and the temporary capture and review files."
+}

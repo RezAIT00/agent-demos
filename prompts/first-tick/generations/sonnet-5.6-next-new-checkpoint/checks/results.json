@@ -1,0 +1,384 @@
+{
+ "gears": [
+  {
+   "pair": "barrel drum 96 / centre pinion 12",
+   "module": 0.172,
+   "ratio": 8,
+   "ratioTheory": 8,
+   "centre": 9.288,
+   "centreTheory": 9.288,
+   "tipOverlap_mm": 0.3378,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.1274
+  },
+  {
+   "pair": "centre wheel 80 / third pinion 10",
+   "module": 0.148,
+   "ratio": 8,
+   "ratioTheory": 8,
+   "centre": 6.66,
+   "centreTheory": 6.66,
+   "tipOverlap_mm": 0.2791,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.1099
+  },
+  {
+   "pair": "third wheel 75 / tourbillon pinion 10",
+   "module": 0.16,
+   "ratio": 7.5,
+   "ratioTheory": 7.5,
+   "centre": 6.8,
+   "centreTheory": 6.8,
+   "tipOverlap_mm": 0.3018,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.1189
+  },
+  {
+   "pair": "fixed wheel 72 / escape pinion 6 (cage frame)",
+   "module": 0.13108,
+   "ratio": 12,
+   "ratioTheory": 12,
+   "centre": 5.11205,
+   "centreTheory": 5.11205,
+   "tipOverlap_mm": 0.2429,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.0974
+  },
+  {
+   "pair": "cannon pinion 12 / minute wheel 36",
+   "module": 0.125,
+   "ratio": 0.333333,
+   "ratioTheory": 0.333333,
+   "centre": 3,
+   "centreTheory": 3,
+   "tipOverlap_mm": 0.2455,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.0926
+  },
+  {
+   "pair": "minute pinion 10 / hour wheel 40",
+   "module": 0.12,
+   "ratio": 0.25,
+   "ratioTheory": 0.25,
+   "centre": 3,
+   "centreTheory": 3,
+   "tipOverlap_mm": 0.2263,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.0884
+  },
+  {
+   "pair": "minute wheel 36 / setting wheel 24",
+   "module": 0.125,
+   "ratio": 1.5,
+   "ratioTheory": 1.5,
+   "centre": 3.75,
+   "centreTheory": 3.75,
+   "tipOverlap_mm": 0.265,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.0924
+  },
+  {
+   "pair": "setting wheel 24 / intermediate 24",
+   "module": 0.125,
+   "ratio": 1,
+   "ratioTheory": 1,
+   "centre": 3,
+   "centreTheory": 3,
+   "tipOverlap_mm": 0.195,
+   "samples": 720,
+   "worstPenetration_mm": 0,
+   "controlHalfPitchOut_mm": 0.0902
+  },
+  {
+   "pair": "ratchet wheel 45 / intermediate 28",
+   "module": 0.132,
+   "ratio": 1.607143,
+   "ratioTheory": 1.607143,
+   "centre": 4.818,
+   "centreTheory": 4.818,
+   "samples": 700,
+   "worstPenetration_mm": 0
+  },
+  {
+   "pair": "intermediate 28 / crown wheel 36",
+   "module": 0.132,
+   "ratio": 0.777778,
+   "ratioTheory": 0.777778,
+   "centre": 4.224,
+   "centreTheory": 4.224,
+   "samples": 700,
+   "worstPenetration_mm": 0
+  },
+  {
+   "pair": "click / ratchet wheel",
+   "samples": 800,
+   "worstPenetration_mm": 0.0002,
+   "liftRange_deg": 6.64
+  },
+  {
+   "motionWorksRatio": 12,
+   "cage_deg_per_s": -6,
+   "centre_s_per_rev": 3600
+  }
+ ],
+ "escapement": {
+  "controlForced3deg_mm": 0.0704,
+  "samples": 2012,
+  "worstPenetration_mm": {
+   "escape teeth / entry stone": 0,
+   "escape teeth / exit stone": 0,
+   "escape teeth / fork frame": 0,
+   "impulse pin / fork notch and horns": 0,
+   "guard dart / safety roller": 0,
+   "fork / banking pins": 0.00853
+  },
+  "beats": [
+   {
+    "beat": 0,
+    "amplitude_deg": 90,
+    "unlock_ms": -14.716,
+    "impulse_ms": -6.14,
+    "drop_ms": 14.134,
+    "bank_ms": 14.736,
+    "advance_deg": 12.0011
+   },
+   {
+    "beat": 1,
+    "amplitude_deg": 93.5,
+    "unlock_ms": -14.145,
+    "impulse_ms": -3.947,
+    "drop_ms": 13.343,
+    "bank_ms": 14.163,
+    "advance_deg": 11.9989
+   },
+   {
+    "beat": 12,
+    "amplitude_deg": 270,
+    "unlock_ms": -4.849,
+    "impulse_ms": -2.223,
+    "drop_ms": 4.711,
+    "bank_ms": 4.857,
+    "advance_deg": 12.0011
+   },
+   {
+    "beat": 13,
+    "amplitude_deg": 270,
+    "unlock_ms": -4.849,
+    "impulse_ms": -2.481,
+    "drop_ms": 4.761,
+    "bank_ms": 4.857,
+    "advance_deg": 11.9989
+   },
+   {
+    "beat": 37,
+    "amplitude_deg": 270,
+    "unlock_ms": -4.849,
+    "impulse_ms": -2.481,
+    "drop_ms": 4.761,
+    "bank_ms": 4.857,
+    "advance_deg": 11.9989
+   }
+  ],
+  "rawBeatAdvance_deg": [
+   12.0011,
+   11.9989
+  ],
+  "pair_deg": 24
+ },
+ "timing": {
+  "cageRates": [
+   {
+    "film": [
+     42.583333333333336,
+     43.583333333333336
+    ],
+    "dTau": 1,
+    "cage_deg": -6,
+    "deg_per_s_of_tau": -6
+   },
+   {
+    "film": [
+     42.083333333333336,
+     45.583333333333336
+    ],
+    "dTau": 3.5,
+    "cage_deg": -21,
+    "deg_per_s_of_tau": -6
+   },
+   {
+    "film": [
+     53.083333333333336,
+     59.08333333333333
+    ],
+    "dTau": 6,
+    "cage_deg": -36,
+    "deg_per_s_of_tau": -6
+   }
+  ],
+  "beatAdvance_deg": {
+   "min": 12,
+   "max": 12,
+   "mean": 12
+  },
+  "maxBeatFrameError_40to46": 0,
+  "maxBeatFrameError_after52": 0,
+  "slowMotionEvents": {
+   "unlock": {
+    "film_s": 47.359,
+    "frame": 1421
+   },
+   "impulse": {
+    "film_s": 48.069,
+    "frame": 1442
+   },
+   "drop": {
+    "film_s": 50.242,
+    "frame": 1507
+   },
+   "bank": {
+    "film_s": 50.27,
+    "frame": 1508
+   }
+  },
+  "tauMonotonic": true,
+  "stillBefore40": true,
+  "tauRate": {
+   "at43": 1,
+   "at49": 0.003333,
+   "at56": 1
+  },
+  "windowSlow_ms": 16.26,
+  "slowTauAcross46to52_ms": 333.3,
+  "lastTickFrame": 1785
+ },
+ "seating": {
+  "screwsWithAxialHoles": 55,
+  "screwsUnseated": [],
+  "radialTappedScrews": 21,
+  "pivots": 14,
+  "pivotsUnseated": [],
+  "pivotFits": [
+   {
+    "pivot": "barrel.arbor",
+    "jewel": "jw.barrel.jewel",
+    "radialClearance_mm": 0.01,
+    "engagement_mm": 0.2
+   },
+   {
+    "pivot": "barrel.arbor",
+    "jewel": "bb.jewel.jewel",
+    "radialClearance_mm": 0.01,
+    "engagement_mm": 0.26
+   },
+   {
+    "pivot": "centre.arbor",
+    "jewel": "jw.centre.jewel",
+    "radialClearance_mm": 0.005,
+    "engagement_mm": 0.16
+   },
+   {
+    "pivot": "centre.arbor",
+    "jewel": "cb.jewel.jewel",
+    "radialClearance_mm": 0.005,
+    "engagement_mm": 0.24
+   },
+   {
+    "pivot": "third.arbor",
+    "jewel": "jw.third.jewel",
+    "radialClearance_mm": 0.005,
+    "engagement_mm": 0.2
+   },
+   {
+    "pivot": "third.arbor",
+    "jewel": "tb.jewel.jewel",
+    "radialClearance_mm": 0.005,
+    "engagement_mm": 0.24
+   },
+   {
+    "pivot": "cage.arbor",
+    "jewel": "jw.cage.jewel",
+    "radialClearance_mm": 0.005,
+    "engagement_mm": 0.2
+   },
+   {
+    "pivot": "cage.arbor",
+    "jewel": "fixed.jewel",
+    "radialClearance_mm": 0.003,
+    "engagement_mm": 0.2
+   },
+   {
+    "pivot": "escape.arbor",
+    "jewel": "escape.lower.jewel",
+    "radialClearance_mm": 0.002,
+    "engagement_mm": 0.22
+   },
+   {
+    "pivot": "escape.arbor",
+    "jewel": "cage.esccock.jewel",
+    "radialClearance_mm": 0.002,
+    "engagement_mm": 0.14
+   },
+   {
+    "pivot": "pallet.arbor",
+    "jewel": "pallet.lower.jewel",
+    "radialClearance_mm": 0.004,
+    "engagement_mm": 0.15
+   },
+   {
+    "pivot": "pallet.arbor",
+    "jewel": "cage.palcock.jewel",
+    "radialClearance_mm": 0.002,
+    "engagement_mm": 0.16
+   },
+   {
+    "pivot": "balance.staff",
+    "jewel": "balance.lower.jewel",
+    "radialClearance_mm": 0.004,
+    "engagement_mm": 0.16
+   },
+   {
+    "pivot": "balance.staff",
+    "jewel": "shock.holejewel",
+    "radialClearance_mm": 0.004,
+    "engagement_mm": 0.13
+   }
+  ]
+ },
+ "assembly": {
+  "partsWithSolids": 196,
+  "times": 4280,
+  "pointTests": 36218226,
+  "tolerance_mm": 0.012,
+  "interferences": []
+ },
+ "parts": {
+  "total": 336,
+  "unique": 336,
+  "dial and case": 153,
+  "movement": 183,
+  "appliedScaleMarkers": 115,
+  "withoutGeometry": [],
+  "screws": 78,
+  "jewels": 19,
+  "oilDroplets": 10
+ },
+ "hairspring": {
+  "minCoilGap_mm": 0.0879,
+  "atBalanceAngle_deg": -270,
+  "turns": 13
+ },
+ "motionBlur": {
+  "shutter_s": 0.01667,
+  "subFrames": 48,
+  "maxBalanceTravelInShutter_deg": 84.8,
+  "maxBalanceStepBetweenSubFrames_deg": 1.77,
+  "rimScrewPitch_deg": 20
+ }
+}
