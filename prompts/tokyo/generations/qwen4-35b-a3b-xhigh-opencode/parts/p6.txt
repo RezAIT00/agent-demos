@@ -1,0 +1,170 @@
+
+// ---------- Imperial Palace ----------
+{
+  const g=new THREE.Group(); g.position.set(2,0,-14); island.add(g);
+  // moat
+  const moat=new THREE.Mesh(new THREE.RingGeometry(12.5,16.5,40),std({color:0x35b8c8,roughness:0.2,transparent:true,opacity:0.92}));
+  moat.rotation.x=-Math.PI/2; moat.position.y=-0.5; moat.receiveShadow=true; g.add(moat);
+  // high stone walls (sloped)
+  const wallM=std({color:0x9aa0a6,roughness:0.95,flatShading:true});
+  const wall=cyl(11.5,13.5,4.5,wallM,0,1.6,0,10); g.add(wall);
+  // white keep with tiered grey roofs
+  const keep=new THREE.Group(); keep.position.y=3.6; g.add(keep);
+  keep.add(box(9,0.8,9,wallM,0,0.4,0));
+  keep.add(box(8,2.6,8,std({color:0xf2f0e8,roughness:0.85}),0,2.0,0));
+  const roofM=std({color:0x5d6a74,roughness:0.7,flatShading:true});
+  const r1=cone(7.4,2.2,roofM,0,4.3,0,4); r1.rotation.y=Math.PI/4; keep.add(r1);
+  keep.add(box(5.4,1.9,5.4,std({color:0xf2f0e8,roughness:0.85}),0,5.6,0));
+  const r2=cone(5.2,1.8,roofM,0,7.2,0,4); r2.rotation.y=Math.PI/4; keep.add(r2);
+  keep.add(box(3.6,1.5,3.6,std({color:0xf2f0e8,roughness:0.85}),0,8.3,0));
+  const r3=cone(3.6,1.5,roofM,0,9.6,0,4); r3.rotation.y=Math.PI/4; keep.add(r3);
+  for(const s of[-1,1])keep.add(box(0.3,0.8,0.3,std({color:0xd4af37,metalness:0.7}),s*2.2,9.4,0));
+  // Nijubashi double bridge (south side, over moat)
+  const br=new THREE.Group(); br.position.set(0,-0.2,14.5); g.add(br);
+  const stoneM=std({color:0xb8b2a4,roughness:0.9});
+  for(let i=0;i<=8;i++){const a=Math.PI*i/8;
+    const b=box(0.62,0.3,2.6,stoneM,Math.cos(a)*3.6,0.5+Math.sin(a)*1.1,0);
+    b.rotation.z=a-Math.PI/2; br.add(b);}
+  br.add(box(0.3,0.8,0.3,stoneM,-3.6,0.6,0)); br.add(box(0.3,0.8,0.3,stoneM,3.6,0.6,0));
+  // straight lower bridge beside it
+  br.add(box(1.6,0.25,4.4,stoneM,-5.2,0.55,0));
+  for(const s of[-1,1])br.add(box(0.14,0.5,0.14,stoneM,-5.2+s*0.7,0.9,2));
+}
+
+// ---------- Rainbow Bridge ----------
+{
+  const g=new THREE.Group(); g.position.set(-8,0,0); island.add(g);
+  const whiteM=std({color:0xf4f6f8,roughness:0.45,metalness:0.1});
+  // deck crossing the river (along Z)
+  g.add(box(3.2,0.5,22,whiteM,0,3.2,0));
+  g.add(box(3.4,0.18,22,std({color:0x3a3d42}),0,3.5,0));
+  for(const s of[-1,1]){ // approach ramps to ground
+    const ramp=box(3.2,0.4,7,whiteM,0,1.9,s*13.5); ramp.rotation.x=s*0.32; g.add(ramp);
+  }
+  // towers
+  for(const s of[-1,1]){
+    const t=box(1.0,9,1.0,whiteM,0,4.5,s*10.5); g.add(t);
+    g.add(box(1.4,0.5,1.4,whiteM,0,9.2,s*10.5));
+  }
+  // main cables (catenary-ish via segments)
+  for(const s of[-1,1]){
+    const px=s*1.5;
+    for(let i=0;i<=16;i++){
+      const u=i/16, z=-10.5+u*21;
+      const y=9.0-Math.cosh((u-0.5)*3.2)*1.9+2.2;
+      const seg=box(0.14,0.14,1.5,whiteM,px,y,z); g.add(seg);
+      if(i%2===0&&y>3.8){ // suspender rods
+        g.add(box(0.06,3.6-y+0.2,0.06,whiteM,px,(y+3.6)/2,z));
+      }
+    }
+  }
+  // railings
+  for(const s of[-1,1])g.add(box(0.1,0.5,22,whiteM,s*1.6,3.9,0));
+}
+
+// ---------- Meiji Shrine: giant wooden torii + dense forest ----------
+{
+  const g=new THREE.Group(); g.position.set(-36,0,10); g.rotation.y=0.9; island.add(g);
+  const wood=std({color:0x8a5a30,roughness:0.85});
+  const darkw=std({color:0x5c3a1e,roughness:0.85});
+  for(const s of[-1,1]){
+    const p=cyl(0.7,0.85,9.5,wood,s*4.5,4.75,0,12); p.rotation.z=-s*0.045; g.add(p);
+  }
+  // kasagi (top lintel) with slight curve via 3 segments
+  const k1=box(12.6,0.75,1.3,darkw,0,9.7,0); g.add(k1);
+  const k2=box(3.4,0.7,1.3,darkw,-6.6,9.95,0); k2.rotation.z=0.14; g.add(k2);
+  const k3=box(3.4,0.7,1.3,darkw,6.6,9.95,0); k3.rotation.z=-0.14; g.add(k3);
+  g.add(box(13.4,0.3,1.5,std({color:0x2b2b30,roughness:0.7}),0,10.2,0));
+  g.add(box(9.8,0.55,0.8,wood,0,7.8,0));           // nuki
+  g.add(box(0.5,1.5,0.5,wood,0,8.7,0));            // gakubuchi plaque
+  g.add(box(0.7,0.9,0.6,std({color:0xd4af37,metalness:0.6}),0,8.7,0.1));
+  // dense forest behind
+  const fg=new THREE.Group(); fg.position.set(-8,0,-8); g.add(fg);
+  for(let i=0;i<40;i++){
+    const tr=makeForestPine();
+    tr.position.set(R(-4.5,4.5),0,R(-4.5,4.5));
+    tr.scale.setScalar(R(0.8,1.5));
+    tr.rotation.y=R(0,TAU);
+    fg.add(tr);
+  }
+  // stone steps to torii
+  for(let i=0;i<5;i++)g.add(box(4,0.22,1.2,std({color:0xa8a294}),0,0.12+i*0.0,4.5+i*1.1));
+}
+
+// ---------- Shinkansen elevated track + train ----------
+{
+  const a=46,b=36,h=5.5;
+  const trackPts=[];
+  for(let i=0;i<160;i++){const th=i/160*TAU;trackPts.push(new THREE.Vector3(Math.cos(th)*a,h,Math.sin(th)*b));}
+  const trackCurve=new THREE.CatmullRomCurve3(trackPts,true,'catmullrom',0.5);
+  // track bed + piers
+  const bedM=std({color:0x6b7280,roughness:0.85});
+  const N=110;
+  const bedGeo=new THREE.BoxGeometry(2.6,0.5,3.2);
+  const beds=new THREE.InstancedMesh(bedGeo,bedM,N);
+  beds.castShadow=true; beds.receiveShadow=true;
+  const pierM=std({color:0x8d9298,roughness:0.9});
+  const pierGeo=new THREE.BoxGeometry(1.1,1,1.1);
+  const piers=new THREE.InstancedMesh(pierGeo,pierM,26);
+  piers.castShadow=true;
+  const dummy=new THREE.Object3D();
+  for(let i=0;i<N;i++){
+    const u=i/N;
+    const p=trackCurve.getPointAt(u), tan=trackCurve.getTangentAt(u);
+    dummy.position.copy(p).y-=0.35;
+    dummy.lookAt(p.x+tan.x,p.y-0.35,p.z+tan.z);
+    dummy.updateMatrix(); beds.setMatrixAt(i,dummy.matrix);
+  }
+  for(let i=0;i<26;i++){
+    const u=i/26;
+    const p=trackCurve.getPointAt(u);
+    dummy.position.set(p.x,h/2-0.5,p.z);
+    dummy.scale.set(1,(h+1)/1,1);
+    dummy.lookAt(p.x,h/2-0.5,p.z); dummy.rotation.set(0,dummy.rotation.y,0);
+    dummy.updateMatrix(); piers.setMatrixAt(i,dummy.matrix);
+  }
+  dummy.scale.set(1,1,1);
+  island.add(beds); island.add(piers);
+  // rails
+  const railM=std({color:0xc8ccd2,metalness:0.6,roughness:0.35});
+  const rails=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.14,3.2),railM,N*2);
+  for(let i=0;i<N;i++){
+    const u=i/N;
+    const p=trackCurve.getPointAt(u), tan=trackCurve.getTangentAt(u);
+    const nx=-tan.z, nz=tan.x;
+    for(const s of[-1,1]){
+      dummy.position.set(p.x+nx*s*0.7,p.y+0.02,p.z+nz*s*0.7);
+      dummy.lookAt(p.x+nx*s*0.7+tan.x,p.y+0.02,p.z+nz*s*0.7+tan.z);
+      dummy.updateMatrix(); rails.setMatrixAt(i*2+(s>0?1:0),dummy.matrix);
+    }
+  }
+  island.add(rails);
+  // train: 4 cars, one full lap per 12 s (seamless)
+  const trainBody=std({color:0xf5f7fa,roughness:0.25,metalness:0.15});
+  const stripeM=std({color:0x1e5bb8,roughness:0.3});
+  const train=new THREE.Group(); island.add(train);
+  const cars=[];
+  for(let i=0;i<4;i++){
+    const c=new THREE.Group();
+    const body=box(1.9,1.7,5.4,trainBody,0,1.05,0); c.add(body);
+    c.add(box(1.94,0.3,5.42,stripeM,0,0.85,0));
+    c.add(box(1.7,0.5,5.0,std({color:0x18242e,roughness:0.2}),0,1.55,0));
+    if(i===0){ // nose
+      const nose=cone(0.95,2.6,trainBody,0,1.0,-3.6,4);
+      nose.rotation.x=-Math.PI/2; nose.rotation.y=Math.PI/4; nose.scale.set(1,1,0.75);
+      c.add(nose);
+    }
+    c.add(box(2.0,0.25,5.5,std({color:0xdde2e8}),0,1.95,0));
+    train.add(c); cars.push(c);
+  }
+  anim.push(t=>{
+    for(let i=0;i<4;i++){
+      const u=(((t/T)+0.13-i*0.028)%1+1)%1;
+      const p=trackCurve.getPointAt(u), tan=trackCurve.getTangentAt(u);
+      const c=cars[i];
+      c.position.set(p.x,p.y+0.1,p.z);
+      c.lookAt(p.x+tan.x,p.y+0.1,p.z+tan.z);
+    }
+  });
+  window.__trackCurve=trackCurve;
+}

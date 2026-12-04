@@ -1,0 +1,44 @@
+{
+    "scene_stats":  {
+                        "html_lines":  345,
+                        "html_bytes":  11260
+                    },
+    "three_js":  "0.164.0",
+    "label":  "Qwen4-35B-A3B (off)",
+    "date":  "2026-12-04",
+    "timeline_local":  {
+                           "prompt_sent":  "2026-12-04T05:11:32-06:00",
+                           "paused_to_ask_render":  "2026-12-04T05:11:59-06:00",
+                           "resumed":  "2026-12-04T05:12:10-06:00",
+                           "final_reply":  "2026-12-04T05:16:05-06:00"
+                       },
+    "video":  {
+                  "file":  "paris.mp4",
+                  "width":  1280,
+                  "height":  720,
+                  "fps":  30,
+                  "frames":  420,
+                  "duration_seconds":  14,
+                  "codec":  "h264 High, yuv420p, CRF 18, faststart",
+                  "audio":  null,
+                  "size_bytes":  4542643
+              },
+    "follow_up_messages":  [
+                               "After writing paris.html in 27 s, the agent paused to ask \"Would you like me to proceed with the video rendering?\" Answered \"Yes, proceed and complete all remaining deliverables in the prompt.\" (no hints)."
+                           ],
+    "model_reported":  "Qwen4-35B-A3B-Q4_K_M (GGUF, llama.cpp with draft-mtp)",
+    "reasoning_effort":  "off",
+    "notes":  "Sequential overnight run with OpenCode variant=none (reasoning_effort=off), verbatim prompt.md, zero hints. Local paths in copied text files were replaced with \u003cthis folder\u003e.",
+    "build_time_minutes":  5,
+    "gpu":  "NVIDIA GeForce RTX 5090 (local llama-server CUDA + ANGLE D3D11 WebGL)",
+    "build_time_seconds":  273,
+    "model_requested":  "qwen4-local/qwen4-35b-a3b",
+    "not_in_repo":  "node_modules (npm install restores playwright-core from package.json)",
+    "inference":  {
+                      "turns":  38,
+                      "generated_tokens":  38376,
+                      "avg_tokens_per_second":  172,
+                      "peak_context_tokens":  55132
+                  },
+    "harness":  "OpenCode (via T3 Code), as a delegated agent"
+}

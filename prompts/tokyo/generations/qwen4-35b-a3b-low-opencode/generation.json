@@ -1,0 +1,43 @@
+{
+    "scene_stats":  {
+                        "html_lines":  2185,
+                        "html_bytes":  99370,
+                        "source_parts":  15
+                    },
+    "three_js":  "0.160.0",
+    "label":  "Qwen4-35B-A3B (low)",
+    "date":  "2026-12-04",
+    "timeline_local":  {
+                           "prompt_sent":  "2026-12-04T03:42:02-06:00",
+                           "final_reply":  "2026-12-04T04:23:22-06:00"
+                       },
+    "video":  {
+                  "file":  "tokyo.mp4",
+                  "width":  1080,
+                  "height":  1080,
+                  "fps":  30,
+                  "frames":  360,
+                  "duration_seconds":  12,
+                  "codec":  "h264 High, yuv420p, CRF 18, faststart",
+                  "audio":  null,
+                  "size_bytes":  7798871
+              },
+    "follow_up_messages":  [
+
+                           ],
+    "model_reported":  "Qwen4-35B-A3B-Q4_K_M (GGUF, llama.cpp with draft-mtp)",
+    "reasoning_effort":  "low",
+    "notes":  "Sequential overnight run with verbatim prompt.md, zero hints or intervention. Required 240 turns (including bisecting a module loading issue and fixing loop-seam periods). Local paths in copied text files were replaced with \u003cthis folder\u003e.",
+    "build_time_minutes":  41,
+    "gpu":  "NVIDIA GeForce RTX 5090 (local llama-server CUDA + ANGLE D3D11 WebGL)",
+    "build_time_seconds":  2480,
+    "model_requested":  "qwen4-local/qwen4-35b-a3b",
+    "not_in_repo":  "node_modules (npm install restores puppeteer-core from package.json) and scratch debug/bisect scripts",
+    "inference":  {
+                      "turns":  240,
+                      "generated_tokens":  169567,
+                      "avg_tokens_per_second":  137.2,
+                      "peak_context_tokens":  222909
+                  },
+    "harness":  "OpenCode (via T3 Code), as a delegated agent"
+}

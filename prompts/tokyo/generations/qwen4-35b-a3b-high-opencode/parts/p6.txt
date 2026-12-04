@@ -1,0 +1,71 @@
+﻿// ---------------------------------------------------------------- camera & loop
+const camTarget=new THREE.Vector3(0,9,0);
+function pose(t){
+  t=((t%LOOP)+LOOP)%LOOP;
+  for(const f of anims) f(t);
+  // slow orbit: 50 degrees total swing (ping-pong), light zoom-in mid-loop
+  const w=TAU*t/LOOP;
+  const az=(window.__camAz!==undefined?window.__camAz:Math.PI/2) + (25*Math.PI/180)*Math.sin(w);
+  const zoom=1-0.035*Math.pow(Math.sin(w/2),2);
+  const D=(window.__camD||215)*zoom;
+  const el=(window.__camEl!==undefined?window.__camEl:26)*Math.PI/180;
+  const tgt=window.__camT||camTarget;
+  camera.position.set(
+    tgt.x+Math.cos(az)*Math.cos(el)*D,
+    tgt.y+Math.sin(el)*D,
+    tgt.z+Math.sin(az)*Math.cos(el)*D);
+  camera.lookAt(tgt);
+  sky.position.copy(camera.position);
+  sun.target.position.copy(tgt);
+  sun.position.copy(SUN_DIR).multiplyScalar(160).add(tgt);
+}
+function resize(){
+  const w=innerWidth,h=innerHeight;
+  renderer.setSize(w,h);
+  composer.setSize(w,h);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);
+
+let lastT=0;
+for(const f of pendingFalls) addWaterfall(f.x,f.y,f.z,f.w,f.drop,f.parent);
+if(RENDER_MODE){
+  // deterministic: first pose+render happens via renderAt
+  window.renderAt=function(t){
+    pose(t);
+    composer.render();
+  };
+  window.snap=function(){ return renderer.domElement.toDataURL('image/png'); };
+  window.pixelHash=function(){
+    const c=document.createElement('canvas');
+    c.width=renderer.domElement.width; c.height=renderer.domElement.height;
+    const g=c.getContext('2d');
+    g.drawImage(renderer.domElement,0,0);
+    const d=g.getImageData(0,0,c.width,c.height).data;
+    let h=5381;
+    for(let i=0;i<d.length;i+=97){ h=((h<<5)+h+d[i])|0; }
+    return (h>>>0).toString(16)+'_'+d.length;
+  };
+  pose(0);
+  composer.render();
+  window.__three={scene,camera,composer,pose};
+  window.__setCam=function(o){
+    if(o.D)window.__camD=o.D;
+    if(o.el!==undefined)window.__camEl=o.el;
+    if(o.az!==undefined)window.__camAz=o.az;
+    window.__camT=o.t?new THREE.Vector3(o.t[0],o.t[1],o.t[2]):null;
+  };
+  window.__ready=true;
+} else {
+  const clock=new THREE.Clock();
+  renderer.setAnimationLoop(()=>{
+    lastT=clock.getElapsedTime()%LOOP;
+    pose(lastT);
+    composer.render();
+  });
+}
+resize();
+</script>
+</body>
+</html>

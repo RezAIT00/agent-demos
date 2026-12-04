@@ -1,0 +1,3 @@
+:: encode frames -> paris.mp4 (H.264 High, yuv420p, CRF 17, faststart, no audio)
+ffmpeg -y -framerate 30 -i frames/f_%04d.png -c:v libx264 -profile:v high -pix_fmt yuv420p -crf 17 -preset slow -movflags +faststart -an paris.mp4
+ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,nb_frames,duration,profile,pix_fmt -show_entries format=size -of default=noprint_wrappers=1 paris.mp4

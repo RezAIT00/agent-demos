@@ -1,0 +1,157 @@
+
+// ---------- ground ring road + river bridges ----------
+{
+  const roadM=std({color:0x42464c,roughness:0.95});
+  const N=130, a=40, b=30;
+  const roadPts=[];
+  for(let i=0;i<N;i++){const th=i/N*TAU;roadPts.push(new THREE.Vector3(Math.cos(th)*a,0.32,Math.sin(th)*b));}
+  const roadCurve=new THREE.CatmullRomCurve3(roadPts,true,'catmullrom',0.5);
+  const dummy=new THREE.Object3D();
+  const segs=new THREE.InstancedMesh(new THREE.BoxGeometry(3.2,0.22,2.6),roadM,N);
+  segs.receiveShadow=true;
+  for(let i=0;i<N;i++){
+    const p=roadCurve.getPointAt(i/N), tan=roadCurve.getTangentAt(i/N);
+    dummy.position.copy(p); dummy.lookAt(p.x+tan.x,p.y,p.z+tan.z);
+    dummy.updateMatrix(); segs.setMatrixAt(i,dummy.matrix);
+  }
+  island.add(segs);
+  // white edge lines
+  const lineM=std({color:0xe8e8e4});
+  const lines=new THREE.InstancedMesh(new THREE.BoxGeometry(0.14,0.24,2.6),lineM,N*2);
+  for(let i=0;i<N;i++){
+    const p=roadCurve.getPointAt(i/N), tan=roadCurve.getTangentAt(i/N);
+    const nx=-tan.z,nz=tan.x;
+    for(const s of[-1,1]){
+      dummy.position.set(p.x+nx*s*1.5,0.33,p.z+nz*s*1.5);
+      dummy.lookAt(p.x+nx*s*1.5+tan.x,0.33,p.z+nz*s*1.5+tan.z);
+      dummy.updateMatrix(); lines.setMatrixAt(i*2+(s>0?1:0),dummy.matrix);
+    }
+  }
+  island.add(lines);
+  // stone arch bridges where the road crosses the river (x=±40)
+  const stoneM=std({color:0xa8a294,roughness:0.9});
+  for(const s of[-1,1]){
+    const br=new THREE.Group(); br.position.set(s*40,0,0); island.add(br);
+    // deck over the channel (runs along Z)
+    br.add(box(3.4,0.3,19,stoneM,0,1.05,0));
+    for(let i=0;i<=10;i++){const ang=Math.PI*i/10;
+      const b=box(3.0,0.35,0.75,stoneM,0,0.55+Math.sin(ang)*1.0,Math.cos(ang)*4.6);
+      br.add(b);}
+    for(const zs of[-1,1]){
+      br.add(box(0.25,0.9,0.25,stoneM,-1.5,1.3,zs*4.4));
+      br.add(box(0.25,0.9,0.25,stoneM,1.5,1.3,zs*4.4));
+      br.add(box(0.15,0.5,6,stoneM,-1.6,1.4,zs*6));
+      br.add(box(0.15,0.5,6,stoneM,1.6,1.4,zs*6));
+    }
+  }
+  window.__roadCurve=roadCurve;
+}
+
+// ---------- gardens: zen, paths, koi ponds, lanterns, koinobori, vending ----------
+{
+  // raked zen gravel gardens
+  const gravelTex=canvasTex(128,128,c=>{
+    c.fillStyle='#e8e2d0';c.fillRect(0,0,128,128);
+    c.strokeStyle='rgba(170,160,135,0.4)';c.lineWidth=1.2;
+    for(let y=6;y<128;y+=9){c.beginPath();for(let x=0;x<=128;x+=4)c.lineTo(x,y+Math.sin(x*0.2+y)*1.5);c.stroke();}
+    for(const[cx,cy]of[[34,40],[92,88]]){
+      for(let r=8;r<26;r+=6){c.beginPath();c.arc(cx,cy,r,0,TAU);c.stroke();}
+    }
+  },true);
+  gravelTex.repeat.set(2,2);
+  const zenM=std({map:gravelTex,roughness:1});
+  function zenGarden(x,z,rot,s=1){
+    const g=new THREE.Group(); g.position.set(x,0.06,z); g.rotation.y=rot; g.scale.setScalar(s);
+    const p=box(12,0.12,9,zenM,0,0,0); p.receiveShadow=true; g.add(p);
+    for(const[rx,rz,rr]of[[-3,-1,1.1],[2.5,1.8,0.8],[4.5,-2,0.6]]){
+      const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(rr,0),std({color:0x7d7d84,flatShading:true,roughness:1}));
+      rock.position.set(rx,0.3,rz); rock.scale.y=0.7; rock.castShadow=true; g.add(rock);
+    }
+    // low wooden border
+    const bM=std({color:0x5c4632});
+    g.add(box(12.4,0.3,0.3,bM,0,0.12,4.6)); g.add(box(12.4,0.3,0.3,bM,0,0.12,-4.6));
+    g.add(box(0.3,0.3,9.4,bM,6.1,0.12,0)); g.add(box(0.3,0.3,9.4,bM,-6.1,0.12,0));
+    island.add(g);
+  }
+  zenGarden(-16,26,0.3); zenGarden(24,-22,-0.5,0.85); zenGarden(-40,-32,0.9,0.8);
+
+  // winding stone paths
+  const pathM=std({color:0xb8b2a0,roughness:1});
+  function stonePath(pts){
+    for(let i=0;i<pts.length-1;i++){
+      const A=pts[i],B=pts[i+1];
+      const n=Math.ceil(A.distanceTo(B)/1.4);
+      for(let k=0;k<n;k++){
+        const u=k/n;
+        const s=box(R(0.9,1.3),0.1,R(0.9,1.3),pathM,A.x+(B.x-A.x)*u+R(-0.3,0.3),0.08,A.z+(B.z-A.z)*u+R(-0.3,0.3));
+        s.rotation.y=R(0,TAU); s.receiveShadow=true; island.add(s);
+      }
+    }
+  }
+  stonePath([new THREE.Vector3(-30,12),new THREE.Vector3(-20,15),new THREE.Vector3(-8,18),new THREE.Vector3(6,20)]);
+  stonePath([new THREE.Vector3(-26,-12),new THREE.Vector3(-16,-14),new THREE.Vector3(-6,-13),new THREE.Vector3(4,-12)]);
+  stonePath([new THREE.Vector3(22,14),new THREE.Vector3(27,12),new THREE.Vector3(31,9)]);
+
+  // koi ponds with red arched bridges
+  function koiPond(x,z,s=1){
+    const g=new THREE.Group(); g.position.set(x,0,z); g.scale.setScalar(s); island.add(g);
+    const pond=cyl(4.4,4.4,0.24,std({color:0x2fb8c4,roughness:0.15,transparent:true,opacity:0.93}),0,-0.1,0,18);
+    pond.receiveShadow=true; g.add(pond);
+    for(let i=0;i<6;i++){const f=box(0.34,0.08,0.16,std({color:pick([0xff7a2a,0xffb84d,0xf2f2f2])}),R(-2.8,2.8),0.0,R(-2.8,2.8));f.rotation.y=R(0,TAU);g.add(f);}
+    for(let i=0;i<=10;i++){const a=Math.PI*i/10;
+      const b=box(0.55,0.24,1.5,std({color:0xd8342c,roughness:0.5}),Math.cos(a)*3.0,0.35+Math.sin(a)*1.35,0);
+      b.rotation.z=a-Math.PI/2; b.castShadow=true; g.add(b);}
+    for(const s2 of[-1,1])g.add(box(0.22,0.8,0.22,std({color:0xd8342c}),s2*3.0,0.5,0));
+    for(let i=0;i<5;i++){const a=Math.PI*(0.15+0.175*i);
+      g.add(box(0.09,0.55,0.09,std({color:0xd8342c}),Math.cos(a)*3.0,0.95+Math.sin(a)*0.75,0.6));
+      g.add(box(0.09,0.55,0.09,std({color:0xd8342c}),Math.cos(a)*3.0,0.95+Math.sin(a)*0.75,-0.6));}
+  }
+  koiPond(-14,10,1.0); koiPond(22,2,0.85); koiPond(-2,-28,0.9);
+
+  // stone lanterns
+  function lantern(x,z){
+    const g=new THREE.Group(); g.position.set(x,0,z); island.add(g);
+    const m=std({color:0x8d8d94,roughness:0.95});
+    g.add(box(1.1,0.4,1.1,m,0,0.2,0));
+    g.add(cyl(0.22,0.3,1.2,m,0,1.0,0,6));
+    g.add(box(0.85,0.7,0.85,std({color:0xffe9b0,emissive:0xffa63d,emissiveIntensity:1.1}),0,1.9,0));
+    g.add(cone(0.85,0.55,m,0,2.5,0,4));
+    g.add(sph(0.16,m,0,2.85,0,6,5));
+  }
+  [[-20,18],[-10,22],[26,-8],[18,-26],[-36,-24],[8,-8],[-44,2],[34,14]].forEach(([x,z])=>lantern(x,z));
+
+  // koinobori carp streamers on poles along the riverbank
+  function koinobori(x,z,baseColor){
+    const g=new THREE.Group(); g.position.set(x,0,z); island.add(g);
+    g.add(cyl(0.09,0.13,7,std({color:0x3a3d42}),0,3.5,0,6));
+    g.add(box(0.5,0.12,0.12,std({color:0x3a3d42}),0.25,6.8,0));
+    const carpCols=[baseColor,0x1e5bb8,0xe8452c,0x2e9e4f,0xf2a03d];
+    const segsN=6;
+    for(let c=0;c<carpCols.length;c++){
+      const pivot=new THREE.Group(); pivot.position.set(0.45,6.6-c*0.15,0); g.add(pivot);
+      const col=carpCols[c];
+      const scale=1-c*0.13;
+      for(let i=0;i<segsN;i++){
+        const seg=box(0.75*scale,0.5*scale,0.06,std({color:col,roughness:0.6}),0.4+i*0.72*scale,0,0);
+        pivot.add(seg);
+        anim.push(t=>{pivot.rotation.y=0.3*Math.sin(t*TAU*6/T-i*0.7-c*0.4)+0.1;});
+      }
+      pivot.add(sph(0.3*scale,std({color:col}),0.2,0,0,6,5));
+    }
+    anim.push(t=>{g.rotation.z=0.02*Math.sin(t*TAU*2/T+x);});
+  }
+  koinobori(-18,-9,0xe8352a); koinobori(14,9.5,0x1e5bb8); koinobori(36,-9,0xe8452c); koinobori(-38,9,0x2e9e4f);
+
+  // vending machines along riverbanks
+  const vendTex=canvasTex(48,80,c=>{
+    c.fillStyle='#e23a30';c.fillRect(0,0,48,80);
+    c.fillStyle='#f4f4f4';c.fillRect(5,7,38,34);
+    for(let r=0;r<3;r++)for(let k=0;k<4;k++){c.fillStyle=pick(['#ff5a4d','#ffd23e','#4dd2ff','#7dff6a']);c.fillRect(8+k*9,10+r*11,6,8);}
+    c.fillStyle='#1a1a1a';c.fillRect(9,48,30,8);
+    c.fillStyle='#ffd23e';c.fillRect(5,62,38,5);
+  });
+  for(const[x,z,ry]of[[-26,-8.5,0.2],[2,-8.6,-0.1],[28,9,0.4],[-42,-6,1.2]]){
+    const vm=box(1.3,2.1,1.0,std({map:vendTex,emissive:0xffffff,emissiveMap:vendTex,emissiveIntensity:0.55}),x,1.15,z);
+    vm.rotation.y=ry; island.add(vm);
+  }
+}

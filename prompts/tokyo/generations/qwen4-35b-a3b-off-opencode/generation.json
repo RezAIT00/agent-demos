@@ -1,0 +1,43 @@
+{
+    "scene_stats":  {
+                        "html_lines":  1490,
+                        "html_bytes":  60654,
+                        "source_parts":  8
+                    },
+    "three_js":  "0.160.0",
+    "label":  "Qwen4-35B-A3B (off)",
+    "date":  "2026-12-04",
+    "timeline_local":  {
+                           "prompt_sent":  "2026-12-04T04:45:19-06:00",
+                           "final_reply":  "2026-12-04T05:11:04-06:00"
+                       },
+    "video":  {
+                  "file":  "tokyo.mp4",
+                  "width":  1080,
+                  "height":  1080,
+                  "fps":  30,
+                  "frames":  360,
+                  "duration_seconds":  12,
+                  "codec":  "h264 High, yuv420p, CRF 17, faststart",
+                  "audio":  null,
+                  "size_bytes":  11734966
+              },
+    "follow_up_messages":  [
+
+                           ],
+    "model_reported":  "Qwen4-35B-A3B-Q4_K_M (GGUF, llama.cpp with draft-mtp)",
+    "reasoning_effort":  "off",
+    "notes":  "Sequential overnight run with OpenCode variant=none (reasoning_effort=off), verbatim prompt.md, zero hints or intervention. Local paths in copied text files were replaced with \u003cthis folder\u003e.",
+    "build_time_minutes":  26,
+    "gpu":  "NVIDIA GeForce RTX 5090 (local llama-server CUDA + ANGLE D3D11 WebGL)",
+    "build_time_seconds":  1545,
+    "model_requested":  "qwen4-local/qwen4-35b-a3b",
+    "not_in_repo":  "node_modules (npm install restores playwright-core from package.json), test.mp4, and scratch debug/review stills",
+    "inference":  {
+                      "turns":  345,
+                      "generated_tokens":  147707,
+                      "avg_tokens_per_second":  140.6,
+                      "peak_context_tokens":  221686
+                  },
+    "harness":  "OpenCode (via T3 Code), as a delegated agent"
+}

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokyo — Floating Island Diorama</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#0a1024;overflow:hidden}
+  #app{width:100%;height:100%;display:block}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ============================================================
+   Deterministic loop: everything is a pure function of t in [0,12)
+   ============================================================ */
+const T = 12;                          // loop length, seconds
+const TAU = Math.PI * 2;
+const LP = t => TAU * t / T;           // 2*pi per loop
+const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
+const lerp = (a,b,u)=>a+(b-a)*u;
+const smooth = u=>u*u*(3-2*u);
+const mod1 = x=>((x%1)+1)%1;
+let seedState = 987654321;
+function rnd(){ seedState=(seedState*16807)%2147483647; return (seedState-1)/2147483646; }
+function rr(a,b){ return a+(b-a)*rnd(); }
+function ri(a,b){ return Math.floor(rr(a,b+0.999)); }
+const hash1 = i=>{ const s=Math.sin(i*127.1+311.7)*43758.5453; return s-Math.floor(s); };
+function hash2(a,b){ const s=Math.sin(a*12.9898+b*78.233)*43758.5453; return s-Math.floor(s); }
+/* deterministic jitter from a pair of floats — safe for any (x,z) input */
+const jit = (a,b)=>{ const s=Math.sin(a*12.9898+b*78.233)*43758.5453; return s-Math.floor(s); };
+
+/* ============================================================
+   Voxel batcher: accumulates axis-aligned boxes into merged,
+   vertex-colored, flat-shaded geometry per material group.
+   ============================================================ */
+const UNIT = new THREE.BoxGeometry(1,1,1);
+const MATS = {};
+function matFor(key){
+  if (MATS[key]) return MATS[key];
+  let m;
+  if (key === 'basic') m = new THREE.MeshBasicMaterial({ vertexColors:true });
+  else if (key === 'glow') m = new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false });
+  else m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.92, metalness:0.0 });
+  MATS[key] = m;
+  return m;
+}
+class Batch {
+  constructor(){ this.groups = {}; }
+  add(key, color, x,y,z, sx,sy,sz, ry=0, rx=0, rz=0){
+    let g = this.groups[key];
+    if (!g){ g = { mat: matFor(key), geos: [] }; this.groups[key] = g; }
+    const geo = UNIT.clone();
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(x,y,z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),
+      new THREE.Vector3(sx,sy,sz));
+    geo.applyMatrix4(m);
+    const c = new THREE.Color(color);
+    const n = geo.attributes.position.count;
+    const col = new Float32Array(n*3);
+    for (let i=0;i<n;i++){ col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+    g.geos.push(geo);
+  }
+  build(parent){
+    for (const key in this.groups){
+      const g = this.groups[key];
+      if (!g.geos.length) continue;
+      const merged = mergeGeometries(g.geos, false);
+      merged.computeVertexNormals();
+      const mesh = new THREE.Mesh(merged, g.mat);
+      mesh.castShadow = key !== 'basic';
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      g.geos.forEach(x=>x.dispose());
+      delete this.groups[key];
+    }
+  }
+}
+/* simple primitives */
+function box(parent, color, x,y,z, sx,sy,sz, opts={}){
+  const g = new THREE.BoxGeometry(sx,sy,sz);
+  const m = new THREE.Mesh(g, opts.basic
+    ? new THREE.MeshBasicMaterial({ color, toneMapped: opts.tm === false })
+    : new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.9, metalness: 0 }));
+  m.position.set(x,y,z);
+  if (opts.ry) m.rotation.y = opts.ry;
+  if (opts.rx) m.rotation.x = opts.rx;
+  if (opts.rz) m.rotation.z = opts.rz;
+  m.castShadow = opts.shadow !== false;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/* ============================================================
+   Scene, renderer, camera, post
+   ============================================================ */
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.22;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xbfdcf2, 320, 900);
+
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 1500);
+
+/* gradient sky via big inverted sphere (vertex colors) */
+{
+  const g = new THREE.SphereGeometry(900, 24, 16);
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count*3);
+  const top = new THREE.Color(0x1b53c8), mid = new THREE.Color(0x6fa8e8), hor = new THREE.Color(0xd8ecf8);
+  const c = new THREE.Color();
+  for (let i=0;i<pos.count;i++){
+    const h = clamp(pos.getY(i)/900, -1, 1);
+    if (h > 0) c.copy(mid).lerp(top, Math.pow(h,0.62));
+    else c.copy(mid).lerp(hor, Math.pow(-h,0.5));
+    col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col,3));
+  const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, toneMapped:false, fog:false, depthWrite:false }));
+  scene.add(sky);
+}
+
+/* lights: warm low late-morning sun + sky/ground bounce */
+const sun = new THREE.DirectionalLight(0xffdca8, 3.1);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.camera.near = 50; sun.shadow.camera.far = 520;
+const SH = 108;
+sun.shadow.camera.left = -SH; sun.shadow.camera.right = SH;
+sun.shadow.camera.top = SH; sun.shadow.camera.bottom = -SH;
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.55;
+scene.add(sun, sun.target);
+const SUN_AZ = THREE.MathUtils.degToRad(125), SUN_EL = THREE.MathUtils.degToRad(30);
+function placeSun(dirX, dirZ){
+  const d = 300;
+  sun.position.set(Math.sin(SUN_AZ)*Math.cos(SUN_EL)*d, Math.sin(SUN_EL)*d, Math.cos(SUN_AZ)*Math.cos(SUN_EL)*d);
+  sun.target.position.set(0,0,0);
+  sun.target.updateMatrixWorld();
+}
+placeSun();
+scene.add(new THREE.HemisphereLight(0xbfdfff, 0x5f7a4e, 0.7));
+const fill = new THREE.DirectionalLight(0xa8c8ff, 0.3);
+fill.position.set(-120, 90, -160);
+scene.add(fill);
+
+/* post: subtle bloom */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth/2, innerHeight/2), 0.22, 0.55, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());

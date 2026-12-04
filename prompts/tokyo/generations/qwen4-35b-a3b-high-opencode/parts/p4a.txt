@@ -1,0 +1,221 @@
+﻿// ---------------------------------------------------------------- Skytree
+(function buildSkytree(){
+  const g=new THREE.Group();
+  const latTex=canvasTex(128,512,(gc,w,h)=>{
+    gc.fillStyle='#e8edf2'; gc.fillRect(0,0,w,h);
+    gc.strokeStyle='#8195a8'; gc.lineWidth=4;
+    for(let i=0;i<14;i++){
+      gc.beginPath(); gc.moveTo(0,i*h/14); gc.lineTo(w,i*h/14+h/7); gc.stroke();
+      gc.beginPath(); gc.moveTo(w,i*h/14); gc.lineTo(0,i*h/14+h/7); gc.stroke();
+    }
+    gc.strokeStyle='#6d8296'; gc.lineWidth=5;
+    for(let i=0;i<8;i++){ gc.beginPath(); gc.moveTo(0,i*h/8); gc.lineTo(w,i*h/8); gc.stroke(); }
+    gc.fillStyle='#4a7fb5'; gc.fillRect(0,h*0.30,w,h*0.045); gc.fillRect(0,h*0.62,w,h*0.045);
+  });
+  latTex.wrapS=latTex.wrapT=THREE.RepeatWrapping;
+  const shaftMat=new THREE.MeshStandardMaterial({map:latTex,roughness:0.55,metalness:0.15});
+  const H=58;
+  g.add(cyl(1.5,4.6,H,12,shaftMat,0,H/2,0));
+  const legM=mat(0xdde5ec,{roughness:0.6});
+  for(let i=0;i<4;i++){
+    const a=i/4*TAU+Math.PI/4;
+    const leg=cyl(0.5,1.1,9,8,legM,Math.cos(a)*3.4,4.5,Math.sin(a)*3.4);
+    leg.rotation.z=-Math.cos(a)*0.18; leg.rotation.x=Math.sin(a)*0.18;
+    g.add(leg);
+  }
+  const deckM=mat(0xf4f7fa,{roughness:0.4});
+  const glassM=new THREE.MeshStandardMaterial({color:0x6fa8d8,emissive:0x2a5f8f,emissiveIntensity:0.35,roughness:0.2,metalness:0.4});
+  function deck(y,r,h){
+    g.add(cyl(r,r*0.82,h,16,deckM,0,y,0));
+    g.add(cyl(r*1.005,r*1.005,h*0.42,16,glassM,0,y+h*0.05,0));
+    g.add(cyl(r*1.04,r*0.9,0.35,16,deckM,0,y+h/2,0));
+    // support frustum under the deck blending into the shaft
+    const shaftR=lerp(4.6,1.5,(y-h)/H);
+    g.add(cyl(shaftR*0.95,r*0.8,h*0.9,16,deckM,0,y-h*0.8,0));
+  }
+  deck(H*0.55,4.0,2.6);
+  deck(H*0.86,2.6,2.0);
+  g.add(cyl(0.12,0.5,9,6,mat(0xeef2f6,{roughness:0.4,metalness:0.3}),0,H+4.2,0));
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.4,8,8),
+    new THREE.MeshStandardMaterial({color:0xff4444,emissive:0xff2222,emissiveIntensity:2.2}));
+  beacon.position.set(0,H+8.8,0); g.add(beacon);
+  onFrame(t=>{ beacon.material.emissiveIntensity=1.2+1.4*(0.5+0.5*Math.sin(TAU*t/LOOP*4)); });
+  g.position.set(24,heightAt(24,-16),-16);
+  scene.add(g);
+})();
+
+// ---------------------------------------------------------------- Tokyo Tower
+(function buildTokyoTower(){
+  const g=new THREE.Group();
+  const red=mat(0xe8491f,{roughness:0.55});
+  const white=mat(0xf2f0ea,{roughness:0.55});
+  const H=40;
+  // solid tapered lattice-look shaft: 4-sided frustum sections, alternating red/white,
+  // with X-braces on each face
+  const segs=8;
+  for(let i=0;i<segs;i++){
+    const f0=i/segs, f1=(i+1)/segs;
+    const r0=lerp(5.0,1.05,f0), r1=lerp(5.0,1.05,f1);
+    const y0=f0*H, y1=f1*H;
+    const h=y1-y0;
+    const sec=new THREE.Mesh(new THREE.CylinderGeometry(r1*1.414,r0*1.414,h,4,1,true),i%2?red:white);
+    sec.position.y=(y0+y1)/2; sec.rotation.y=Math.PI/4;
+    sec.castShadow=sec.receiveShadow=true;
+    g.add(sec);
+    // corner columns
+    for(let c=0;c<4;c++){
+      const a=c/4*TAU+Math.PI/4;
+      const col=cyl(0.2,0.28,h,6,i%2?white:red,
+        Math.cos(a)*(r0+r1)/2*1.414,(y0+y1)/2,Math.sin(a)*(r0+r1)/2*1.414);
+      g.add(col);
+    }
+    // X braces on each of the 4 faces
+    for(let c=0;c<4;c++){
+      const a=c/4*TAU;
+      const cx=Math.cos(a)*(r0+r1)/2*1.414*0.98, cz=Math.sin(a)*(r0+r1)/2*1.414*0.98;
+      const b1=box(0.14,h*1.15,0.14,i%2?white:red,cx,(y0+y1)/2,cz,false);
+      b1.rotation.y=-a; b1.rotation.z=0.5;
+      const b2=box(0.14,h*1.15,0.14,i%2?white:red,cx,(y0+y1)/2,cz,false);
+      b2.rotation.y=-a; b2.rotation.z=-0.5;
+      g.add(b1,b2);
+      // horizontal band
+      const ring=new THREE.Mesh(new THREE.TorusGeometry((r0+r1)/2*1.414*0.99,0.12,4,4),i%2?red:white);
+      ring.rotation.x=Math.PI/2; ring.rotation.z=Math.PI/4; ring.position.y=y1;
+      g.add(ring);
+    }
+  }
+  // splayed legs
+  for(let i=0;i<4;i++){
+    const a=i/4*TAU+Math.PI/4;
+    const leg=cyl(0.5,0.9,10,8,red,Math.cos(a)*5.5,4.4,Math.sin(a)*5.5);
+    leg.rotation.z=-Math.cos(a)*0.35; leg.rotation.x=Math.sin(a)*0.35;
+    g.add(leg);
+  }
+  // two observation decks
+  function deck(y,r,h){
+    g.add(cyl(r,r*0.85,h,14,white,0,y,0));
+    g.add(cyl(r*1.01,r*1.01,h*0.45,14,new THREE.MeshStandardMaterial({color:0x8fb8d8,emissive:0x3a6a9a,emissiveIntensity:0.4,roughness:0.25}),0,y,0));
+    g.add(cyl(r*1.06,r*0.92,0.3,14,red,0,y+h/2,0));
+    g.add(cyl(r*1.06,r*0.92,0.3,14,red,0,y-h/2,0));
+  }
+  deck(H*0.42,3.4,1.9);
+  deck(H*0.82,2.1,1.5);
+  g.add(cyl(0.1,0.45,7,6,white,0,H+3.2,0));
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.35,8,8),
+    new THREE.MeshStandardMaterial({color:0xffdd44,emissive:0xffaa22,emissiveIntensity:2.0}));
+  beacon.position.set(0,H+6.8,0); g.add(beacon);
+  onFrame(t=>{ beacon.material.emissiveIntensity=1.0+1.3*(0.5+0.5*Math.sin(TAU*t/LOOP*4+1.5)); });
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  g.position.set(32,heightAt(32,17),17);
+  scene.add(g);
+})();
+
+// ---------------------------------------------------------------- SensÅ-ji complex
+function curvedRoof(w,d,h,material,y){
+  // grey tiled roof with upturned eaves: base slab + two sloped slabs + ridge + corner tips
+  const g=new THREE.Group();
+  const slab=box(w*0.96,h*0.5,d*0.96,material,0,y+h*0.1,0); g.add(slab);
+  const s1=box(w*1.06,h*0.22,d*0.62,material,0,y+h*0.5,d*0.26); s1.rotation.x=0.6; g.add(s1);
+  const s2=box(w*1.06,h*0.22,d*0.62,material,0,y+h*0.5,-d*0.26); s2.rotation.x=-0.6; g.add(s2);
+  const ridge=box(w*0.5,h*0.22,d*0.24,material,0,y+h*0.78,0); g.add(ridge);
+  for(const cx of [-w/2,w/2]) for(const cz of [-d/2,d/2]){
+    const tip=box(w*0.09,h*0.1,d*0.09,material,cx*0.98,y+h*0.52,cz*0.98);
+    tip.rotation.z=cx>0?0.5:-0.5; tip.rotation.x=cz>0?-0.3:0.3;
+    g.add(tip);
+  }
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  return g;
+}
+(function buildSensoji(){
+  const g=new THREE.Group();
+  const cx=0, cz=0;
+  const wallM=mat(0xb5342a,{roughness:0.7});
+  const roofM=mat(0x5c6c7c,{roughness:0.75});
+  const stoneM=mat(0x9a958a,{roughness:1});
+  // --- Kaminarimon gate (south entrance)
+  const k=new THREE.Group();
+  for(const px of [-2.6,2.6]) k.add(cyl(0.42,0.5,5.2,10,wallM,px,2.6,0));
+  k.add(box(7.4,0.55,1.1,roofM,0,5.3,0));
+  const kasagi=box(7.8,0.4,1.3,mat(0x2b2b30,{roughness:0.6}),0,5.75,0); k.add(kasagi);
+  k.add(box(6.4,0.42,0.9,wallM,0,4.5,0));
+  // giant red lantern hanging from the gate, swaying
+  const lanternPivot=new THREE.Group();
+  lanternPivot.position.set(0,5.0,0);
+  const lantern=sph(1.15,new THREE.MeshStandardMaterial({color:0xff3b1f,emissive:0xd42a10,emissiveIntensity:0.9,roughness:0.5}),0,-2.0,0);
+  lantern.scale.y=1.2;
+  lanternPivot.add(lantern);
+  lanternPivot.add(cyl(0.05,0.05,0.9,5,mat(0x222),0,-0.55,0));
+  const capB=cyl(0.55,0.55,0.25,10,mat(0x222),0,-0.85,0); lanternPivot.add(capB);
+  const capT=cyl(0.5,0.5,0.22,10,mat(0x222),0,-3.15,0); lanternPivot.add(capT);
+  k.add(lanternPivot);
+  onFrame(t=>{
+    lanternPivot.rotation.z=0.10*Math.sin(TAU*t/LOOP*2);
+    lanternPivot.rotation.x=0.06*Math.sin(TAU*t/LOOP*2+0.7);
+  });
+  k.position.set(0,0,10.5);
+  g.add(k);
+  // --- five-story pagoda (north-east)
+  const p=new THREE.Group();
+  let y=0;
+  for(let i=0;i<5;i++){
+    const w=lerp(4.6,3.2,i/4);
+    const bh=1.7;
+    p.add(box(w,bh,w,wallM,0,y+bh/2,0));
+    p.add(box(w*1.05,0.25,w*1.05,mat(0x8a2a20),0,y+bh*0.72,0));
+    const roof=curvedRoof(w*2.0,w*2.0,1.15,roofM,0);
+    roof.position.y=y+bh;
+    p.add(roof);
+    y+=bh+0.75;
+  }
+  p.add(cyl(0.09,0.14,2.6,6,mat(0xc9a227,{metalness:0.6,roughness:0.35}),0,y+1.3,0));
+  for(let i=0;i<5;i++){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.42-i*0.05,0.07,6,14),mat(0xc9a227,{metalness:0.6,roughness:0.35}));
+    ring.rotation.x=Math.PI/2; ring.position.y=y-3.4+i*0.55;
+    ring.castShadow=true; p.add(ring);
+  }
+  p.position.set(7.5,0,-6);
+  g.add(p);
+  // --- main hall (south-west of pagoda), big curved roof
+  const hall=new THREE.Group();
+  hall.add(box(9,3.2,6.5,mat(0x8a6a48,{roughness:0.8}),0,1.6,0));
+  hall.add(box(9.6,0.5,7.1,mat(0x5a4632),0,0.3,0));
+  const hr=curvedRoof(11,8.5,2.4,roofM,0); hr.position.y=3.2; hall.add(hr);
+  // veranda columns
+  for(let i=-4;i<=4;i+=2) hall.add(cyl(0.18,0.18,3.0,6,wallM,i,1.5,3.4));
+  hall.position.set(6,0,4);
+  g.add(hall);
+  // stone lanterns flanking approach
+  for(const sx of [-2.6,2.6]){
+    const sl=new THREE.Group();
+    sl.add(box(0.8,0.4,0.8,stoneM,0,0.2,0));
+    sl.add(cyl(0.2,0.26,1.2,6,stoneM,0,1.0,0));
+    sl.add(box(0.7,0.55,0.7,stoneM,0,1.85,0));
+    const win=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.34,0.4),
+      new THREE.MeshStandardMaterial({color:0xffe2a0,emissive:0xffb84d,emissiveIntensity:1.2}));
+    win.position.y=1.85; sl.add(win);
+    sl.add(cone(0.7,0.5,4,stoneM,0,2.35,0));
+    sl.position.set(sx,0,10.5);
+    g.add(sl);
+  }
+  // zen gravel garden east of hall
+  const zenTex=canvasTex(256,256,(gc,w,h)=>{
+    gc.fillStyle='#d8d2c2'; gc.fillRect(0,0,w,h);
+    gc.strokeStyle='rgba(150,142,124,0.8)'; gc.lineWidth=2;
+    for(let i=0;i<9;i++){ gc.beginPath(); gc.moveTo(0,14+i*26); gc.lineTo(w,14+i*26); gc.stroke(); }
+    for(const [rx,ry] of [[70,80],[180,170]]){
+      for(let r=12;r<52;r+=9){ gc.beginPath(); gc.arc(rx,ry,r,0,TAU); gc.stroke(); }
+    }
+  });
+  const zen=new THREE.Mesh(new THREE.PlaneGeometry(14,10),
+    new THREE.MeshStandardMaterial({map:zenTex,roughness:1}));
+  zen.rotation.x=-Math.PI/2; zen.position.set(12,0.42,-0.5); zen.receiveShadow=true;
+  g.add(zen);
+  for(const [rx,rz,s] of [[10,2,1.1],[14,-1,0.8],[11.5,-3.5,0.6]]){
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mat(0x77716a,{roughness:1,flatShading:true}));
+    rock.position.set(rx,0.5,rz); rock.scale.y=0.7; rock.rotation.y=rr(0,3);
+    rock.castShadow=rock.receiveShadow=true; g.add(rock);
+  }
+  g.position.set(-26,heightAt(-26,-21),-21);
+  g.rotation.y=0.35;
+  scene.add(g);
+})();

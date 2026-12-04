@@ -1,0 +1,43 @@
+{
+    "scene_stats":  {
+                        "html_lines":  1555,
+                        "html_bytes":  69681,
+                        "source_parts":  12
+                    },
+    "three_js":  "0.170.0",
+    "label":  "Qwen4-35B-A3B (xhigh)",
+    "date":  "2026-12-03",
+    "timeline_local":  {
+                           "prompt_sent":  "2026-12-03T21:40:05-06:00",
+                           "final_reply":  "2026-12-03T22:01:25-06:00"
+                       },
+    "video":  {
+                  "file":  "paris.mp4",
+                  "width":  1280,
+                  "height":  720,
+                  "fps":  30,
+                  "frames":  420,
+                  "duration_seconds":  14,
+                  "codec":  "h264 High, yuv420p, CRF 17, faststart",
+                  "audio":  null,
+                  "size_bytes":  6098794
+              },
+    "follow_up_messages":  [
+                               "Answered a mid-run confirmation prompt while the final 420-frame render was running in the background with \"Nothing, proceed (Recommended)\" (no hints)."
+                           ],
+    "model_reported":  "Qwen4-35B-A3B-Q4_K_M (GGUF, llama.cpp with draft-mtp)",
+    "reasoning_effort":  "xhigh",
+    "notes":  "Local Qwen4-35B-A3B (Q4_K_M + MTP draft model, 256K ctx) via OpenCode at reasoning_effort=xhigh, verbatim prompt.md. Local paths in copied text files were replaced with \u003cthis folder\u003e.",
+    "build_time_minutes":  21,
+    "gpu":  "NVIDIA GeForce RTX 5090 (local llama-server CUDA + ANGLE D3D11 WebGL)",
+    "build_time_seconds":  1280,
+    "model_requested":  "qwen4-local/qwen4-35b-a3b",
+    "not_in_repo":  "node_modules (npm install restores playwright-core from package.json), raw frames/ dump (420 PNGs), and scratch close-up/review stills",
+    "inference":  {
+                      "turns":  122,
+                      "generated_tokens":  158622,
+                      "avg_tokens_per_second":  135,
+                      "peak_context_tokens":  211901
+                  },
+    "harness":  "OpenCode (via T3 Code), as a delegated agent"
+}

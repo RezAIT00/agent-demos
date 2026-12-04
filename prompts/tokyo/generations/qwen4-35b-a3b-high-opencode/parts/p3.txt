@@ -1,0 +1,386 @@
+﻿// ---------------------------------------------------------------- water textures & river
+const waveTex = canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle='#1d97b8'; g.fillRect(0,0,w,h);
+  g.strokeStyle='rgba(255,255,255,0.35)'; g.lineWidth=2;
+  const r2=mulberry32(7);
+  for(let i=0;i<40;i++){
+    g.beginPath();
+    const y=r2()*h, x=r2()*w, len=20+r2()*50;
+    g.moveTo(x,y);
+    g.quadraticCurveTo(x+len/2,y-3-r2()*4,x+len,y);
+    g.stroke();
+  }
+});
+waveTex.wrapS=waveTex.wrapT=THREE.RepeatWrapping;
+
+const streakTex = canvasTex(64,256,(g,w,h)=>{
+  g.clearRect(0,0,w,h);
+  const r2=mulberry32(11);
+  for(let i=0;i<26;i++){
+    const x=r2()*w, wd=2+r2()*5, a=0.25+r2()*0.6;
+    const gr=g.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,`rgba(230,248,255,${a})`);
+    gr.addColorStop(0.7,`rgba(190,232,248,${a*0.8})`);
+    gr.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr; g.fillRect(x,0,wd,h);
+  }
+});
+streakTex.wrapS=streakTex.wrapT=THREE.RepeatWrapping;
+
+const mistTex = canvasTex(128,128,(g,w,h)=>{
+  const gr=g.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);
+  gr.addColorStop(0,'rgba(255,255,255,0.85)');
+  gr.addColorStop(0.5,'rgba(235,246,255,0.35)');
+  gr.addColorStop(1,'rgba(235,246,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,w,h);
+});
+
+const waterMat = new THREE.MeshStandardMaterial({
+  map:waveTex, color:0xbff2fc, roughness:0.15, metalness:0.05,
+  transparent:true, opacity:0.94, emissive:0x1a86a8, emissiveIntensity:0.5,
+  side:THREE.DoubleSide
+});
+const fallMat = new THREE.MeshBasicMaterial({
+  map:streakTex, transparent:true, opacity:0.9, side:THREE.DoubleSide,
+  depthWrite:false, color:0xcdf2ff
+});
+
+const riverGroup=new THREE.Group(); scene.add(riverGroup);
+// find where the river crosses the coastline on each side (shared by strip + falls)
+let riverXE=50, riverXW=-50;
+{
+  let xe=62; while(Math.hypot(xe,riverZ(xe))>coastR(Math.atan2(riverZ(xe),xe))) xe-=0.25;
+  let xw=-62; while(Math.hypot(xw,riverZ(xw))>coastR(Math.atan2(riverZ(xw),xw))) xw+=0.25;
+  riverXE=xe; riverXW=xw;
+}
+(function buildRiver(){
+  // water strip across the island, ending exactly at the rims
+  const pos=[],uv=[],idx=[];
+  const NX=90, x0=riverXW-0.4, x1=riverXE+0.4;
+  for(let i=0;i<=NX;i++){
+    const x=lerp(x0,x1,i/NX);
+    const zc=riverZ(x), w=riverW(x)+0.9;
+    pos.push(x,-0.35,zc-w, x,-0.35,zc+w);
+    uv.push(i/NX*8,0, i/NX*8,1);
+  }
+  for(let i=0;i<NX;i++){
+    const a=i*2;
+    idx.push(a,a+2,a+1, a+2,a+3,a+1);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,waterMat);
+  m.receiveShadow=true;
+  riverGroup.add(m);
+  // riverbed floor (dark) so you never see through
+  const bed=box(riverXE-riverXW+2,0.4,26,mat(0x2e4a52,{roughness:1}),(riverXE+riverXW)/2,-3.6,-2);
+  bed.receiveShadow=true; riverGroup.add(bed);
+})();
+
+// waterfalls: main two off the river ends + extra rim falls
+function addWaterfall(x,y,z,width,drop,parent){
+  const g=new THREE.Group();
+  const fall=new THREE.Mesh(new THREE.PlaneGeometry(width,drop,1,8),fallMat);
+  fall.position.set(0,-drop/2,0);
+  g.add(fall);
+  const fall2=fall.clone(); fall2.rotation.y=Math.PI/2; fall2.scale.x=0.6; g.add(fall2);
+  // mist sprites at bottom
+  const mists=[];
+  for(let i=0;i<5;i++){
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:0.5,depthWrite:false}));
+    s.position.set(rr(-width,width)*0.5,-drop+rr(0,3),rr(-1,1));
+    const sc=rr(5,9); s.scale.set(sc,sc,1);
+    s.userData={ph:rr(0,TAU),sc};
+    g.add(s); mists.push(s);
+  }
+  g.position.set(x,y,z);
+  (parent||scene).add(g);
+  onFrame(t=>{
+    fall.material.map.offset.y = -(t%1);
+    waveTex.offset.x = (t/LOOP*2)%1;
+    for(const s of mists){
+      const k=1+0.18*Math.sin(TAU*t/LOOP*3+s.userData.ph);
+      s.scale.setScalar(s.userData.sc*k);
+      s.material.opacity=0.28+0.14*Math.sin(TAU*t/LOOP*2+s.userData.ph);
+    }
+  });
+  return g;
+}
+// river pours off both edges
+{
+  addWaterfall(riverXE+0.6,-0.8,riverZ(riverXE),riverW(riverXE)*1.7,34);
+  addWaterfall(riverXW-0.6,-0.8,riverZ(riverXW),riverW(riverXW)*1.7,34);
+}
+// 4 smaller rim waterfalls
+[[0.6,3.2,20],[2.2,2.6,16],[3.6,3.0,22],[5.3,2.2,14]].forEach(([th,w,drop])=>{
+  const R=coastR(th)-0.5;
+  const x=Math.cos(th)*R, z=Math.sin(th)*R;
+  if(inRiver(x,z,4)) return;
+  const gy=heightAt(Math.cos(th)*R*0.96, Math.sin(th)*R*0.96);
+  addWaterfall(x,gy+0.2,z,w,drop);
+});
+
+// ---------------------------------------------------------------- boats
+function makeBoat(len){
+  const g=new THREE.Group();
+  const wood=mat(0x6b4a34,{roughness:0.85});
+  g.add(box(len,0.5,len*0.34,wood,0,0,0));
+  g.add(box(len*0.9,0.16,len*0.3,mat(0x8a6a48),0,0.55,0));
+  // canopy
+  g.add(box(len*0.5,0.5,len*0.36,mat(0x3d4a55,{roughness:0.8}),0,0.85,0));
+  // red lanterns
+  for(const sx of [-len*0.42,len*0.42]){
+    const l=sph(0.16,new THREE.MeshStandardMaterial({color:0xff5a3c,emissive:0xff3a1a,emissiveIntensity:1.4}),sx,0.75,0);
+    l.scale.y=1.25; g.add(l);
+  }
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);
+  return g;
+}
+const boats=[];
+for(let i=0;i<3;i++){
+  const b=makeBoat(3.2);
+  boats.push({g:b,ph:i*2.1,amp:rr(24,34),speed:i===1?2:1});
+}
+onFrame(t=>{
+  for(const b of boats){
+    const ph=TAU*t/LOOP*b.speed+b.ph;
+    b.g.position.set(b.amp*Math.sin(ph), -0.55+0.1*Math.sin(TAU*t/LOOP*4+b.ph), riverZ(b.amp*Math.sin(ph))+rr(0,0));
+    b.g.position.z = riverZ(b.g.position.x)+ (b.ph%2?1.5:-1.5);
+    b.g.rotation.y = Math.cos(ph)>0?0:Math.PI;
+    b.g.rotation.z = 0.04*Math.sin(TAU*t/LOOP*3+b.ph);
+  }
+});
+
+// ---------------------------------------------------------------- roads
+const roadM=mat(0x3a3a42,{roughness:0.95});
+(function buildRoads(){
+  // ring road
+  const ring=new THREE.Mesh(new THREE.RingGeometry(28.6,31.6,96),roadM);
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.36; ring.receiveShadow=true;
+  // conform-ish: hide dips by keeping y above terrain; terrain max ~3.2 â€” raise slightly
+  ring.position.y=0.42;
+  scene.add(ring);
+  // support pillars under the ring road
+  const pilM=mat(0x7d786c,{roughness:1});
+  for(let i=0;i<28;i++){
+    const a=i/28*TAU;
+    const x=Math.cos(a)*30, z=Math.sin(a)*30;
+    if(inRiver(x,z,1)) continue;
+    const gy=heightAt(x,z);
+    const p=box(0.8,1.6,0.8,pilM,x,gy+0.5,z);
+    p.castShadow=true; scene.add(p);
+  }
+  // radial connector to Shibuya
+  const shibRoad=box(4.5,0.1,26,roadM,-14,0.42,21,false);
+  shibRoad.receiveShadow=true; scene.add(shibRoad);
+  const shibRoad2=box(26,0.1,4.5,roadM,-14,0.42,21,false);
+  shibRoad2.receiveShadow=true; scene.add(shibRoad2);
+})();
+
+// ---------------------------------------------------------------- Shibuya scramble
+const shibuya={crowds:[],cars:[]};
+(function buildShibuya(){
+  const cx=-14, cz=21;
+  // zebra + diagonal stripes (thin white boxes on road)
+  const stripeM=mat(0xe8e8ee,{roughness:0.8});
+  for(let i=0;i<7;i++){
+    const o=(i-3)*0.62;
+    const s1=box(0.4,0.04,4.2,stripeM,cx+o*1.0,0.5,cz-3.2,false); scene.add(s1);
+    const s2=box(4.2,0.04,0.4,stripeM,cx-3.2,0.5,cz+o,false); scene.add(s2);
+    const s3=box(0.4,0.04,4.2,stripeM,cx+o*1.0,0.5,cz+3.2,false); scene.add(s3);
+    const s4=box(4.2,0.04,0.4,stripeM,cx+3.2,0.5,cz+o,false); scene.add(s4);
+  }
+  // diagonal scramble stripes
+  for(const [dx,dz,rot] of [[-2.4,-2.4,Math.PI/4],[2.4,2.4,Math.PI/4],[-2.4,2.4,-Math.PI/4],[2.4,-2.4,-Math.PI/4]]){
+    for(let i=0;i<5;i++){
+      const s=box(0.32,0.04,2.6,stripeM,cx+dx+i*0.55*Math.sign(dz),0.5,cz+dz-i*0.55*Math.sign(dx),false);
+      s.rotation.y=rot; scene.add(s);
+    }
+  }
+  // corner buildings with billboards
+  const bTex=(hue)=>canvasTex(256,256,(g,w,h)=>{
+    g.fillStyle='#141824'; g.fillRect(0,0,w,h);
+    const r2=mulberry32(hue*99+1);
+    // window grid
+    for(let y=0;y<8;y++)for(let x=0;x<6;x++){
+      if(r2()<0.55){g.fillStyle=`rgba(${180+r2()*75},${200+r2()*55},${230},0.9)`;g.fillRect(10+x*40,10+y*30,30,20);}
+    }
+    // big billboard panels
+    g.fillStyle=`hsl(${hue},90%,55%)`; g.fillRect(8,8,240,60);
+    g.fillStyle=`hsl(${(hue+140)%360},95%,60%)`; g.fillRect(8,190,110,58);
+    g.fillStyle='#fff'; g.font='bold 34px sans-serif';
+    g.fillText(' TOKYO ',20,50); g.fillText('24h',24,228);
+    g.fillStyle=`hsl(${(hue+60)%360},80%,50%)`; g.fillRect(140,190,108,58);
+  });
+  const corners=[[-8.5,-8.5,0],[8.5,-8.5,1],[-8.5,8.5,2],[9,8,3]];
+  corners.forEach(([ox,oz,hue],i)=>{
+    const hgt=[13,17,11,15][i];
+    const b=box(6.5,hgt,6.5,mat(0x5a6478,{roughness:0.7}),cx+ox,hgt/2+0.4,cz+oz);
+    scene.add(b);
+    const t=bTex(hue*77+30);
+    const faceM=new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.62});
+    // billboard screens on all four sides
+    for(let s=0;s<4;s++){
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(5.8,hgt*0.8),faceM);
+      face.position.set(cx+ox,hgt*0.55,cz+oz);
+      face.rotation.y=s*Math.PI/2;
+      face.translateZ(3.3);
+      scene.add(face);
+    }
+  });
+  // traffic light posts
+  for(const [ox,oz] of [[-4.6,-4.6],[4.6,-4.6],[-4.6,4.6],[4.6,4.6]]){
+    const p=cyl(0.09,0.09,3.4,6,mat(0x333),cx+ox,2.1,cz+oz); scene.add(p);
+    const head=box(0.34,0.8,0.34,mat(0x222),cx+ox,3.7,cz+oz); scene.add(head);
+    const lampW=new THREE.MeshStandardMaterial({color:0x66ff88,emissive:0x33ff66,emissiveIntensity:1.5});
+    const lampR=new THREE.MeshStandardMaterial({color:0xff5544,emissive:0xff2211,emissiveIntensity:1.5});
+    const lw=box(0.2,0.2,0.2,lampW,cx+ox,3.85,cz+oz+0.19); scene.add(lw);
+    const lr=box(0.2,0.2,0.2,lampR,cx+ox,3.55,cz+oz+0.19); scene.add(lr);
+    shibuya.lampW=lampW; shibuya.lampR=lampR;
+    shibuya['lw'+ox+oz]=lw.material; shibuya['lr'+ox+oz]=lr.material;
+  }
+  // crowd: instanced tiny people crossing diagonally
+  const N=140;
+  const bodyG=new THREE.BoxGeometry(0.34,0.62,0.24);
+  const headG=new THREE.SphereGeometry(0.14,6,5);
+  const crowdMat=new THREE.MeshStandardMaterial({roughness:0.8});
+  const bodies=new THREE.InstancedMesh(bodyG,crowdMat,N);
+  const heads=new THREE.InstancedMesh(headG,mat(0xf0c8a0,{roughness:0.7}),N);
+  bodies.castShadow=true; heads.castShadow=true;
+  bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const palette=[0xe74c3c,0x3498db,0xf1c40f,0x9b59b6,0x1abc9c,0xe67e22,0xecf0f1,0x2c3e50,0xff7eb3];
+  const people=[];
+  for(let i=0;i<N;i++){
+    bodies.setColorAt(i,new THREE.Color(pick(palette)));
+    // diagonal path: from corner A to opposite corner B
+    const corner=pick([[-1,-1],[1,-1],[-1,1],[1,1]]);
+    people.push({corner, ph:rr(0,1), speed:pick([1,1,2]), lane:rr(-1.6,1.6), perp:pick([0,1])});
+  }
+  scene.add(bodies,heads);
+  shibuya.bodies=bodies; shibuya.heads=heads; shibuya.people=people;
+  // cars: black taxis + buses crossing when lights change
+  const carDefs=[
+    {len:1.5,col:0x141414,n:6,roof:0xf5c518},  // taxis
+    {len:2.6,col:0xf2f2f2,n:2,roof:0x2a7de1},  // buses
+  ];
+  const cars=[];
+  carDefs.forEach(def=>{
+    for(let i=0;i<def.n;i++){
+      const g=new THREE.Group();
+      g.add(box(def.len,0.5,0.8,mat(def.col,{roughness:0.4,metalness:0.3}),0,0.45,0));
+      g.add(box(def.len*0.55,0.35,0.72,mat(def.roof,{roughness:0.4}),0,0.85,0));
+      g.traverse(o=>{if(o.isMesh){o.castShadow=true;}});
+      scene.add(g);
+      cars.push({g,axis:i%2,ph:i/def.n,lane:(i%2?1.4:-1.4)* (def.len>2?0:1)});
+    }
+  });
+  shibuya.cars=cars;
+})();
+
+onFrame(t=>{
+  // light cycle: 6 s period â€” walk 3 s, cars 3 s
+  const cyc=(t%6)/6;
+  const walking = cyc<0.5;
+  const wx = smooth(Math.min(cyc,0.5)/0.06)*smooth(Math.min(0.5-cyc,0.06)/0.06);
+  // crowd advance during walk phase, hold during car phase
+  const walkT = cyc<0.5 ? cyc/0.5 : 1;
+  const cx=-14, cz=21;
+  const m=new THREE.Matrix4(), q=new THREE.Quaternion(), sc=new THREE.Vector3(1,1,1), p=new THREE.Vector3();
+  const {bodies,heads,people,cars}=shibuya;
+  const hide=new THREE.Matrix4().makeScale(0,0,0);
+  for(let i=0;i<people.length;i++){
+    const pp=people[i];
+    let x,z,y=0.75,visible=true;
+    if(pp.perp===0){
+      // cross N-S and E-W alternately by corner
+      const prog = walking? smooth(walkT)*1.0 : (cyc<0.62? 1: smooth((cyc-0.62)/0.38));
+      const t2=walking?prog:1-prog*0; // hold at far side, then teleport-free reset via scale
+      const dirx=pp.corner[0], dirz=pp.corner[1];
+      // diagonal path from (dirx*-5,dirz*-5) to (dirx*5,dirz*5)
+      const f=walking? smooth(walkT) : 1;
+      const fade=walking?1:smooth(1-(cyc-0.5)/0.1);
+      x=cx+lerp(-dirx*5.5,dirx*5.5,f)+pp.lane*dirz*0.4;
+      z=cz+lerp(-dirz*5.5,dirz*5.5,f)-pp.lane*dirx*0.4;
+      y=0.75+0.06*Math.abs(Math.sin(TAU*t*4+pp.ph*9));
+      if(!walking){ // sink away during car phase
+        y-= (1-smooth((cyc-0.5)/0.12))*1.4;
+        visible = cyc<0.88;
+      }
+    } else {
+      visible=false; x=0;z=0;y=-99;
+    }
+    if(!visible){bodies.setMatrixAt(i,hide);heads.setMatrixAt(i,hide);continue;}
+    p.set(x,y,z);
+    m.compose(p,q,sc); bodies.setMatrixAt(i,m);
+    p.y=y+0.44; m.compose(p,q,sc); heads.setMatrixAt(i,m);
+  }
+  bodies.instanceMatrix.needsUpdate=true; heads.instanceMatrix.needsUpdate=true;
+  // cars cross along the two roads during car phase
+  for(const c of cars){
+    const prog= walking? -0.2 : smooth((cyc-0.5)/0.5);
+    let x,z,rot;
+    if(c.axis===0){ // along X road
+      x=cx+lerp(-14,14,prog); z=cz+c.lane*0.9; rot=0;
+      if(walking){c.g.position.set(0,-99,0);continue;}
+    } else {
+      z=cz+lerp(-14,14,prog); x=cx-c.lane*0.9-1.2; rot=Math.PI/2;
+      if(walking){c.g.position.set(0,-99,0);continue;}
+    }
+    c.g.position.set(x,0.5,z); c.g.rotation.y=rot;
+  }
+  // lamps
+  for(const k in shibuya){
+    if(k.startsWith('lw')) shibuya[k].emissiveIntensity=walking?1.8:0.1;
+    if(k.startsWith('lr')) shibuya[k].emissiveIntensity=walking?0.1:1.8;
+  }
+});
+
+// ---------------------------------------------------------------- ring road traffic + cyclists
+(function ringTraffic(){
+  const cars=[];
+  const defs=[{n:7,col:0x141414,roof:0xf5c518,len:1.4},{n:2,col:0xf2f2f2,roof:0x2a7de1,len:2.4}];
+  defs.forEach((d,di)=>{
+    for(let i=0;i<d.n;i++){
+      const g=new THREE.Group();
+      g.add(box(d.len,0.48,0.78,mat(d.col,{roughness:0.35,metalness:0.3}),0,0.42,0));
+      g.add(box(d.len*0.55,0.34,0.7,mat(d.roof,{roughness:0.4}),0,0.8,0));
+      g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+      scene.add(g);
+      cars.push({g,ph:i/d.n*(di?0.5:1)+di*0.13,dir:1,lane:di?1.1:-1.1});
+    }
+  });
+  onFrame(t=>{
+    for(const c of cars){
+      const a=TAU*(t/LOOP*c.dir*1)+c.ph*TAU;
+      const R=30+c.lane;
+      c.g.position.set(Math.cos(a)*R,0.45,Math.sin(a)*R);
+      c.g.rotation.y=-a-Math.PI/2*Math.sign(c.dir);
+    }
+  });
+  // cyclists
+  const bikes=[];
+  for(let i=0;i<6;i++){
+    const g=new THREE.Group();
+    const w1=new THREE.Mesh(new THREE.TorusGeometry(0.22,0.05,6,12),mat(0x222));
+    w1.position.set(-0.25,0.22,0); g.add(w1);
+    const w2=w1.clone(); w2.position.x=0.25; g.add(w2);
+    g.add(box(0.55,0.06,0.06,mat(0xc0392b),0,0.42,0));
+    const rider=box(0.22,0.5,0.2,mat(pick([0x3498db,0xe67e22,0x9b59b6,0x16a085])),0,0.75,0);
+    g.add(rider);
+    g.add(sph(0.12,mat(0xf0c8a0),0,1.1,0));
+    g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+    scene.add(g);
+    bikes.push({g,ph:rr(0,TAU),R:rr(26,33),sp:pick([1,2])});
+  }
+  onFrame(t=>{
+    for(const b of bikes){
+      const a=TAU*t/LOOP*b.sp+b.ph;
+      b.g.position.set(Math.cos(a)*b.R,0.42+heightAt(Math.cos(a)*b.R,Math.sin(a)*b.R)*0.3,Math.sin(a)*b.R);
+      b.g.rotation.y=-a-Math.PI/2;
+    }
+  });
+})();

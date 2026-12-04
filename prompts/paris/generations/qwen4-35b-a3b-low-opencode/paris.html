@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Paris 1888 - Floating Voxel Diorama</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#1a1410;overflow:hidden}
+  canvas{display:block}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ---------------------------------------------------------------- setup
+const CAPTURE = new URLSearchParams(location.search).has('capture');
+const DUR = 14;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+const rng = mulberry32(1889);
+const R = (a,b)=>a+(b-a)*rng();
+const RI = (a,b)=>Math.floor(R(a,b+1));
+const pick = arr=>arr[Math.floor(rng()*arr.length)];
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+function fitSize(){
+  if (CAPTURE){ renderer.setSize(2560,1440,false); renderer.domElement.style.width='1280px'; renderer.domElement.style.height='720px'; }
+  else { renderer.setSize(innerWidth,innerHeight); renderer.domElement.style.width=''; renderer.domElement.style.height=''; }
+  camera.aspect = renderer.domElement.width/renderer.domElement.height;
+  camera.updateProjectionMatrix();
+  composer.setSize(renderer.domElement.width, renderer.domElement.height);
+}
+const camera = new THREE.PerspectiveCamera(38, 16/9, 1, 1200);
+
+// ---------------------------------------------------------------- materials & geometry
+function voxelGeo(radius){
+  const g = new RoundedBoxGeometry(1,1,1,2,radius);
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count*3);
+  for(let i=0;i<pos.count;i++){
+    const y = pos.getY(i);
+    const k = 0.84 + 0.16*(y+0.5); // baked vertical AO gradient (darker underside)
+    col[i*3]=k; col[i*3+1]=k; col[i*3+2]=k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col,3));
+  return g;
+}
+const GEO = voxelGeo(0.1);
+const GEO_THIN = voxelGeo(0.06);
+function mat(color, opts={}){
+  return new THREE.MeshStandardMaterial(Object.assign({color, vertexColors:true, roughness:0.82, metalness:0.02}, opts));
+}
+const dummy = new THREE.Object3D();
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _up = new THREE.Vector3(0,1,0);
+
+// InstancedMesh helper with easy set(i, x,y,z, sx,sy,sz, ry, color)
+class Batch {
+  constructor(geometry, material, count){
+    this.mesh = new THREE.InstancedMesh(geometry, material, count);
+    this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.i = 0; this.n = count;
+    this.colors = new Float32Array(count*3).fill(1);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(this.colors,3);
+    scene.add(this.mesh);
+  }
+  set(x,y,z, sx,sy,sz, ry, color){
+    dummy.position.set(x,y,z);
+    dummy.scale.set(sx,sy,sz);
+    dummy.rotation.set(0, ry||0, 0);
+    dummy.updateMatrix();
+    this.mesh.setMatrixAt(this.i, dummy.matrix);
+    if (color){ this.colors[this.i*3]=color[0]; this.colors[this.i*3+1]=color[1]; this.colors[this.i*3+2]=color[2]; }
+    this.i++;
+    return this.i-1;
+  }
+  setQ(x,y,z, sx,sy,sz, quat, color){
+    dummy.position.set(x,y,z); dummy.scale.set(sx,sy,sz); dummy.quaternion.copy(quat);
+    dummy.updateMatrix(); this.mesh.setMatrixAt(this.i, dummy.matrix);
+    if (color){ this.colors[this.i*3]=color[0]; this.colors[this.i*3+1]=color[1]; this.colors[this.i*3+2]=color[2]; }
+    this.i++;
+    return this.i-1;
+  }
+  finish(){
+    this.mesh.count = this.i;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor.needsUpdate = true;
+    return this.mesh;
+  }
+}
+
+// beam between two points, added to a Batch
+function beam(batch, a, b, thick, color){
+  _v.set(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+  const len = _v.length();
+  _q.setFromUnitVectors(_up, _v.normalize());
+  batch.setQ((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2, thick, len, thick, _q, color);
+}
+
+// ---------------------------------------------------------------- scene, lights, sky
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xe8bd92, 190, 560);
+
+const sun = new THREE.DirectionalLight(0xffd9a6, 2.7);
+sun.position.set(-95, 78, 118);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-85; sun.shadow.camera.right=85;
+sun.shadow.camera.top=85; sun.shadow.camera.bottom=-85;
+sun.shadow.camera.near=20; sun.shadow.camera.far=420;
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.45;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x8a6a48, 0.62));
+
+// sky dome (generated gradient + sun glow, no textures)
+const sunDir = sun.position.clone().normalize();
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{ sunDir:{value:sunDir} },
+  vertexShader:`varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader:`
+    varying vec3 vDir; uniform vec3 sunDir;
+    void main(){
+      float h = clamp(vDir.y*0.5+0.5, 0.0, 1.0);
+      vec3 zenith = vec3(0.09,0.26,0.78);
+      vec3 horizon = vec3(0.90,0.52,0.26);
+      vec3 col = mix(horizon, zenith, smoothstep(0.42, 0.72, h));
+      col = mix(vec3(0.30,0.20,0.17), col, smoothstep(0.30, 0.52, vDir.y*0.5+0.5));
+      float s = max(dot(vDir, sunDir), 0.0);
+      col += vec3(1.4,0.85,0.45)*pow(s,220.0)*3.0;   // sun disc
+      col += vec3(0.9,0.55,0.3)*pow(s,10.0)*0.35;    // warm halo
+      col += vec3(0.5,0.35,0.25)*pow(1.0-abs(vDir.y),6.0)*0.25; // haze band
+      gl_FragColor = vec4(col,1.0);
+    }`
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(600,32,20), skyMat));
+
+// ---------------------------------------------------------------- post processing
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1280,720), 0.62, 0.55, 1.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+fitSize();
+addEventListener('resize', ()=>{ if(!CAPTURE) fitSize(); });
+
+// ---------------------------------------------------------------- island: Seine, ground, quays
+const CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-38,0,46), new THREE.Vector3(-33,0,30), new THREE.Vector3(-28,0,14),
+  new THREE.Vector3(-12,0,22), new THREE.Vector3(12,0,28), new THREE.Vector3(36,0,32), new THREE.Vector3(56,0,26)
+]);
+const CURVE_PTS = CURVE.getSpacedPoints(240);
+function distToRiver(x,z){
+  let d = 1e9;
+  for (const p of CURVE_PTS){ const dx=p.x-x, dz=p.z-z; const q=dx*dx+dz*dz; if(q<d)d=q; }
+  return Math.sqrt(d);
+}
+// ground tiles (river band removed, zones tinted)
+{
+  const tiles = [];
+  for (let x=-46; x<=46; x+=2) for (let z=-46; z<=46; z+=2){
+    if (Math.abs(x)>45 && Math.abs(z)>45) continue;
+    const dr = distToRiver(x,z);
+    if (dr < 3.6) continue;
+    let c;
+    const inChamp = x>-28 && x<8 && z>-42 && z<-13;
+    const onRoad = (z>-12.5 && z<-9.5) || (x>-6.5 && x<-3.5 && z>-13 && z<20);
+    if (dr < 7.4) c = [0.62,0.58,0.52];
+    else if (onRoad) c = [0.47,0.45,0.43];
+    else if (inChamp) c = [0.60,0.47,0.32];
+    else c = [0.45,0.52,0.30];
+    const j = R(0.9,1.1);
+    tiles.push([x, -0.3 + R(-0.03,0.03), z, c[0]*j, c[1]*j, c[2]*j]);
+  }
+  const b = new Batch(GEO, mat(0xffffff), tiles.length);
+  for (const t of tiles) b.set(t[0],t[1],t[2], 2.06,0.6,2.06, 0, [t[3],t[4],t[5]]);
+  b.finish();
+}
+// water ribbon (bobbing, posed per frame)
+const waterItems = [];
+{
+  const n = 150;
+  for (let i=0;i<n;i++){
+    const u = i/(n-1);
+    const p = CURVE.getPointAt(u);
+    const tng = CURVE.getTangentAt(u);
+    for (const off of [-2.6, 0, 2.6]){
+      const x = p.x-tng.z*off, z = p.z+tng.x*off;
+      if (Math.abs(x)>46.5 || Math.abs(z)>46.5) continue;
+      waterItems.push({x, z, ph:R(0,6.28), j:R(0.88,1.12)});
+    }
+  }
+}
+const waterBatch = new Batch(GEO, mat(0x41708f,{roughness:0.32, metalness:0.18}), waterItems.length);
+function poseWater(t){
+  for (let i=0;i<waterItems.length;i++){
+    const w = waterItems[i];
+    dummy.position.set(w.x, -0.2 + 0.06*Math.sin(t*1.7+w.ph), w.z);
+    dummy.scale.set(2.85,0.5,2.85);
+    dummy.rotation.set(0,0,0);
+    dummy.updateMatrix();
+    waterBatch.mesh.setMatrixAt(i, dummy.matrix);
+  }
+  waterBatch.mesh.instanceMatrix.needsUpdate = true;
+}
+waterBatch.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(waterItems.length*3),3);
+for (let i=0;i<waterItems.length;i++){ const w=waterItems[i]; waterBatch.mesh.instanceColor.setXYZ(i, 0.62*w.j, 0.85*w.j, 1.05*w.j); }
+waterBatch.mesh.instanceColor.needsUpdate = true;
+
+// stone quay walls both banks + lamps
+{
+  const walls = [], lamps = [];
+  for (let i=0;i<76;i++){
+    const u = i/75;
+    const p = CURVE.getPointAt(u), tng = CURVE.getTangentAt(u);
+    const nx = -tng.z, nz = tng.x;
+    for (const s of [-1,1]){
+      if (Math.abs(p.x) > 46.5) continue;
+      const j = R(0.85,1.05);
+      walls.push([p.x+nx*s*4.2, -0.05, p.z+nz*s*4.2, Math.atan2(tng.x,tng.z), j]);
+      if (i%9===4) lamps.push([p.x+nx*s*5.6, p.z+nz*s*5.6]);
+    }
+  }
+  const b = new Batch(GEO, mat(0x8f877a), walls.length);
+  for (const w of walls) b.set(w[0],w[1],w[2], 2.2,1.7,2.2, w[3], [w[4],w[4]*0.98,w[4]*0.94]);
+  b.finish();
+  const lp = new Batch(GEO, mat(0x2e2c28,{metalness:0.4, roughness:0.5}), lamps.length);
+  const lg = new Batch(GEO, mat(0x3a3630), lamps.length);
+  for (const l of lamps){ lp.set(l[0],1.3,l[1], 0.22,2.6,0.22,0); lg.set(l[0],2.75,l[1], 0.55,0.5,0.55,0); }
+  lp.finish(); lg.finish();
+}
+// arched bridge across the Seine
+const BR_U = 0.18;
+const BR = (()=>{
+  const p = CURVE.getPointAt(BR_U), tg = CURVE.getTangentAt(BR_U);
+  const nx = -tg.z, nz = tg.x;
+  return {px:p.x, pz:p.z, nx, nz, ry: Math.atan2(-nz, nx)};
+})();
+function bridgePoint(s){ // s: -0.15..1.15 across the bridge
+  const q = clamp(s,0,1);
+  return {
+    x: BR.px + BR.nx*lerp(-9.5,9.5,s),
+    z: BR.pz + BR.nz*lerp(-9.5,9.5,s),
+    y: 0.9 + 2.4*Math.sin(Math.PI*q)
+  };
+}
+{
+  const b = new Batch(GEO, mat(0xa89f8d), 80);
+  for (let i=0;i<13;i++){
+    const s = i/12;
+    const q = bridgePoint(s);
+    b.set(q.x, q.y, q.z, 1.75,0.55,2.7, BR.ry, [R(0.92,1.05),R(0.92,1.02),R(0.9,1.0)]);
+    for (const side of [-1.55,1.55]){
+      b.set(q.x - BR.nz*side, q.y+0.62, q.z + BR.nx*side, 1.75,0.8,0.4, BR.ry, [0.8,0.78,0.74]);
+    }
+  }
+  for (const s of [-0.07, 1.07]){
+    const q = bridgePoint(s);
+    b.set(q.x, 0.5, q.z, 2.8,2.6,3.6, BR.ry, [0.85,0.82,0.78]);
+  }
+  for (const s of [0.22, 0.5, 0.78]){
+    const c = bridgePoint(s);
+    for (let k=0;k<9;k++){
+      const a = Math.PI*(0.1+0.8*k/8);
+      b.set(c.x + BR.nx*Math.cos(a)*2.8, 0.3+Math.sin(a)*2.5, c.z + BR.nz*Math.cos(a)*2.8,
+            1.05,1.05,1.9, BR.ry, [0.78,0.75,0.7]);
+    }
+  }
+  b.finish();
+}
+// rocky underside strata
+{
+  const strata = [0x6b5138,0x7d6a4f,0x5d4a38,0x8a7a5e,0x55443a,0x6b5138,0x4a3d33,0x3f352e];
+  const rocks = [];
+  for (let i=0;i<8;i++){
+    const rs = 1 - i*0.118;
+    const y = -2.2 - i*2.55 + R(-0.4,0.4);
+    for (let gx=-45; gx<=45; gx+=3.2) for (let gz=-45; gz<=45; gz+=3.2){
+      const x = gx*rs + R(-0.9,0.9), z = gz*rs + R(-0.9,0.9);
+      const rr = Math.sqrt(x*x+z*z);
+      if (rr > 45*rs + R(-3,3)) continue;
+      const base = strata[i];
+      const c = new THREE.Color(base); c.offsetHSL(0, R(-0.03,0.03), R(-0.06,0.06));
+      rocks.push([x, y+R(-0.5,0.5), z, R(3.8,5.0), R(2.8,3.8), R(3.8,5.0), c.r,c.g,c.b]);
+    }
+  }
+  for (let k=0;k<14;k++){ // stalactite drops
+    const a = R(0,6.28), rr = R(2,13);
+    const c = new THREE.Color(pick(strata)); c.offsetHSL(0,0,R(-0.05,0.02));
+    rocks.push([Math.cos(a)*rr, -16-R(0,6), Math.sin(a)*rr, R(1.6,3), R(3,6), R(1.6,3), c.r,c.g,c.b]);
+  }
+  const b = new Batch(GEO, mat(0xffffff), rocks.length);
+  for (const r of rocks) b.set(r[0],r[1],r[2], r[3],r[4],r[5], R(0,1.5), [r[6],r[7],r[8]]);
+  b.finish();
+}
+// small floating rock chunks nearby (gentle bob)
+const floaters = [];
+{
+  const clusters = [[58,-9,-20],[-62,-15,12],[26,-20,54],[-30,-24,-52]];
+  for (const [cx,cy,cz] of clusters){
+    const n = RI(6,9);
+    for (let k=0;k<n;k++){
+      const c = new THREE.Color(pick([0x6b5138,0x5d4a38,0x7d6a4f])); c.offsetHSL(0,0,R(-0.05,0.05));
+      floaters.push({x:cx+R(-4,4), y:cy+R(-3,3), z:cz+R(-4,4), s:R(1.4,3.6), ph:R(0,6.28), c:[c.r,c.g,c.b]});
+    }
+  }
+}
+const floatBatch = new Batch(GEO, mat(0xffffff), floaters.length);
+function poseFloaters(t){
+  for (let i=0;i<floaters.length;i++){
+    const f = floaters[i];
+    dummy.position.set(f.x, f.y + 0.45*Math.sin(t*0.5+f.ph), f.z);
+    dummy.scale.set(f.s,f.s*0.8,f.s); dummy.rotation.set(0,f.ph,0);
+    dummy.updateMatrix(); floatBatch.mesh.setMatrixAt(i, dummy.matrix);
+  }
+  floatBatch.mesh.instanceMatrix.needsUpdate = true;
+}
+for (let i=0;i<floaters.length;i++) floatBatch.mesh.instanceColor.setXYZ(i, ...floaters[i].c);
+floatBatch.mesh.instanceColor.needsUpdate = true;
+// Haussmann buildings ringing the island
+{
+  const defs = [];
+  const add = (x,z,w,d,h,ry)=>defs.push({x,z,w,d,h,ry});
+  for (let x=-30;x<=30;x+=10) add(x+R(-1,1), -38+R(-1.5,1.5), R(8,9.5), R(6.5,7.5), R(9,12.5), 0);
+  for (let z=-28;z<=8;z+=9) add(40+R(-1,1), z, R(7.5,9), R(6,7), R(8.5,11.5), Math.PI/2);
+  for (let z=-24;z<=12;z+=9) add(-40+R(-1,1), z, R(7.5,9), R(6,7), R(8.5,11.5), Math.PI/2);
+  const creams = [0xe9ddc2,0xe3d5b8,0xf0e7d0,0xdcd0b2,0xe6dabc];
+  const zinc = [0x6e7378,0x7a7f84,0x666c72];
+  const walls = new Batch(GEO, mat(0xffffff), defs.length);
+  const roofs = new Batch(GEO, mat(0xffffff,{metalness:0.25, roughness:0.6}), defs.length*2);
+  const chimneys = new Batch(GEO, mat(0xffffff), defs.length*2);
+  defs.forEach((bd,i)=>{
+    const c = new THREE.Color(pick(creams)); c.offsetHSL(0,0,R(-0.03,0.03));
+    walls.set(bd.x, bd.h/2, bd.z, bd.w, bd.h, bd.d, bd.ry, [c.r,c.g,c.b]);
+    const rc = new THREE.Color(pick(zinc)); rc.offsetHSL(0,0,R(-0.04,0.04));
+    roofs.set(bd.x, bd.h+0.55, bd.z, bd.w+0.55, 1.5, bd.d+0.55, bd.ry, [rc.r,rc.g,rc.b]);
+    roofs.set(bd.x, bd.h+1.55, bd.z, bd.w*0.55, 0.9, bd.d*0.55, bd.ry, [rc.r*0.92,rc.g*0.92,rc.b*0.92]);
+    const nc = RI(1,2);
+    for (let k=0;k<nc;k++){
+      const ox = R(-bd.w*0.3, bd.w*0.3), oz = R(-bd.d*0.25, bd.d*0.25);
+      const cx = bd.x + ox*Math.cos(bd.ry) + oz*Math.sin(bd.ry);
+      const cz = bd.z - ox*Math.sin(bd.ry) + oz*Math.cos(bd.ry);
+      chimneys.set(cx, bd.h+1.6, cz, 0.55,1.7,0.55, bd.ry, [0.55,0.42,0.36]);
+    }
+  });
+  walls.finish(); roofs.finish(); chimneys.finish();
+}
+// trees along boulevards and quays
+{
+  const spots = [];
+  for (let x=-30;x<=30;x+=6){ if (Math.abs(x)>4) spots.push([x+R(-1,1), 36.5+R(-1,1)]); }
+  for (let z=-26;z<=10;z+=6.5){ spots.push([35.5+R(-1,1), z]); spots.push([-35.5+R(-1,1), z]); }
+  for (let z=16;z<=40;z+=6){ spots.push([-22.5+R(-0.8,0.8), z]); spots.push([-42+R(-0.8,0.8), z+2]); }
+  spots.push([-30,-16],[-24,-15],[12,-16],[16,-20],[-33,4],[33,2],[10,14],[-12,16]);
+  const trunks = new Batch(GEO, mat(0x6b4a30), spots.length);
+  const canopy = new Batch(GEO, mat(0xffffff), spots.length*2);
+  const greens = [0x5e7d3a,0x6d8c44,0x55743c,0x67854a];
+  spots.forEach(([x,z],i)=>{
+    trunks.set(x,0.9,z, 0.5,1.8,0.5, 0);
+    const c = new THREE.Color(pick(greens)); c.offsetHSL(0,0,R(-0.04,0.04));
+    canopy.set(x,2.35,z, R(1.7,2.2),1.5,R(1.7,2.2), R(0,1), [c.r,c.g,c.b]);
+    canopy.set(x+R(-0.3,0.3),3.3,z+R(-0.3,0.3), R(1.0,1.4),1.0,R(1.0,1.4), R(0,1), [c.r*1.08,c.g*1.08,c.b*0.95]);
+  });
+  trunks.finish(); canopy.finish();
+}
+// Champ de Mars yard: girder stacks, sheds, steam engine, derrick
+{
+  const girders = [];
+  const stacks = [[-22,-36],[-12,-38.5],[-2,-33],[-20,-24.5],[-8,-26.5],[2,-38.5],[-25,-30],[4,-27]];
+  for (const [sx,sz] of stacks){
+    const layers = RI(2,4);
+    for (let l=0;l<layers;l++){
+      const n = 2;
+      for (let k=0;k<n;k++){
+        const c = new THREE.Color(pick([0x7a3f2a,0x8a4a30,0x6d3826,0x74402c])); c.offsetHSL(0,0,R(-0.03,0.03));
+        const horiz = (l+k)%3===0;
+        girders.push([sx+R(-0.6,0.6), 0.35+l*0.62, sz+R(-0.6,0.6),
+          horiz?R(0,1):0, c.r,c.g,c.b, R(6,8.5)]);
+      }
+    }
+  }
+  const gb = new Batch(GEO, mat(0xffffff,{metalness:0.3, roughness:0.55}), girders.length);
+  for (const g of girders){
+    dummy.position.set(g[0],g[1],g[2]);
+    dummy.scale.set(g[7],0.5,0.5);
+    dummy.rotation.set(0, g[3]?Math.PI/2:0, 0);
+    dummy.updateMatrix(); gb.mesh.setMatrixAt(gb.i++, dummy.matrix);
+    gb.mesh.instanceColor = gb.mesh.instanceColor || new THREE.InstancedBufferAttribute(new Float32Array(girders.length*3),3);
+    gb.mesh.instanceColor.setXYZ(gb.i-1, g[4],g[5],g[6]);
+  }
+  gb.mesh.instanceColor.needsUpdate = true; gb.finish();
+
+  // wooden sheds with stepped roofs
+  const sheds = [[-26,-19,0],[-6,-20.5,Math.PI/2],[6,-33.5,0.2]];
+  const wb = new Batch(GEO, mat(0xffffff), sheds.length*5);
+  for (const [x,z,ry] of sheds){
+    const wallC = [R(0.5,0.58),R(0.38,0.44),R(0.24,0.28)];
+    wb.set(x,1.4,z, 5,2.8,4, ry, wallC);
+    wb.set(x,3.05,z, 5.5,0.5,4.5, ry, [0.32,0.24,0.17]);
+    wb.set(x,3.55,z, 4.2,0.6,3.2, ry, [0.36,0.27,0.19]);
+    wb.set(x,4.0,z, 2.8,0.5,2.0, ry, [0.3,0.22,0.16]);
+    wb.set(x+Math.cos(ry)*2.6,0.7,z-Math.sin(ry)*2.6, 0.4,1.4,0.4, ry, [0.4,0.3,0.2]);
+  }
+  wb.finish();
+
+  // crates and barrels
+  const crates = [];
+  for (let k=0;k<14;k++){
+    const a = R(0,6.28), rr = R(14,22);
+    const s = R(0.6,1.0);
+    crates.push([Math.cos(a)*rr, s*0.45, Math.sin(a)*rr*0.9, s]);
+  }
+  crates.push([-14,-15.5,1.1],[-17.5,-14.5,0.9],[8,-16,1.0],[9.5,-18,0.8],[-4,-12,1.2]);
+  const cb = new Batch(GEO, mat(0xffffff), crates.length);
+  for (const c of crates) cb.set(c[0],c[1],c[2], c[3],c[3]*0.9,c[3], R(0,1.5), [R(0.5,0.62),R(0.4,0.48),R(0.28,0.34)]);
+  cb.finish();
+}
+// steam engine with spinning flywheel + smoking chimney
+const engine = (()=>{
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(GEO, mat(0x35343a,{metalness:0.45, roughness:0.45}));
+  body.scale.set(3.4,1.6,2.2); body.position.y = 0.8;
+  const boiler = new THREE.Mesh(GEO, mat(0x4a3a2c,{metalness:0.3}));
+  boiler.scale.set(1.8,1.8,2.6); boiler.position.set(-1.2,0.9,0);
+  const chimney = new THREE.Mesh(GEO, mat(0x26242a));
+  chimney.scale.set(0.6,3.4,0.6); chimney.position.set(-1.2,2.6,0);
+  const wheel = new THREE.Mesh(GEO, mat(0x5a565e,{metalness:0.5, roughness:0.4}));
+  wheel.scale.set(0.3,2.2,2.2); wheel.position.set(1.9,1.3,0.9);
+  g.add(body,boiler,chimney,wheel);
+  g.position.set(-16,0,-18); g.rotation.y = 0.3;
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);
+  return {wheel, chimneyTop:new THREE.Vector3(-16-1.2*Math.cos(0.3), 4.4, -18+1.2*Math.sin(0.3))};
+})();
+function poseEngine(t){ engine.wheel.rotation.z = t*7; }
+// A-frame derrick in the yard hoisting a girder (swings slowly)
+const derrick = (()=>{
+  const g = new THREE.Group();
+  const ironM = mat(0x6d3826,{metalness:0.3, roughness:0.55});
+  for (const s of [-1,1]){
+    const leg = new THREE.Mesh(GEO_THIN, ironM);
+    leg.scale.set(0.4,7,0.4); leg.position.set(s*1.8,3.2,0); leg.rotation.z = s*0.42;
+    g.add(leg);
+  }
+  const top = new THREE.Mesh(GEO_THIN, ironM);
+  top.scale.set(0.4,3.4,0.4); top.position.y = 6.4; g.add(top);
+  const load = new THREE.Group();
+  const chain = new THREE.Mesh(GEO_THIN, mat(0x2a2622,{metalness:0.5}));
+  chain.scale.set(0.12,2.6,0.12); chain.position.y = -1.3; load.add(chain);
+  const gir = new THREE.Mesh(GEO, mat(0x7a3f2a,{metalness:0.3}));
+  gir.scale.set(5.5,0.45,0.45); gir.position.y = -2.7; load.add(gir);
+  load.position.y = 7.6; g.add(load);
+  g.position.set(4,0,-20);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);
+  return {load};
+})();
+function poseDerrick(t){
+  derrick.load.position.x = 1.3*Math.sin(t*0.55);
+  derrick.load.position.z = 0.8*Math.sin(t*0.4+1.2);
+  derrick.load.rotation.z = 0.06*Math.sin(t*0.9);
+}
+// ================================================================ THE TOWER
+const H1 = 26, H2 = 40, HTOP = 60;
+function towerW(h){
+  if (h <= H1) return 9.5 + 6.5*Math.pow(1-h/H1, 1.7);
+  if (h <= H2) return 9.5 - 2.5*Math.pow((h-H1)/(H2-H1), 1.1);
+  return 7 - 3*Math.pow((h-H2)/(HTOP-H2), 1.1);
+}
+const IRON = [0x5e3226, 0x6b3a2a, 0x54302a, 0x714030]; // dark reddish-brown wrought iron
+function ironColor(){ const c = new THREE.Color(pick(IRON)); c.offsetHSL(0,0,R(-0.02,0.02)); return [c.r,c.g,c.b]; }
+const beamBatch = new Batch(GEO_THIN, mat(0xffffff,{metalness:0.35, roughness:0.5}), 1400);
+let beamCount = 0;
+function B(a,b,th){ if(beamCount<1400){ beam(beamBatch,a,b,th,ironColor()); beamCount++; } }
+
+// four curved legs: twin chords + X-bracing + rungs
+{
+  const corners = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  for (const [sx,sz] of corners){
+    const rad = new THREE.Vector3(sx,0,sz).normalize();
+    const tan = new THREE.Vector3(-sz,0,sx);
+    const pt = (h, side)=>{
+      const w = towerW(h);
+      return [rad.x*w + tan.x*side*0.85, h, rad.z*w + tan.z*side*0.85];
+    };
+    const tops = [26, 40];
+    for (const topH of tops){
+      const step = 2;
+      let prevA = pt(0,-1), prevB = pt(0,1);
+      for (let h=step; h<=topH+0.01; h+=step){
+        const a = pt(h,-1), b = pt(h,1);
+        if (h>topH) break;
+        B(prevA,a,0.5); B(prevB,b,0.5);
+        B(a,b,0.3);                       // rung
+        B(prevA,b,0.26); B(prevB,a,0.26); // X-bracing
+        prevA = a; prevB = b;
+      }
+    }
+  }
+}
+// face girders + X-bracing between legs below first platform
+{
+  const pairs = [[[1,1],[1,-1]],[[1,-1],[-1,-1]],[[-1,-1],[-1,1]],[[-1,1],[1,1]]];
+  const hs = [3,9,15,21,25.4];
+  const facePt = (c1,c2,h,inset)=>{
+    const w = towerW(h)-inset;
+    const a = new THREE.Vector3(c1[0]*w,0,c1[1]*w), b = new THREE.Vector3(c2[0]*w,0,c2[1]*w);
+    return [a.x, h, a.z, b.x, h, b.z];
+  };
+  for (const [c1,c2] of pairs){
+    let prev = facePt(c1,c2,hs[0],1.6);
+    for (let i=1;i<hs.length;i++){
+      const cur = facePt(c1,c2,hs[i],1.6);
+      B([prev[0],prev[1],prev[2]],[cur[0],cur[1],cur[2]],0.42);
+      B([prev[0],prev[1],prev[2]],[cur[3],cur[4],cur[5]],0.24);
+      B([prev[3],prev[4],prev[5]],[cur[0],cur[1],cur[2]],0.24);
+      prev = cur;
+    }
+  }
+}
+// the great arches under the first platform
+{
+  const pairs = [[[1,1],[1,-1]],[[1,-1],[-1,-1]],[[-1,-1],[-1,1]],[[-1,1],[1,1]]];
+  for (const [c1,c2] of pairs){
+    const w0 = towerW(5)-1.4;
+    const A = new THREE.Vector3(c1[0]*w0,5,c1[1]*w0);
+    const Bv = new THREE.Vector3(c2[0]*w0,5,c2[1]*w0);
+    const mid = A.clone().add(Bv).multiplyScalar(0.5);
+    const ctrl = mid.clone(); ctrl.y = 27;
+    const curve = new THREE.QuadraticBezierCurve3(A, ctrl, Bv);
+    const pts = curve.getPoints(13);
+    for (let i=0;i<pts.length-1;i++) B(pts[i].toArray(), pts[i+1].toArray(), 0.45);
+    // spandrel struts up to the platform
+    for (const t of [0.3,0.5,0.7]){
+      const p = curve.getPoint(t);
+      B([p.x,p.y,p.z],[p.x,25.6,p.z],0.22);
+    }
+  }
+}
+// first platform: completed deck ring, girders, railings, kiosks
+{
+  const deck = new Batch(GEO, mat(0x4a3a30,{metalness:0.2}), 160);
+  for (let x=-10.4;x<=10.41;x+=1.6) for (let z=-10.4;z<=10.41;z+=1.6){
+    const m = Math.max(Math.abs(x),Math.abs(z));
+    if (m>10.6 || m<6.2) continue;
+    deck.set(x,26,z, 1.68,0.5,1.68, 0, ironColor());
+  }
+  deck.finish();
+  const g1 = towerW(25.2)-1.2;
+  B([-g1,25.5,-g1],[g1,25.5,-g1],0.7); B([-g1,25.5,g1],[g1,25.5,g1],0.7);
+  B([-g1,25.5,-g1],[-g1,25.5,g1],0.7); B([g1,25.5,-g1],[g1,25.5,g1],0.7);
+  // railings
+  const rail = new Batch(GEO_THIN, mat(0xffffff,{metalness:0.3}), 200);
+  let rc = 0;
+  const rp = towerW(26)+0.6;
+  const sides = [[[-rp,-rp],[rp,-rp]],[[rp,-rp],[rp,rp]],[[rp,rp],[-rp,rp]],[[-rp,rp],[-rp,-rp]]];
+  for (const [a,b] of sides){
+    const n = 10;
+    for (let i=0;i<=n;i++){
+      const t = i/n;
+      const x = lerp(a[0],b[0],t), z = lerp(a[1],b[1],t);
+      if (rc<190){ B([x,26.2,z],[x,27.3,z],0.16); rc++; }
+    }
+    B([a[0],27.35,a[1]],[b[0],27.35,b[1]],0.18);
+  }
+  rail.finish();
+  // kiosks on the platform
+  const kiosks = new Batch(GEO, mat(0xffffff), 8);
+  const kc = [[0x3e5a4a,2],[0x6e3a30,-6],[0x4a4258,6]];
+  for (const [c,s] of kc){
+    kiosks.set(s,27.4,-8.4, 2.4,2.2,2.4, 0, [((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255]);
+    kiosks.set(s,28.7,-8.4, 2.8,0.5,2.8, 0, [0.25,0.2,0.16]);
+  }
+  kiosks.set(-8.4,27.2,6, 2,1.8,2, 0, [0.35,0.42,0.3]);
+  kiosks.set(-8.4,28.3,6, 2.4,0.4,2.4, 0, [0.25,0.2,0.16]);
+  kiosks.finish();
+}
+// second level: half built (deck on +x half, open beams elsewhere)
+{
+  const deck = new Batch(GEO, mat(0x4a3a30,{metalness:0.2}), 130);
+  for (let x=-1.6;x<=9.61;x+=1.6) for (let z=-9.6;z<=9.61;z+=1.6){
+    if (Math.max(Math.abs(x),Math.abs(z))>9.8) continue;
+    deck.set(x,40,z, 1.68,0.5,1.68, 0, ironColor());
+  }
+  deck.finish();
+  // unfinished cantilever stubs into the open half
+  for (const z of [-6,-2,2,6]) B([-1.6,40,z],[-7.8,40,z],0.34);
+  B([-6.5,40,-6.5],[-6.5,40,6.5],0.3);
+  // stub columns rising above the open half
+  const w44 = towerW(44);
+  B([-w44,40,-w44],[-w44*0.96,47.5,-w44*0.96],0.5);
+  B([-w44,40,w44],[-w44*0.96,46,-w44*0.3],0.4);
+  B([-w44*0.98,44,-w44*0.98],[-w44*0.5,44,w44*0.5],0.24);
+  // railing along the built edge
+  const rp = 10.2;
+  for (const [a,b] of [[[rp,-rp],[rp,rp]],[[rp,rp],[-1.6,rp]],[[-1.6,rp],[-1.6,-rp]],[[-1.6,-rp],[rp,-rp]]]){
+    const n=8;
+    for (let i=0;i<=n;i++){
+      const t=i/n, x=lerp(a[0],b[0],t), z=lerp(a[1],b[1],t);
+      B([x,40.2,z],[x,41.2,z],0.14);
+    }
+    B([a[0],41.25,a[1]],[b[0],41.25,b[1]],0.16);
+  }
+}
+// top skeleton: three converging columns + braces, no deck
+{
+  const corners = [[1,1],[1,-1],[-1,1]];
+  const ptsAt = (c,h)=>{ const w=towerW(h); return [c[0]*w,h,c[1]*w]; };
+  for (const c of corners){
+    let prev = ptsAt(c,40);
+    for (let h=42.5; h<=HTOP; h+=2.5){
+      const p = ptsAt(c,h);
+      B(prev,p,0.5);
+      prev = p;
+    }
+    // unfinished stubs at the very top
+    const top = ptsAt(c,HTOP);
+    B(top,[top[0]*0.94,HTOP+2.6,top[2]*0.94],0.4);
+  }
+  const pairs = [[corners[0],corners[1]],[corners[1],corners[2]],[corners[2],corners[0]]];
+  for (const [c1,c2] of pairs){
+    for (const h of [44,49,54,58]){
+      const a = ptsAt(c1,h), b = ptsAt(c2,h);
+      B(a,b,0.26);
+      const a2 = ptsAt(c1,h+3>HTOP?HTOP:h+3), b2 = ptsAt(c2,h+3>HTOP?HTOP:h+3);
+      if (h+3>HTOP) continue;
+      B(a,[b2[0],b2[1],b2[2]],0.2);
+      B(b,[a2[0],a2[1],a2[2]],0.2);
+    }
+  }
+  // the missing fourth corner: a lone stub where it will rise
+  const w47 = towerW(47);
+  B([-w47,40,-w47],[-w47*0.97,46.5,-w47*0.97],0.45);
+}
+beamBatch.finish();
+
+// wooden scaffolding towers under two legs
+{
+  const wood = new Batch(GEO_THIN, mat(0xffffff,{roughness:0.9}), 320);
+  let wc = 0;
+  const WB = (a,b,th)=>{ if(wc<310){ beam(wood,a,b,th,[R(0.62,0.72),R(0.48,0.56),R(0.32,0.38)]); wc++; } };
+  for (const [sx,sz,H] of [[1,1,17],[-1,-1,13.5]]){
+    const w0 = towerW(9)+3.1;
+    const cx = sx*w0, cz = sz*w0;
+    const half = 1.7;
+    for (const [ox,oz] of [[-half,-half],[half,-half],[half,half],[-half,half]]){
+      WB([cx+ox,0,cz+oz],[cx+ox,H,cz+oz],0.3);
+    }
+    for (let y=2.4; y<=H; y+=2.6){
+      WB([cx-half,y,cz-half],[cx+half,y,cz-half],0.22);
+      WB([cx+half,y,cz-half],[cx+half,y,cz+half],0.22);
+      WB([cx+half,y,cz+half],[cx-half,y,cz+half],0.22);
+      WB([cx-half,y,cz+half],[cx-half,y,cz-half],0.22);
+      if (y+2.6<=H){
+        WB([cx-half,y,cz-half],[cx+half,y+2.6,cz-half],0.16);
+        WB([cx+half,y,cz+half],[cx-half,y+2.6,cz+half],0.16);
+      }
+    }
+    // plank platform near the top
+    wood.set(cx,H+0.2,cz, 4,0.3,4, 0.3, [0.66,0.52,0.34]);
+  }
+  wood.finish();
+}
+
+// creeper cranes on the structure
+function makeCrane(scale){
+  const g = new THREE.Group();
+  const iron = mat(0x5e3226,{metalness:0.35, roughness:0.5});
+  const base = new THREE.Mesh(GEO, iron); base.scale.set(2,1.2,2); base.position.y=0.6; g.add(base);
+  const cab = new THREE.Mesh(GEO, mat(0x3a3a40,{metalness:0.3})); cab.scale.set(1.4,1.2,1.4); cab.position.y=1.7; g.add(cab);
+  const jib = new THREE.Group(); jib.position.y = 2.4; g.add(jib);
+  const arm = new THREE.Mesh(GEO_THIN, iron); arm.scale.set(0.42,8,0.42); arm.rotation.z = Math.PI/2; arm.position.x = 3.4; jib.add(arm);
+  const brace = new THREE.Mesh(GEO_THIN, iron); brace.scale.set(0.25,2.6,0.25); brace.position.set(1.2,1,0); brace.rotation.z = -0.7; jib.add(brace);
+  const cw = new THREE.Mesh(GEO, mat(0x2e2c28)); cw.scale.set(1,0.9,0.9); cw.position.x = -1.6; jib.add(cw);
+  const load = new THREE.Group(); jib.add(load);
+  const chain = new THREE.Mesh(GEO_THIN, mat(0x2a2622,{metalness:0.5})); chain.scale.set(0.09,2.4,0.09); chain.position.y=-1.2; load.add(chain);
+  const gir = new THREE.Mesh(GEO, mat(0x7a3f2a,{metalness:0.3})); gir.scale.set(4.6,0.42,0.42); gir.position.y=-2.5; load.add(gir);
+  load.position.set(6.4,0,0);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  g.scale.setScalar(scale);
+  scene.add(g);
+  return {g, jib, load};
+}
+const craneA = makeCrane(1);    // on first platform
+const craneB = makeCrane(0.8);  // on second level
+function poseCranes(t){
+  craneA.g.position.set(7.6 + 0.9*Math.sin(t*0.16), 26.3, -2 + 3.2*Math.sin(t*0.11+2));
+  craneA.jib.rotation.y = -0.9 + 0.65*Math.sin(t*0.3+1.1);
+  craneA.load.position.y = -0.3*Math.sin(t*1.15);
+  craneA.load.rotation.z = 0.09*Math.sin(t*1.05+0.5);
+  craneB.g.position.set(5.2, 40.3, 5.6 + 1.6*Math.sin(t*0.14+4));
+  craneB.jib.rotation.y = 2.4 + 0.7*Math.sin(t*0.26+3.4);
+  craneB.load.position.y = -0.25*Math.sin(t*1.3+1);
+  craneB.load.rotation.z = 0.1*Math.sin(t*1.2+2);
+}
+// ================================================================ LIFE: people
+const COATS = [0x2e2a33,0x4a3b2e,0x5d4a3a,0x3a4a5a,0x6e5a42,0x44383c,0x54483a,0x38404e];
+const DRESSES = [0x7a4a5a,0x4a6a7a,0x8a6a4a,0x6a5a7a,0x9a7a5a];
+function colOf(hex){ const c = new THREE.Color(hex); c.offsetHSL(0,0,R(-0.04,0.04)); return [c.r,c.g,c.b]; }
+const walkers = [], hammers = [], standers = [];
+function addWalker(ax,az,bx,bz,y,speed,phase,dress,yFn){
+  walkers.push({ax,az,bx,bz,y,speed,phase:phase||R(0,6.28), yFn:yFn||null, c:colOf(dress?pick(DRESSES):pick(COATS)), hat:rng()<0.3, umb:false});
+}
+function addHammer(x,y,z,ry){ hammers.push({x,y,z,ry:ry+R(-0.3,0.3), phase:R(0,6.28), c:colOf(pick(COATS))}); }
+function addStander(x,y,z,ry,opts={}){ standers.push({x,y,z,ry,phase:R(0,6.28), c:colOf(opts.dress?pick(DRESSES):pick(COATS)), hat:opts.hat!==false&&rng()<0.55, umb:!!opts.umb}); }
+
+// riveting teams on the first platform deck
+for (let i=0;i<20;i++){
+  const a = i/20*Math.PI*2;
+  addHammer(Math.cos(a)*8.6, 26.3, Math.sin(a)*8.6, -a+Math.PI/2);
+}
+addWalker(-8,-8,8,-8,26.3,0.055,0.5); addWalker(8,2,8,-9,26.3,0.05,2.5); addWalker(-8,6,-8,-6,26.3,0.06,4);
+// second level crews
+for (let i=0;i<9;i++) addHammer(R(0.5,8.5), 40.3, R(-8.5,8.5), R(0,6.28));
+addWalker(-1,-7,9,-7,40.3,0.05,1.5);
+// scaffolding tops
+addHammer(towerW(9)+3.1, 17.4, towerW(9)+3.1, -0.8);
+addHammer(-towerW(9)-3.1, 13.9, -towerW(9)-3.1, 2.4);
+// workers under the tower
+for (let i=0;i<12;i++){
+  const a = i/12*Math.PI*2 + 0.26;
+  const r = 13.5 + R(-1,1.5);
+  if (rng()<0.6) addHammer(Math.cos(a)*r, 0, Math.sin(a)*r, -a+Math.PI/2);
+  else addStander(Math.cos(a)*r, 0, Math.sin(a)*r, -a+Math.PI/2, {hat:true});
+}
+addWalker(-14,10,14,10,0,0.045,1); addWalker(12,-13,-12,-14,0,0.05,3.5);
+// yard workers: at girder stacks, engine, sheds
+const stackPos = [[-22,-36],[-12,-38.5],[-2,-33],[-20,-24.5],[-8,-26.5],[2,-38.5],[-25,-30],[4,-27]];
+for (const [sx,sz] of stackPos){
+  if (rng()<0.75) addHammer(sx+R(-2.5,2.5), 0, sz+R(2.5,4), R(0,6.28));
+  else addStander(sx+R(-2.5,2.5), 0, sz+R(2.5,4), R(0,6.28), {});
+}
+addWalker(-24,-30,-6,-19,0,0.05,0.8); addWalker(-4,-22,-24,-33,0,0.045,2.2);
+addWalker(0,-16,-2,-30,0,0.055,4.1); addWalker(-13,-16,-3,-25,0,0.05,5.6);
+addStander(-14.5,0,-15.8,0.6,{hat:true}); addStander(-18.6,0,-16.4,-0.9,{});
+addStander(-6.5,0,-18.6,2.2,{}); addStander(5.6,0,-18.2,-1.2,{hat:true});
+addStander(-26.8,0,-16.5,0.4,{}); addStander(7.2,0,-35.5,1.8,{});
+// crowd of onlookers on the far bank and near the bridge
+for (let i=0;i<34;i++){
+  const x = R(-27,27), z = 36.5+R(-1.5,2.5);
+  addStander(x,0,z, Math.atan2(-x,-(z-0)), {dress:rng()<0.4, hat:rng()<0.6, umb:rng()<0.22});
+}
+for (let i=0;i<10;i++){
+  const x = R(-20,20), z = 20.5+R(-1,1);
+  addStander(x,0,z, Math.PI+R(-0.4,0.4), {dress:rng()<0.5, umb:rng()<0.3});
+}
+addWalker(-25,37.5,25,37.5,0,0.04,0.3); addWalker(25,36.8,-25,36.8,0,0.036,2.9);
+addWalker(-18,21,18,20.6,0,0.05,1.7);
+// pedestrians crossing the bridge
+for (let i=0;i<5;i++){
+  const a = bridgePoint(-0.08), b = bridgePoint(1.08);
+  addWalker(a.x,a.z,b.x,b.z, a.y+0.3, R(0.05,0.075), R(0,6.28), rng()<0.5);
+}
+// build instanced people
+const nW=walkers.length, nH=hammers.length, nS=standers.length;
+const bodies = new Batch(GEO, mat(0xffffff), nW+nH+nS);
+const heads  = new Batch(GEO, mat(0xffffff), nW+nH+nS);
+const hats   = new Batch(GEO, mat(0x211e1c), nW+nH+nS);
+const umbrellas = new Batch(GEO, mat(0xffffff), nW+nH+nS);
+const hammerM = new Batch(GEO_THIN, mat(0x33302e,{metalness:0.4}), nH);
+for (const b of [bodies,heads,hats,umbrellas,hammerM]){
+  b.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.n*3).fill(1),3);
+}
+const SKIN = [0xd9a878,0xc99a68,0xe0b488,0xb98a5e];
+function personColor(){ const c=new THREE.Color(pick(SKIN)); return [c.r,c.g,c.b]; }
+const ZERO = new THREE.Matrix4().makeScale(0,0,0);
+function bodyAt(i,x,y,z,p,ry){
+  dummy.position.set(x,y+0.78,z); dummy.scale.set(0.72,1.5,0.5); dummy.rotation.set(0,ry,0);
+  dummy.updateMatrix(); bodies.mesh.setMatrixAt(i,dummy.matrix); bodies.mesh.instanceColor.setXYZ(i,p.c[0],p.c[1],p.c[2]);
+  dummy.position.set(x,y+1.78,z); dummy.scale.set(0.56,0.56,0.56); dummy.rotation.set(0,ry,0);
+  dummy.updateMatrix(); heads.mesh.setMatrixAt(i,dummy.matrix);
+  heads.mesh.instanceColor.setXYZ(i,p.skin[0],p.skin[1],p.skin[2]);
+}
+function setScaled(mesh,i,x,y,z,sx,sy,sz,ry){
+  if (sx===0){ mesh.setMatrixAt(i,ZERO); return; }
+  dummy.position.set(x,y,z); dummy.scale.set(sx,sy,sz); dummy.rotation.set(0,ry,0);
+  dummy.updateMatrix(); mesh.setMatrixAt(i,dummy.matrix);
+}
+// pedestrians crossing the bridge (y follows the deck arch)
+for (let i=0;i<5;i++){
+  const a = bridgePoint(-0.08), b = bridgePoint(1.08);
+  addWalker(a.x,a.z,b.x,b.z, 0, R(0.05,0.075), R(0,6.28), rng()<0.5, s=>bridgePoint(s).y+0.3);
+}
+const UMB_COLS = [[0.86,0.78,0.64],[0.72,0.44,0.36],[0.5,0.56,0.64],[0.88,0.82,0.7],[0.6,0.66,0.5]];
+for (const p of [...walkers,...hammers,...standers]) p.skin = personColor();
+for (const p of standers) if (p.umb) p.umbC = pick(UMB_COLS);
+function posePeople(t){
+  let i=0, j=0;
+  for (const p of walkers){
+    const u = (t*p.speed + p.phase) % 2;
+    const s = u<1 ? u : 2-u;
+    const dir = u<1 ? 1 : -1;
+    const x = lerp(p.ax,p.bx,s), z = lerp(p.az,p.bz,s);
+    const ry = Math.atan2((p.bx-p.ax)*dir, (p.bz-p.az)*dir);
+    const bob = Math.abs(Math.sin(t*5.5+p.phase))*0.14;
+    const y = (p.yFn ? p.yFn(s) : p.y) + bob;
+    bodyAt(i, x, y, z, p, ry);
+    setScaled(hats.mesh, i, x, y+2.2, z, p.hat?0.64:0, p.hat?0.32:0, p.hat?0.64:0, ry);
+    setScaled(umbrellas.mesh, i, 0,0,0, 0,0,0, 0);
+    i++;
+  }
+  for (const p of hammers){
+    const aa = -0.25 + 0.85*Math.sin(t*6.2+p.phase);
+    const fx = Math.cos(p.ry), fz = -Math.sin(p.ry);
+    bodyAt(i, p.x, p.y, p.z, p, p.ry);
+    setScaled(hats.mesh, i, p.x, p.y+2.2, p.z, 0,0,0, 0);
+    dummy.position.set(p.x + fx*(0.55*Math.sin(-aa)+0.35), p.y + 1.5 + 0.55*Math.cos(aa)+0.1, p.z + fz*(0.55*Math.sin(-aa)+0.35));
+    dummy.scale.set(0.2,0.75,0.2); dummy.rotation.set(0, p.ry, aa*0.75);
+    dummy.updateMatrix(); hammerM.mesh.setMatrixAt(j++, dummy.matrix);
+    i++;
+  }
+  for (const p of standers){
+    const bob = 0.05*Math.sin(t*1.9+p.phase);
+    bodyAt(i, p.x, p.y+bob, p.z, p, p.ry);
+    setScaled(hats.mesh, i, p.x, p.y+bob+2.2, p.z, p.hat?0.64:0, p.hat?0.32:0, p.hat?0.64:0, p.ry);
+    if (p.umb){
+      dummy.position.set(p.x + Math.cos(p.ry)*0.55, p.y+bob+2.42, p.z - Math.sin(p.ry)*0.55);
+      dummy.scale.set(1.5,0.1,1.5); dummy.rotation.set(0.08*Math.sin(t*1.4+p.phase), p.ry, 0);
+      dummy.updateMatrix(); umbrellas.mesh.setMatrixAt(i, dummy.matrix);
+      umbrellas.mesh.instanceColor.setXYZ(i, p.umbC[0],p.umbC[1],p.umbC[2]);
+    } else setScaled(umbrellas.mesh, i, 0,0,0, 0,0,0, 0);
+    i++;
+  }
+  for (const m of [bodies,heads,hats,umbrellas,hammerM]) m.mesh.instanceMatrix.needsUpdate = true;
+  bodies.mesh.instanceColor.needsUpdate = true; heads.mesh.instanceColor.needsUpdate = true;
+  umbrellas.mesh.instanceColor.needsUpdate = true;
+}
+for (const b of [bodies,heads,hats,umbrellas,hammerM]){ b.mesh.count = b.n; b.mesh.instanceMatrix.needsUpdate = true; }
+// ================================================================ LIFE: vehicles & pigeons
+function makeHorse(scale, hex){
+  const g = new THREE.Group();
+  const m = mat(hex);
+  const body = new THREE.Mesh(GEO,m); body.scale.set(1.45,0.85,0.55); body.position.y=1.12; g.add(body);
+  const neck = new THREE.Mesh(GEO,m); neck.scale.set(0.38,0.75,0.4); neck.position.set(0.72,1.5,0); neck.rotation.z=-0.35; g.add(neck);
+  const head = new THREE.Mesh(GEO,m); head.scale.set(0.62,0.34,0.34); head.position.set(0.98,1.78,0); g.add(head);
+  for (const [lx,lz] of [[0.5,0.18],[0.5,-0.18],[-0.5,0.18],[-0.5,-0.18]]){
+    const leg = new THREE.Mesh(GEO,m); leg.scale.set(0.18,0.75,0.18); leg.position.set(lx,0.38,lz); g.add(leg);
+  }
+  const tail = new THREE.Mesh(GEO,m); tail.scale.set(0.14,0.6,0.14); tail.position.set(-0.78,1.15,0); g.add(tail);
+  g.scale.setScalar(scale);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  return g;
+}
+function makeCart(horseHex){
+  const g = new THREE.Group();
+  const woodM = mat(0x6e5232);
+  const bed = new THREE.Mesh(GEO,woodM); bed.scale.set(2.7,0.4,1.5); bed.position.y=0.78; g.add(bed);
+  for (const s of [-0.72,0.72]){
+    const side = new THREE.Mesh(GEO,woodM); side.scale.set(2.7,0.55,0.12); side.position.set(0,1.2,s); g.add(side);
+  }
+  const load = new THREE.Mesh(GEO, mat(0x7a3f2a,{metalness:0.3}));
+  load.scale.set(2.2,0.4,0.4); load.position.y=1.3; g.add(load);
+  const load2 = new THREE.Mesh(GEO, mat(0x6d3826,{metalness:0.3}));
+  load2.scale.set(2.0,0.35,0.35); load2.position.set(0.1,1.62,0.2); load2.rotation.y=0.08; g.add(load2);
+  const wheels = [];
+  for (const [wx,wz] of [[0.95,0.85],[0.95,-0.85],[-0.95,0.85],[-0.95,-0.85]]){
+    const w = new THREE.Mesh(GEO, mat(0x4a3826));
+    w.scale.set(0.95,0.95,0.14); w.position.set(wx,0.48,wz); g.add(w); wheels.push(w);
+  }
+  const horse = makeHorse(1, horseHex); horse.position.set(2.6,0,0); g.add(horse);
+  const driver = new THREE.Group();
+  const db = new THREE.Mesh(GEO, mat(0x2e2a33)); db.scale.set(0.6,1.0,0.45); db.position.y=1.35; driver.add(db);
+  const dh = new THREE.Mesh(GEO, mat(0xd9a878)); dh.scale.set(0.5,0.5,0.5); dh.position.y=2.1; driver.add(dh);
+  const dhat = new THREE.Mesh(GEO, mat(0x211e1c)); dhat.scale.set(0.56,0.3,0.56); dhat.position.y=2.5; driver.add(dhat);
+  driver.position.set(-1.1,0,0); g.add(driver);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);
+  return {g, wheels};
+}
+function makeLoop(pts){
+  const segs = []; let total = 0;
+  for (let i=0;i<pts.length;i++){
+    const a = pts[i], b = pts[(i+1)%pts.length];
+    const len = Math.hypot(b[0]-a[0], b[1]-a[1]);
+    segs.push({a,b,len,start:total}); total += len;
+  }
+  return {total, at(d){
+    d = ((d % total)+total)%total;
+    for (const s of segs){
+      if (d <= s.start+s.len){
+        const t = (d-s.start)/s.len;
+        return {x:lerp(s.a[0],s.b[0],t), z:lerp(s.a[1],s.b[1],t), ry:Math.atan2(s.b[0]-s.a[0], s.b[1]-s.a[1])};
+      }
+    }
+    return {x:pts[0][0], z:pts[0][1], ry:0};
+  }};
+}
+const cartA = Object.assign(makeCart(0x3a2a20), {loop:makeLoop([[-24,-31],[-7,-31],[-7,-21],[-24,-21]]), speed:1.7, off:0});
+const cartB = Object.assign(makeCart(0x241c16), {loop:makeLoop([[-1,-37],[6,-37],[6,-27],[-1,-27]]), speed:1.15, off:14});
+function poseCarts(t){
+  for (const c of [cartA,cartB]){
+    const d = t*c.speed + c.off;
+    const p = c.loop.at(d);
+    c.g.position.set(p.x, 0.02*Math.sin(t*6+c.off), p.z);
+    c.g.rotation.y = p.ry - Math.PI/2; // local X is forward for wheels/horse
+    for (const w of c.wheels) w.rotation.z = -d/0.48;
+  }
+}
+// riverboat with smoking funnel
+const boat = (()=>{
+  const g = new THREE.Group();
+  const hullM = mat(0x4a3626);
+  const hull = new THREE.Mesh(GEO,hullM); hull.scale.set(9.5,1.3,3.0); hull.position.y=0.15; g.add(hull);
+  const bow = new THREE.Mesh(GEO,hullM); bow.scale.set(1.8,0.9,2.0); bow.position.set(5.3,0.1,0); g.add(bow);
+  const deckh = new THREE.Mesh(GEO, mat(0xd8cdb4)); deckh.scale.set(3.4,1.1,2.4); deckh.position.set(-1.2,1.2,0); g.add(deckh);
+  const funnel = new THREE.Mesh(GEO, mat(0x26242a)); funnel.scale.set(0.75,2.4,0.75); funnel.position.set(1.4,2.1,0); g.add(funnel);
+  const band = new THREE.Mesh(GEO, mat(0x8a3a2a)); band.scale.set(0.82,0.4,0.82); band.position.set(1.4,2.9,0); g.add(band);
+  const crew = [];
+  for (const [cx,cz] of [[-3.4,0.8],[-3.4,-0.8],[2.6,0.9],[3.4,-0.6]]){
+    const cb = new THREE.Mesh(GEO, mat(pick(COATS))); cb.scale.set(0.55,1.2,0.4); cb.position.set(cx,1.35,cz); g.add(cb);
+    const ch = new THREE.Mesh(GEO, mat(0xd9a878)); ch.scale.set(0.45,0.45,0.45); ch.position.set(cx,2.2,cz); g.add(ch);
+    crew.push({cb,ch,cx,cz});
+  }
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);
+  return {g, crew};
+})();
+function poseBoat(t){
+  const u = ((t*0.016+0.12)%1.16)-0.08;
+  const vis = u>0.005 && u<0.995;
+  boat.g.visible = vis;
+  if (!vis) return;
+  const p = CURVE.getPointAt(u), tg = CURVE.getTangentAt(u);
+  boat.g.position.set(p.x, -0.35+0.05*Math.sin(t*1.1), p.z);
+  boat.g.rotation.y = Math.atan2(tg.x, tg.z) - Math.PI/2;
+  boat.g.rotation.z = 0.025*Math.sin(t*1.3);
+  for (const c of boat.crew){
+    c.cb.position.y = 1.35+0.06*Math.sin(t*2.2+c.cx);
+    c.ch.position.y = 2.2+0.06*Math.sin(t*2.2+c.cx);
+  }
+}
+boat.funnelTop = new THREE.Vector3();
+function boatFunnelWorld(out){
+  out.set(1.4, 3.4, 0);
+  return boat.g.localToWorld(out);
+}
+// carriages crossing the bridge
+function makeCarriage(){
+  const g = new THREE.Group();
+  const bodyM = mat(0x1e1c22,{metalness:0.2, roughness:0.5});
+  const body = new THREE.Mesh(GEO,bodyM); body.scale.set(1.9,0.95,1.25); body.position.y=1.0; g.add(body);
+  const hood = new THREE.Mesh(GEO,bodyM); hood.scale.set(0.8,0.5,1.1); hood.position.set(-0.5,1.65,0); g.add(hood);
+  const wheels = [];
+  for (const [wx,wz] of [[0.6,0.68],[0.6,-0.68],[-0.65,0.68],[-0.65,-0.68]]){
+    const w = new THREE.Mesh(GEO, mat(0x2a2622));
+    w.scale.set(0.62,0.62,0.1); w.position.set(wx,0.34,wz); g.add(w); wheels.push(w);
+  }
+  const horse = makeHorse(0.92, 0x2e2118); horse.position.set(2.2,0,0); g.add(horse);
+  const driver = new THREE.Mesh(GEO, mat(0x3a343c)); driver.scale.set(0.55,0.8,0.4); driver.position.set(-0.9,1.85,0); g.add(driver);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);
+  return {g, wheels};
+}
+const carriageA = Object.assign(makeCarriage(), {speed:0.085, off:0.2, dir:1});
+const carriageB = Object.assign(makeCarriage(), {speed:0.07, off:1.4, dir:-1});
+function poseCarriages(t){
+  for (const c of [carriageA,carriageB]){
+    const u = (t*c.speed + c.off) % 2;
+    const s = u<1 ? u : 2-u;
+    const ss = lerp(-0.14, 1.14, s);
+    const p = bridgePoint(ss);
+    c.g.position.set(p.x, p.y+0.28, p.z);
+    const heading = BR.ry + (c.dir*(u<1?1:-1) > 0 ? 0 : Math.PI);
+    c.g.rotation.y = heading;
+    for (const w of c.wheels) w.rotation.z = -(t*c.speed)*8;
+  }
+}
+// pigeons circling the tower
+const pigeons = [];
+for (let i=0;i<14;i++){
+  pigeons.push({r:R(15,30), h:R(26,58), w:R(0.22,0.5)*(rng()<0.5?1:-1), ph:R(0,6.28), fph:R(0,6.28),
+    c: rng()<0.5 ? [0.92,0.9,0.86] : [0.62,0.6,0.58]});
+}
+const pigeonB = new Batch(GEO, mat(0xffffff), pigeons.length);
+const wingB = new Batch(GEO, mat(0xffffff), pigeons.length*2);
+function posePigeons(t){
+  for (let i=0;i<pigeons.length;i++){
+    const p = pigeons[i];
+    const a = p.w*t + p.ph;
+    const x = Math.cos(a)*p.r, z = Math.sin(a)*p.r;
+    const y = p.h + 1.4*Math.sin(t*1.7+p.ph);
+    const ry = a + (p.w>0?Math.PI/2:-Math.PI/2);
+    dummy.position.set(x,y,z); dummy.scale.set(0.32,0.3,0.55); dummy.rotation.set(0,ry,0);
+    dummy.updateMatrix(); pigeonB.mesh.setMatrixAt(i,dummy.matrix);
+    pigeonB.mesh.instanceColor.setXYZ(i,p.c[0],p.c[1],p.c[2]);
+    const flap = Math.sin(t*13+p.fph)*0.75;
+    for (const s of [-1,1]){
+      dummy.position.set(x + Math.cos(ry)*s*0.28, y+0.08, z - Math.sin(ry)*s*0.28);
+      dummy.scale.set(0.42,0.07,0.24); dummy.rotation.set(0,ry,s*flap);
+      dummy.updateMatrix(); wingB.mesh.setMatrixAt(i*2+(s>0?1:0),dummy.matrix);
+      wingB.mesh.instanceColor.setXYZ(i*2+(s>0?1:0),p.c[0],p.c[1],p.c[2]);
+    }
+  }
+  pigeonB.mesh.instanceMatrix.needsUpdate = true; pigeonB.mesh.instanceColor.needsUpdate = true;
+  wingB.mesh.instanceMatrix.needsUpdate = true; wingB.mesh.instanceColor.needsUpdate = true;
+}
+pigeonB.mesh.count = pigeons.length; wingB.mesh.count = pigeons.length*2;
+// ================================================================ LIFE: sparks, steam, clouds
+const sparkSites = [];
+{
+  const w8=towerW(8), w12=towerW(12), w15=towerW(15), w6=towerW(6), w9=towerW(9);
+  const pts = [
+    [w8,8,w8],[-w12,12,-w12],[w15,15,-w15],[-w6,6,w6],
+    [8.6,27.6,8.6],[-8.6,27.6,8.6],[8.6,27.6,-8.6],[-8.6,27.6,-8.6],
+    [4,41.6,6],[-3,41.6,-3],
+    [4,8.2,-20],
+    [w9+3.1,18.6,w9+3.1],
+  ];
+  for (const p of pts){
+    const parts = [];
+    for (let k=0;k<10;k++){
+      const a = R(0,6.28), el = R(0.15,1.2);
+      parts.push({dx:Math.cos(a)*Math.cos(el), dy:Math.sin(el), dz:Math.sin(a)*Math.cos(el), sp:R(2.2,4.8)});
+    }
+    sparkSites.push({x:p[0],y:p[1],z:p[2], period:R(0.9,1.8), ph:R(0,2), parts});
+  }
+}
+const sparkB = new Batch(GEO, new THREE.MeshBasicMaterial({color:0xffffff}), sparkSites.length*11);
+sparkB.mesh.castShadow = false; sparkB.mesh.receiveShadow = false;
+for (let i=0;i<sparkSites.length;i++){
+  for (let k=0;k<11;k++){
+    if (k<10) sparkB.mesh.instanceColor.setXYZ(i*11+k, 3.6,1.45,0.38);
+    else sparkB.mesh.instanceColor.setXYZ(i*11+k, 2.4,0.95,0.22);
+  }
+}
+sparkB.mesh.instanceColor.needsUpdate = true;
+sparkB.mesh.count = sparkSites.length*11;
+const ZERO_M = new THREE.Matrix4().makeScale(0,0,0);
+function poseSparks(t){
+  let i=0;
+  for (const s of sparkSites){
+    const tau = (t + s.ph) % s.period;
+    const bursting = tau < 0.5;
+    for (let k=0;k<10;k++,i++){
+      if (bursting){
+        const p = s.parts[k];
+        const q = tau/0.5;
+        dummy.position.set(s.x+p.dx*p.sp*tau, s.y+p.dy*p.sp*tau-4.5*tau*tau, s.z+p.dz*p.sp*tau);
+        const sc = 0.24*(1-q*0.85);
+        dummy.scale.set(sc,sc,sc); dummy.rotation.set(t*7+k,t*5,0);
+      } else { dummy.matrix.copy(ZERO_M); }
+      if (!bursting) sparkB.mesh.setMatrixAt(i, ZERO_M);
+      else { dummy.updateMatrix(); sparkB.mesh.setMatrixAt(i,dummy.matrix); }
+    }
+    // steady glowing rivet point
+    const pulse = 0.3+0.16*Math.sin(t*11+s.ph*3);
+    dummy.position.set(s.x,s.y+0.2,s.z); dummy.scale.set(pulse,pulse,pulse); dummy.rotation.set(0,0,0);
+    dummy.updateMatrix(); sparkB.mesh.setMatrixAt(i++,dummy.matrix);
+  }
+  sparkB.mesh.instanceMatrix.needsUpdate = true;
+}
+// steam puffs from several sources
+const steamSources = [
+  {get:(o)=>{ o.set(-16-1.2*Math.cos(0.3), 4.5, -18+1.2*Math.sin(0.3)); return o; }, n:9, rate:1.5},   // engine chimney
+  {get:(o)=>o.set(towerW(4)+1.5, 1.6, towerW(4)+1.5), n:7, rate:1.7},
+  {get:(o)=>o.set(-towerW(7)-1.5, 1.6, -towerW(7)-1.5), n:7, rate:1.6},
+  {get:(o)=>o.set(5, 27.5, -6), n:6, rate:1.9},
+  {get:(o)=>o.set(2, 1.0, -16), n:6, rate:1.55},
+];
+const steamPuffs = [];
+for (const src of steamSources){
+  for (let k=0;k<src.n;k++) steamPuffs.push({src, ph:R(0,2), ox:R(-0.3,0.3), oz:R(-0.3,0.3), rot:R(0,3)});
+}
+const steamB = new Batch(GEO, new THREE.MeshBasicMaterial({color:0xe8e2d8, transparent:true, opacity:0.42, depthWrite:false}), steamPuffs.length);
+steamB.mesh.castShadow = false; steamB.mesh.receiveShadow = false;
+steamB.mesh.count = steamPuffs.length;
+const _sv = new THREE.Vector3();
+function poseSteam(t){
+  for (let i=0;i<steamPuffs.length;i++){
+    const p = steamPuffs[i];
+    const src = p.src;
+    src.get(_sv);
+    if (_sv.y < -50){ steamB.mesh.setMatrixAt(i, ZERO_M); continue; }
+    const q = ((t + p.ph) % src.rate) / src.rate;
+    const sc = (0.4 + q*1.7) * (q<0.7 ? 1 : Math.max(0,(1-q)/0.3));
+    dummy.position.set(_sv.x + p.ox + q*1.7, _sv.y + q*4.4, _sv.z + p.oz + q*0.6);
+    dummy.scale.set(sc,sc,sc); dummy.rotation.set(p.rot, p.rot+q, 0);
+    dummy.updateMatrix(); steamB.mesh.setMatrixAt(i,dummy.matrix);
+  }
+  steamB.mesh.instanceMatrix.needsUpdate = true;
+}
+// boat funnel steam (dynamic source)
+const boatSteam = [];
+for (let k=0;k<8;k++) boatSteam.push({ph:R(0,2), ox:R(-0.25,0.25), oz:R(-0.25,0.25), rot:R(0,3)});
+const boatSteamB = new Batch(GEO, new THREE.MeshBasicMaterial({color:0xd8d2c8, transparent:true, opacity:0.5, depthWrite:false}), boatSteam.length);
+boatSteamB.mesh.castShadow = false; boatSteamB.mesh.count = boatSteam.length;
+const _bv = new THREE.Vector3();
+function poseBoatSteam(t){
+  const u = ((t*0.016+0.12)%1.16)-0.08;
+  if (u<=0.005 || u>=0.995){ for (let i=0;i<boatSteam.length;i++) boatSteamB.mesh.setMatrixAt(i,ZERO_M); boatSteamB.mesh.instanceMatrix.needsUpdate=true; return; }
+  const p = CURVE.getPointAt(u), tg = CURVE.getTangentAt(u);
+  const ry = Math.atan2(tg.x, tg.z) - Math.PI/2;
+  _bv.set(p.x + 1.4*Math.cos(ry), 3.1, p.z - 1.4*Math.sin(ry));
+  for (let i=0;i<boatSteam.length;i++){
+    const s = boatSteam[i];
+    const q = ((t + s.ph) % 1.6) / 1.6;
+    const sc = (0.35 + q*1.6) * (q<0.7 ? 1 : Math.max(0,(1-q)/0.3));
+    dummy.position.set(_bv.x + s.ox + q*2.2, _bv.y + q*4.2, _bv.z + s.oz + q*0.7);
+    dummy.scale.set(sc,sc,sc); dummy.rotation.set(s.rot,s.rot+q,0);
+    dummy.updateMatrix(); boatSteamB.mesh.setMatrixAt(i,dummy.matrix);
+  }
+  boatSteamB.mesh.instanceMatrix.needsUpdate = true;
+}
+// voxel clouds drifting around the island
+const clouds = [];
+for (let k=0;k<9;k++){
+  const a = R(0,6.28), rr = R(62,92);
+  const cx = Math.cos(a)*rr, cz = Math.sin(a)*rr, cy = R(-20,-2);
+  const n = RI(5,8);
+  for (let i=0;i<n;i++){
+    clouds.push({x:cx+R(-5,5), y:cy+R(-1.2,1.2), z:cz+R(-3,3), s:R(1.5,3.2), ph:R(0,6.28)});
+  }
+}
+const cloudB = new Batch(GEO, new THREE.MeshStandardMaterial({color:0xfff4e4, vertexColors:true, roughness:1}), clouds.length);
+cloudB.mesh.castShadow = false; cloudB.mesh.receiveShadow = false;
+cloudB.mesh.count = clouds.length;
+for (let i=0;i<clouds.length;i++) cloudB.mesh.instanceColor.setXYZ(i, 1,0.98,0.95);
+cloudB.mesh.instanceColor.needsUpdate = true;
+function poseClouds(t){
+  for (let i=0;i<clouds.length;i++){
+    const c = clouds[i];
+    dummy.position.set(c.x + 3.5*Math.sin(t*0.06+c.ph), c.y + 0.5*Math.sin(t*0.09+c.ph*2), c.z);
+    dummy.scale.set(c.s, c.s*0.55, c.s*0.8); dummy.rotation.set(0,c.ph,0);
+    dummy.updateMatrix(); cloudB.mesh.setMatrixAt(i,dummy.matrix);
+  }
+  cloudB.mesh.instanceMatrix.needsUpdate = true;
+}
+// ================================================================ pose everything for time t
+function poseCamera(t){
+  const p = smooth(t/DUR);
+  const az = lerp(-0.22, 0.22, p);          // ~25 degrees of orbit
+  const r = lerp(148, 124, p);              // gentle push-in
+  const h = lerp(44, 34, p);
+  camera.position.set(Math.sin(az)*r, h, Math.cos(az)*r);
+  camera.lookAt(0, lerp(17,26,p), lerp(3,-1,p));
+}
+function poseAll(t){
+  poseCamera(t);
+  poseWater(t); poseFloaters(t);
+  poseEngine(t); poseDerrick(t); poseCranes(t);
+  posePeople(t); poseCarts(t); poseBoat(t); poseCarriages(t); posePigeons(t);
+  poseSparks(t); poseSteam(t); poseBoatSteam(t); poseClouds(t);
+}
+function renderAt(t){
+  poseAll(t);
+  composer.render();
+}
+window.renderAt = renderAt;
+window.renderAtPNG = (t)=>{ renderAt(t); return renderer.domElement.toDataURL('image/png'); };
+window.__glInfo = (()=>{
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
+})();
+if (!CAPTURE){
+  const t0 = performance.now();
+  (function loop(){
+    renderAt(((performance.now()-t0)/1000) % DUR);
+    requestAnimationFrame(loop);
+  })();
+}
+renderAt(0);
+window.__ready = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+
+// ---------- Shibuya Crossing ----------
+{
+  const g=new THREE.Group(); g.position.set(6,0,22); island.add(g);
+  // asphalt
+  const road=box(15,0.25,15,std({color:0x3a3d42,roughness:0.95}),0,0.28,0); g.add(road);
+  // zebra stripes: 4 directions
+  const zebra=std({color:0xf2f2ee,roughness:0.8});
+  for(let i=0;i<7;i++){
+    const o=-5.4+i*1.8;
+    g.add(box(1.1,0.06,3.2,zebra,o,0.44,5.6));
+    g.add(box(1.1,0.06,3.2,zebra,o,0.44,-5.6));
+    g.add(box(3.2,0.06,1.1,zebra,5.6,0.44,o));
+    g.add(box(3.2,0.06,1.1,zebra,-5.6,0.44,o));
+  }
+  // diagonal stripes
+  for(let i=0;i<5;i++){
+    const o=-4.4+i*2.2;
+    const a=box(2.6,0.06,0.8,zebra,o*0.7,0.44,o*0.7); a.rotation.y=Math.PI/4; g.add(a);
+    const b=box(0.8,0.06,2.6,zebra,o*0.7,0.44,-o*0.7); b.rotation.y=Math.PI/4; g.add(b);
+  }
+  // surrounding buildings with billboard screens
+  const billTex=[0,1,2].map(k=>canvasTex(64,64,c=>{
+    c.fillStyle='#101018';c.fillRect(0,0,64,64);
+    const cols=[['#ff2d78','#00e5ff','#ffe600'],['#7c4dff','#00e676','#ff9100'],['#00b0ff','#ff1744','#ffee58']][k];
+    for(let i=0;i<26;i++){c.fillStyle=pick(cols);c.globalAlpha=R(0.5,1);c.fillRect(R(0,56),R(0,56),R(4,14),R(3,10));}
+    c.globalAlpha=1;
+  }));
+  const bDefs=[[-11,0,-9,7,12,6],[11,0,-9,6,15,6],[-12,0,8,6,9,7],[12,0,9,7,11,6],[0,0,-12,9,8,5]];
+  bDefs.forEach(([x,y,z,w,h,d],i)=>{
+    const b=box(w,h,d,std({color:pick([0x8b93a1,0x9aa2ad,0x767e8b]),roughness:0.8}),x,h/2+0.3,z);
+    g.add(b);
+    const face=new THREE.Mesh(new THREE.PlaneGeometry(w*0.95,h*0.55),new THREE.MeshBasicMaterial({map:billTex[i%3],toneMapped:true}));
+    face.position.set(x+(Math.abs(x)>8?-Math.sign(x)*w*0.01:0),h*0.62,z+(Math.abs(z)>8&&Math.abs(x)<8?-Math.sign(z)*d*0.01:0));
+    if(Math.abs(x)>8)face.rotation.y=-Math.sign(x)*Math.PI/2;
+    face.position.x+=Math.abs(x)>8?-Math.sign(x)*w*0.51:0;
+    face.position.z+=Math.abs(x)<=8?-Math.sign(z)*d*0.51:0;
+    g.add(face);
+    // smaller screen on other faces
+    if(i<3){const f2=face.clone();f2.position.set(x,h*0.35,z+(Math.abs(z)>8?-Math.sign(z)*d*0.51:0));f2.rotation.y=Math.abs(z)>8?0:Math.PI/2;
+      if(Math.abs(x)>8){f2.rotation.y=-Math.sign(x)*Math.PI/2;f2.position.set(x-Math.sign(x)*w*0.51,h*0.35,z);}
+      g.add(f2);}
+  });
+  // traffic lights
+  const tlPole=(x,z)=>{const p=cyl(0.09,0.09,2.6,std({color:0x22252a}),x,1.6,z,6);g.add(p);
+    const h=box(0.5,1.0,0.35,std({color:0x1a1d22}),x,3.0,z);g.add(h);
+    const red=sph(0.14,std({color:0x330000,emissive:0xff2211,emissiveIntensity:0}),x,3.3,z+0.2,6,5);
+    const grn=sph(0.14,std({color:0x001a05,emissive:0x22ff55,emissiveIntensity:0}),x,2.75,z+0.2,6,5);
+    g.add(red);g.add(grn);return[red.material,grn.material];};
+  const[redM1,grnM1]=tlPole(8.2,8.2); const[redM2,grnM2]=tlPole(-8.2,-8.2);
+  // crowd crossing diagonally + cars, on a 6 s cycle (divides 12 -> seamless)
+  const crowd=new THREE.Group(); g.add(crowd);
+  const pax=[];
+  for(let i=0;i<64;i++){
+    const person=makeTinyPerson(pick([0xe74c3c,0x3498db,0xf1c40f,0x9b59b6,0x1abc9c,0xe67e22,0xecf0f1,0x2c3e50]));
+    crowd.add(person.mesh);
+    pax.push({p:person,off:rand(),lane:RI(0,3),dir:rand()<0.5?1:-1});
+  }
+  // two cars that cross during vehicle phase
+  const car1=makeTaxi(); car1.rotation.y=Math.PI/2; g.add(car1);
+  const car2=makeBus(); g.add(car2);
+  anim.push(t=>{
+    const tl=(t%6);
+    const pedPhase=tl>3.0&&tl<5.8;      // people cross
+    const carPhase=tl<2.7||tl>5.9;      // cars go
+    // people
+    for(const q of pax){
+      const u=tri((tl-3.0)/2.8,1,q.off);
+      const visible=pedPhase&&tl>3.0&&tl<5.8;
+      q.p.mesh.visible=visible;
+      if(!visible)continue;
+      const a=8.5;
+      let x,z;
+      if(q.lane===0){x=-a+u*2*a*q.dir*-1;z=-a+((q.off*7)|0)*0.4;}
+      if(q.lane===1){x=-a+u*2*a;z=a;}
+      if(q.lane===2){ // diagonal
+        x=-a+u*2*a;z=-a+u*2*a;
+      }
+      if(q.lane===3){x=a-u*2*a;z=-a+u*1.2;}
+      q.p.mesh.position.set(x,0.45,z);
+      q.p.step(t);
+    }
+    // cars
+    const cu=tl<2.7?tl/2.7:1;
+    const cu2=tl>5.9?(tl-5.9)/2.8:1;
+    car1.visible=tl<2.7; car2.visible=tl>5.7;
+    if(car1.visible){const u=tl<2.7?tl/2.7:1;car1.position.set(-11+u*22,0.35,-3.5);}
+    if(car2.visible){const u=(tl-5.7)/2.9;car2.position.set(3.5,0.35,11-u*22);}
+    // lights
+    const ped=pedPhase;
+    redM1.emissiveIntensity=ped?3:0.15; grnM1.emissiveIntensity=ped?0.15:3;
+    redM2.emissiveIntensity=ped?3:0.15; grnM2.emissiveIntensity=ped?0.15:3;
+  });
+}

@@ -1,0 +1,42 @@
+{
+    "scene_stats":  {
+                        "html_lines":  1190,
+                        "html_bytes":  53542
+                    },
+    "three_js":  "0.160.0",
+    "label":  "Qwen4-35B-A3B (low)",
+    "date":  "2026-12-04",
+    "timeline_local":  {
+                           "prompt_sent":  "2026-12-04T04:23:53-06:00",
+                           "final_reply":  "2026-12-04T04:44:47-06:00"
+                       },
+    "video":  {
+                  "file":  "paris.mp4",
+                  "width":  1280,
+                  "height":  720,
+                  "fps":  30,
+                  "frames":  420,
+                  "duration_seconds":  14,
+                  "codec":  "h264 High, yuv420p, CRF 17, faststart",
+                  "audio":  null,
+                  "size_bytes":  9064749
+              },
+    "follow_up_messages":  [
+
+                           ],
+    "model_reported":  "Qwen4-35B-A3B-Q4_K_M (GGUF, llama.cpp with draft-mtp)",
+    "reasoning_effort":  "low",
+    "notes":  "Sequential overnight run with verbatim prompt.md, zero hints or intervention. Local paths in copied text files were replaced with \u003cthis folder\u003e.",
+    "build_time_minutes":  21,
+    "gpu":  "NVIDIA GeForce RTX 5090 (local llama-server CUDA + ANGLE D3D11 WebGL)",
+    "build_time_seconds":  1254,
+    "model_requested":  "qwen4-local/qwen4-35b-a3b",
+    "not_in_repo":  "node_modules (npm install restores playwright-core from package.json), raw frames/ dump (420 PNGs), and scratch test/review stills",
+    "inference":  {
+                      "turns":  88,
+                      "generated_tokens":  113221,
+                      "avg_tokens_per_second":  142.6,
+                      "peak_context_tokens":  155426
+                  },
+    "harness":  "OpenCode (via T3 Code), as a delegated agent"
+}

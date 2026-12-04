@@ -1,0 +1,223 @@
+
+// ---------- tree scattering ----------
+{
+  const spots=[];
+  const forbidden=[[-30,-14,14],[4,-16,17],[30,4,8],[-24,14,7],[6,22,12],[-8,0,12],[-44,8,10],[30,-20,14]];
+  function ok(x,z){
+    if(Math.abs(z)<9.5)return false;
+    for(const[fx,fz,fr]of forbidden)if((x-fx)**2+(z-fz)**2<fr*fr)return false;
+    for(const[px,pz]of spots)if((x-px)**2+(z-pz)**2<16)return false;
+    return true;
+  }
+  function addTree(factory,x,z,s=1){
+    const tr=factory(); tr.position.set(x,0,z); tr.scale.setScalar(s*1.3); tr.rotation.y=R(0,TAU);
+    island.add(tr); spots.push([x,z]);
+  }
+  // clusters: cherry along paths, maples in groves, pines dotted, bamboo stands
+  const cherrySpots=[[-22,16],[-14,20],[-6,24],[-20,26],[18,18],[-16,-20],[-20,-2],[-4,18],[26,8],[30,-12],[-40,18],[10,-12],[22,-16],[-12,-26],[-24,-30],[39,13],[-40,18]];
+  cherrySpots.forEach(([x,z])=>ok(x,z)&&addTree(makeCherry,x,z,R(0.85,1.3)));
+  for(let i=0;i<16;i++){
+    const th=R(0,TAU), rr=R(12,42);
+    const x=Math.cos(th)*rr, z=Math.sin(th)*rr;
+    if(ok(x,z))addTree(makeMaple,x,z,R(0.8,1.2));
+  }
+  for(let i=0;i<14;i++){
+    const th=R(0,TAU), rr=R(14,44);
+    const x=Math.cos(th)*rr, z=Math.sin(th)*rr;
+    if(ok(x,z))addTree(makePine,x,z,R(0.8,1.35));
+  }
+  // bamboo groves
+  function bamboo(x,z){
+    const g=new THREE.Group(); g.position.set(x,0,z); island.add(g); spots.push([x,z]);
+    const m=std({color:0x7fb84a,roughness:0.8});
+    const m2=std({color:0x9ccc65,roughness:0.8});
+    for(let i=0;i<22;i++){
+      const px=R(-2.2,2.2),pz=R(-2.2,2.2),h=R(4,6.5);
+      const c=cyl(0.09,0.11,h,rand()<0.5?m:m2,px,h/2,pz,5);
+      c.rotation.z=R(-0.06,0.06); g.add(c);
+    }
+    const leaf=std({color:0x66a03c,flatShading:true});
+    for(let i=0;i<5;i++)g.add(cone(R(0.7,1.1),R(1.2,1.8),leaf,R(-2,2),R(4.5,6),R(-2,2),5));
+  }
+  bamboo(-34,20); bamboo(16,-14); bamboo(-16,-22);
+}
+
+// ---------- people, cyclists, cars, boats ----------
+{
+  const roadCurve=window.__roadCurve;
+  // cars + buses on ring road (1 lap / 12 s -> seamless)
+  const vehicles=[];
+  for(let i=0;i<9;i++){
+    const isBus=i%4===3;
+    const v=isBus?makeBus():makeTaxi();
+    island.add(v);
+    vehicles.push({v,ph:i/9+R(-0.02,0.02),speed:1,lane:i%2?0.7:-0.7});
+  }
+  anim.push(t=>{
+    for(const q of vehicles){
+      const u=(((t/T)*q.speed+q.ph)%1+1)%1;
+      const p=roadCurve.getPointAt(u), tan=roadCurve.getTangentAt(u);
+      const nx=-tan.z,nz=tan.x;
+      // lift vehicles over the river bridges at x=±40
+      const bz=Math.max(0,1-Math.abs(Math.abs(p.x)-40)/6)*Math.max(0,1-Math.abs(p.z)/10);
+      q.v.position.set(p.x+nx*q.lane,0.42+0.75*bz,p.z+nz*q.lane);
+      q.v.lookAt(p.x+nx*q.lane+tan.x,0.42+0.75*bz,p.z+nz*q.lane+tan.z);
+    }
+  });
+  // cyclists on a park loop
+  const loopPts=[];
+  for(let i=0;i<60;i++){const th=i/60*TAU;loopPts.push(new THREE.Vector3(-16+Math.cos(th)*9,0,20+Math.sin(th)*5.5));}
+  const loop=new THREE.CatmullRomCurve3(loopPts,true);
+  for(let i=0;i<4;i++){
+    const g=new THREE.Group();
+    g.add(box(0.12,0.5,1.1,std({color:0x22252a}),0,0.45,0));
+    g.add(cyl(0.32,0.32,0.08,std({color:0x111}),0,0.34,-0.5,10).rotateZ(Math.PI/2));
+    g.add(cyl(0.32,0.32,0.08,std({color:0x111}),0,0.34,0.5,10).rotateZ(Math.PI/2));
+    const rider=makeTinyPerson(pick([0xe74c3c,0x3498db,0xf39c12,0x2ecc71]));
+    rider.mesh.position.set(0,0.55,-0.1); rider.mesh.scale.setScalar(0.9);
+    g.add(rider.mesh);
+    island.add(g);
+    anim.push(t=>{
+      const u=((t/T)*2+i/4)%1;
+      const p=loop.getPointAt(u),tan=loop.getTangentAt(u);
+      g.position.set(p.x,0.1,p.z);
+      g.lookAt(p.x+tan.x,0.1,p.z+tan.z);
+      rider.step(t);
+    });
+  }
+  // walkers: ping-pong segments + idle poses
+  const walkerDefs=[
+    [[-20,18],[-8,22]], [[-8,22],[6,24]], [[6,24],[16,20]], [[-30,12],[-24,14]],
+    [[-12,12],[-4,16]], [[-2,12],[6,14]], [[-12,14],[-4,16]], [[22,12],[26,16]],
+    [[26,16],[30,12]], [[-40,12],[-32,14]], [[-32,14],[-26,16]], [[10,-12],[16,-16]],
+    [[16,-16],[22,-18]], [[-16,-22],[-8,-26]], [[-8,-26],[0,-28]], [[28,11],[34,15]],
+    [[-44,12],[-40,16]], [[2,16],[-4,18]], [[-28,-18],[-22,-24]], [[36,-8],[40,-12]],
+  ];
+  const cols=[0xe74c3c,0x3498db,0xf1c40f,0x9b59b6,0x1abc9c,0xe67e22,0xecf0f1,0x34495e,0xff8ad2,0x7f8c8d];
+  walkerDefs.forEach(([A,B],idx)=>{
+    const n=RI(3,6);
+    for(let i=0;i<n;i++){
+      const p=makeTinyPerson(pick(cols));
+      const a=new THREE.Vector3(A[0],0,A[1]), b=new THREE.Vector3(B[0],0,B[1]);
+      const ph=rand(), spd=pick([1,1,2]);
+      const umb=rand()<0.3;
+      if(umb){
+        const um=sph(0.55,std({color:pick([0xe8352a,0x1e5bb8,0xf2c43d,0x2e9e4f]),roughness:0.6}),0,1.62,0,8,5);
+        um.scale.y=0.45; p.mesh.add(um);
+        p.mesh.add(cyl(0.03,0.03,0.5,std({color:0x333}),0,1.35,0,4));
+      }
+      island.add(p.mesh);
+      anim.push(t=>{
+        const u=tri(t,12/spd,ph);
+        p.mesh.position.set(a.x+(b.x-a.x)*u,0.05,a.z+(b.z-a.z)*u);
+        const dx=(b.x-a.x), dz=(b.z-a.z);
+        p.mesh.rotation.y=Math.atan2(dx*(u<0.5?1:-1),dz*(u<0.5?1:-1));
+        p.step(t);
+      });
+    }
+  });
+  // a few idle people near landmarks
+  for(let i=0;i<14;i++){
+    const th=R(0,TAU), rr=R(8,40);
+    const x=Math.cos(th)*rr,z=Math.sin(th)*rr;
+    if(Math.abs(z)<9)continue;
+    const p=makeTinyPerson(pick(cols));
+    p.mesh.position.set(x,0.05,z); p.mesh.rotation.y=R(0,TAU);
+    island.add(p.mesh);
+    anim.push(t=>{p.step(t);});
+  }
+  // boats on the river
+  for(let i=0;i<3;i++){
+    const {g,lan}=makeBoat();
+    const x0=R(-40,30), amp=R(9,16), ph=R(0,TAU), zz=R(-3,3);
+    island.add(g);
+    anim.push(t=>{
+      g.position.set(x0+amp*Math.sin(t*TAU/T+ph),-0.55+0.1*Math.sin(t*TAU*3/T+ph),zz);
+      g.rotation.z=0.04*Math.sin(t*TAU*2/T+ph);
+      g.rotation.y=0.12*Math.cos(t*TAU/T+ph);
+      lan.material.emissiveIntensity=2.0+0.6*Math.sin(t*TAU*2/T+ph);
+    });
+  }
+}
+
+// ---------- birds / cranes, petals, balloons, clouds ----------
+{
+  // flying birds in circular orbits (integer laps per loop)
+  const birdM=std({color:0xf4f4f0,roughness:0.7});
+  const tipM=std({color:0x22252a,roughness:0.7});
+  for(let i=0;i<9;i++){
+    const g=new THREE.Group();
+    g.add(box(0.3,0.22,0.8,birdM,0,0,0));
+    const wl=box(1.1,0.06,0.34,birdM,-0.65,0.05,0);
+    const wr=box(1.1,0.06,0.34,birdM,0.65,0.05,0);
+    wl.add(box(0.3,0.07,0.3,tipM,-0.6,0,0)); wr.add(box(0.3,0.07,0.3,tipM,0.6,0,0));
+    g.add(wl); g.add(wr);
+    scene.add(g);
+    const r=R(75,115), y=R(28,52), a0=R(0,TAU), k=pick([1,1,-1]), ph=R(0,TAU);
+    anim.push(t=>{
+      const a=a0+TAU*t/T*k;
+      g.position.set(Math.cos(a)*r,y+1.5*Math.sin(t*TAU*2/T+ph),Math.sin(a)*r*0.85);
+      g.rotation.y=-a+(k>0?Math.PI/2:-Math.PI/2);
+      const flap=0.7*Math.sin(t*TAU*8/T+ph);
+      wl.rotation.z=flap; wr.rotation.z=-flap;
+    });
+  }
+  // cherry blossom petals (wrapped fall -> seamless)
+  const petalGeo=new THREE.PlaneGeometry(0.22,0.18);
+  const petalM=std({color:0xf7c6d9,side:THREE.DoubleSide,roughness:0.8,transparent:true,opacity:0.95});
+  const NP=160;
+  const petals=new THREE.InstancedMesh(petalGeo,petalM,NP);
+  scene.add(petals);
+  const pd=[];
+  for(let i=0;i<NP;i++){
+    pd.push({x:R(-70,70),z:R(-60,60),o:rand(),n:pick([1,1,2]),ph:R(0,TAU),k1:pick([1,2,3]),k2:pick([1,2])});
+  }
+  const dummy=new THREE.Object3D();
+  anim.push(t=>{
+    for(let i=0;i<NP;i++){
+      const q=pd[i];
+      const fall=((t*(10/3)*q.n+q.o*40)%40);
+      dummy.position.set(q.x+2.2*Math.sin(t*TAU/T+q.ph),26-fall,q.z+1.6*Math.cos(t*TAU/T*1+q.ph));
+      dummy.rotation.set(TAU*t/T*q.k1+q.ph,TAU*t/T*q.k2+q.ph,q.ph);
+      dummy.updateMatrix(); petals.setMatrixAt(i,dummy.matrix);
+    }
+    petals.instanceMatrix.needsUpdate=true;
+  });
+  // hot-air balloons
+  function balloon(x,y,z,col){
+    const g=new THREE.Group();
+    const tex=canvasTex(64,32,c=>{
+      for(let i=0;i<8;i++){c.fillStyle=i%2?col:'#f4f4f0';c.fillRect(i*8,0,8,32);}
+    });
+    const env=sph(3.2,std({map:tex,roughness:0.6}),0,0,0,14,12);
+    env.scale.set(1,1.18,1); g.add(env);
+    g.add(cyl(1.1,2.6,1.6,std({map:tex,roughness:0.6}),0,-3.1,0,10));
+    g.add(box(1.1,0.9,1.1,std({color:0x8a6238,roughness:0.9}),0,-5.4,0));
+    for(const[sx,sz]of[[-0.5,-0.5],[0.5,-0.5],[-0.5,0.5],[0.5,0.5]])
+      g.add(cyl(0.03,0.03,1.6,std({color:0x4a3524}),sx,-4.3,sz,4));
+    scene.add(g);
+    const ph=R(0,TAU);
+    anim.push(t=>{
+      g.position.set(x+6*Math.sin(t*TAU/T+ph),y+1.4*Math.sin(t*TAU/6+ph*2),z+6*Math.cos(t*TAU/T+ph));
+      g.rotation.y=0.15*Math.sin(t*TAU/12+ph);
+    });
+  }
+  balloon(108,58,42,'#e8352a'); balloon(-102,64,-34,'#e8352a'); balloon(14,70,-108,'#1e5bb8');
+  // voxel clouds
+  const cloudM=new THREE.MeshLambertMaterial({color:0xffffff});
+  for(let i=0;i<9;i++){
+    const g=new THREE.Group();
+    const n=RI(3,6);
+    for(let k=0;k<n;k++){
+      const b=box(R(3,6),R(1.5,2.5),R(2.5,4),cloudM,R(-5,5),R(-0.6,0.6),R(-1.5,1.5));
+      b.castShadow=false; b.receiveShadow=false; g.add(b);
+    }
+    const th=R(0,TAU), rr=R(85,150);
+    const x=Math.cos(th)*rr, z=Math.sin(th)*rr, y=R(34,66);
+    scene.add(g);
+    const ph=R(0,TAU);
+    anim.push(t=>{
+      g.position.set(x+7*Math.sin(t*TAU/T+ph),y+1.2*Math.sin(t*TAU/6+ph),z+5*Math.cos(t*TAU/T+ph));
+    });
+  }
+}

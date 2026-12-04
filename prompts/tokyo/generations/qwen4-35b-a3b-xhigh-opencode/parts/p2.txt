@@ -1,0 +1,218 @@
+
+// ---------- island ----------
+const island = new THREE.Group(); scene.add(island);
+
+// coastline radius function (irregular oval)
+const coastR = th => 50 * (1 + 0.13*Math.sin(2*th+0.7) + 0.09*Math.sin(5*th+2.1) + 0.05*Math.sin(9*th+4.0));
+
+// grass top: polar grid with river channel carved down
+{
+  const NR=26, NT=96, pos=[], col=[], idx=[];
+  const g1=new THREE.Color(0x5fae3f), g2=new THREE.Color(0x86c95a), bed=new THREE.Color(0x3d6b35);
+  for(let i=0;i<=NR;i++){
+    for(let j=0;j<=NT;j++){
+      const th=j/NT*TAU, f=i/NR;
+      let r=coastR(th)*f;
+      let x=Math.cos(th)*r, z=Math.sin(th)*r;
+      let y=(Math.sin(x*0.35)*Math.cos(z*0.3))*0.22 + (rand()-0.5)*0.06;
+      const az=Math.abs(z);
+      if(az<7 && f>0.12){ y=-1.2; }           // river channel
+      else if(az<8.6 && f>0.12){ y=Math.min(y,0.05); }
+      pos.push(x,y,z);
+      const c=g1.clone().lerp(g2, rand()*0.9);
+      if(az<8.6 && f>0.12) c.lerp(bed,0.55);
+      col.push(c.r,c.g,c.b);
+    }
+  }
+  for(let i=0;i<NR;i++)for(let j=0;j<NT;j++){
+    const a=i*(NT+1)+j, b=a+NT+1;
+    idx.push(a,a+1,b, b,a+1,b+1);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,std({vertexColors:true,flatShading:true,roughness:0.95}));
+  m.receiveShadow=true; island.add(m);
+}
+
+// cliff sides: layered strata skirt
+{
+  const NT=96, layers=[0,-1.6,-3.4,-5.6,-8.2,-11,-14,-17.5,-21];
+  const shrink=[1,0.99,0.95,0.89,0.81,0.71,0.59,0.45,0.30];
+  const bandCols=[0x4a4a52,0x8a4a2a,0xc2a06a,0x6b4a30,0x3f3f46,0x96552e,0xb08a55,0x5c4632,0x4a4a52];
+  const pos=[],col=[],idx=[];
+  for(let li=0; li<layers.length; li++){
+    for(let j=0;j<=NT;j++){
+      const th=j/NT*TAU;
+      const n=1+0.04*Math.sin(th*7+li*1.7)+0.03*Math.sin(th*13-li);
+      const r=coastR(th)*shrink[li]*n;
+      pos.push(Math.cos(th)*r, layers[li]+(li?Math.sin(th*5+li)*0.5:0), Math.sin(th)*r);
+      const c=new THREE.Color(bandCols[li]);
+      c.offsetHSL(0,0,(rand()-0.5)*0.06);
+      col.push(c.r,c.g,c.b);
+    }
+  }
+  const W=NT+1;
+  for(let li=0;li<layers.length-1;li++)for(let j=0;j<NT;j++){
+    const a=li*W+j,b=a+W;
+    idx.push(a,b,a+1, b,b+1,a+1);
+  }
+  // cap bottom with a disc
+  const cbase=pos.length/3;
+  pos.push(0,layers[layers.length-1]-2,0); col.push(0.24,0.24,0.27);
+  const last=(layers.length-1)*W;
+  for(let j=0;j<NT;j++) idx.push(last+j, cbase, last+j+1);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,std({vertexColors:true,flatShading:true,roughness:1,side:THREE.DoubleSide}));
+  m.castShadow=true; m.receiveShadow=true; island.add(m);
+}
+
+// mossy outcrops, hanging roots, flowering vines on the rim
+{
+  const mossM=std({color:0x4e8a34,flatShading:true,roughness:1});
+  const rockM=std({color:0x55555e,flatShading:true,roughness:1});
+  const rootM=std({color:0x5c4632,roughness:1});
+  for(let i=0;i<26;i++){
+    const th=R(0,TAU), r=coastR(th)*R(0.9,1.0);
+    const x=Math.cos(th)*r, z=Math.sin(th)*r;
+    if(rand()<0.5){
+      const o=sph(R(1.2,2.6), rand()<0.5?mossM:rockM, x, R(-3,0.5), z, 6,5);
+      o.scale.y=R(0.5,0.9); island.add(o);
+    } else {
+      // hanging root / vine with flowers
+      const len=R(3,8);
+      const v=cyl(0.06,0.1,len,rootM,x,len/2-0.5,z,5);
+      v.rotation.z=R(-0.15,0.15); island.add(v);
+      const nf=RI(2,4);
+      for(let k=0;k<nf;k++){
+        const f=sph(0.22,std({color:rand()<0.5?0xf2a7c3:0xfff3f5,emissive:0x33111a,roughness:0.6}),x+R(-0.4,0.4),-len*R(0.4,1)-0.5,z+R(-0.4,0.4),6,5);
+        island.add(f);
+      }
+    }
+  }
+}
+
+// stalactite spikes under the island
+{
+  const m=std({color:0x4c4c55,flatShading:true,roughness:1});
+  for(let i=0;i<16;i++){
+    const th=R(0,TAU), rr=coastR(th)*R(0.05,0.62);
+    const x=Math.cos(th)*rr, z=Math.sin(th)*rr;
+    const h=R(5,16), r=R(0.8,2.4);
+    const s=cone(r,h,m,x,-21-h/2+R(0,3),z,6);
+    s.rotation.x=Math.PI; s.rotation.z=R(-0.12,0.12);
+    island.add(s);
+  }
+  const big=cone(6,22,m,R(-6,6),-27,R(-5,5),7); big.rotation.x=Math.PI; island.add(big);
+}
+
+// ---------- river + waterfalls ----------
+{
+  const waterTex=canvasTex(64,64,g=>{
+    g.fillStyle='#3ec8c9'; g.fillRect(0,0,64,64);
+    g.strokeStyle='rgba(255,255,255,0.28)'; g.lineWidth=1.5;
+    for(let i=0;i<7;i++){g.beginPath();const y=R(0,64);g.moveTo(0,y);
+      for(let x=0;x<=64;x+=8)g.lineTo(x,y+Math.sin(x*0.4+i)*2.5);g.stroke();}
+  },true);
+  waterTex.repeat.set(16,2);
+  const wgeo=new THREE.PlaneGeometry(108,13,64,6);
+  wgeo.rotateX(-Math.PI/2);
+  const wmat=std({map:waterTex,color:0x9ff2ee,transparent:true,opacity:0.94,roughness:0.25,metalness:0.05,emissive:0x0f6e6e,emissiveIntensity:0.35});
+  const water=new THREE.Mesh(wgeo,wmat);
+  water.position.set(2,-0.55,0); water.receiveShadow=true;
+  island.add(water);
+  const base=wgeo.attributes.position.array.slice();
+  anim.push(t=>{
+    const p=wgeo.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=base[i*3], z=base[i*3+2];
+      p.setY(i, 0.13*Math.sin(x*0.55+t*TAU*2/T)+0.09*Math.sin(z*1.4-t*TAU*3/T+x*0.2));
+    }
+    p.needsUpdate=true; wgeo.computeVertexNormals();
+    waterTex.offset.x=(t*2/T)%1;
+  });
+
+  // waterfall sheets off both ends + mist
+  const fallTex=canvasTex(32,64,g=>{
+    g.fillStyle='rgba(210,240,250,0.0)'; g.clearRect(0,0,32,64);
+    for(let i=0;i<55;i++){
+      g.fillStyle=`rgba(255,255,255,${R(0.35,0.9)})`;
+      const x=R(0,32); g.fillRect(x,R(-20,44),R(1.5,3.5),R(20,42));
+    }
+  },true);
+  const mistTex=canvasTex(64,64,g=>{
+    const gr=g.createRadialGradient(32,32,4,32,32,30);
+    gr.addColorStop(0,'rgba(255,255,255,0.85)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr; g.fillRect(0,0,64,64);
+  });
+  function waterfall(x,z,w,h,dirX){
+    const g=new THREE.PlaneGeometry(w,h,1,1);
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:fallTex.clone(),transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false,fog:false,color:0xe8f6ff}));
+    m.material.map.repeat.set(1,h/14);
+    m.position.set(x+dirX*0.6,-0.5-h/2,z);
+    m.rotation.y=dirX>0?0:Math.PI;
+    island.add(m);
+    // water lip at the rim so the sheet connects to the river
+    const lip=new THREE.Mesh(new THREE.PlaneGeometry(w,3),new THREE.MeshBasicMaterial({map:waterTex.clone(),color:0x9ff2ee,transparent:true,opacity:0.95}));
+    lip.material.map.repeat.set(3,0.5);
+    lip.rotation.x=-Math.PI/2;
+    lip.position.set(x+dirX*1.0,-0.5,z);
+    island.add(lip);
+    // rock ledge under the lip so the water pours off a rocky promontory
+    const ledge=box(w+2,2.2,5,std({color:0x6b4a30,flatShading:true,roughness:1}),x+dirX*1.2,-1.8,z);
+    island.add(ledge);
+    const ledge2=box(w*0.6,1.6,3.5,std({color:0x8a4a2a,flatShading:true,roughness:1}),x+dirX*2.6,-2.6,z);
+    island.add(ledge2);
+    anim.push(t=>{m.material.map.offset.y=(t*3/T)%1;lip.material.map.offset.x=(t*2/T)%1;});
+    // mist puffs at the bottom
+    for(let i=0;i<4;i++){
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:0.5,depthWrite:false,fog:false}));
+      s.position.set(x+dirX*R(0,3),-0.5-h+R(0,4),z+R(-w/2,w/2));
+      const sc=R(5,9); s.scale.set(sc,sc*0.7,1);
+      island.add(s);
+      const ph=R(0,TAU);
+      anim.push(t=>{const k=0.5+0.5*Math.sin(t*TAU*2/T+ph);s.material.opacity=0.3+0.3*k;s.scale.set(sc*(0.9+0.2*k),sc*0.7*(0.9+0.2*k),1);});
+    }
+  }
+  waterfall(56.2,0,13,24,1);
+  waterfall(-52.2,0,13,24,-1);
+  // 3 smaller rim waterfalls
+  [[0.9,7,13],[2.4,6,11],[4.3,8,14]].forEach(([th,w,h])=>{
+    const r=coastR(th)*0.985;
+    const x=Math.cos(th)*r,z=Math.sin(th)*r;
+    fallTex.offset;
+    const g=new THREE.PlaneGeometry(w,h);
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:fallTex.clone(),transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+    m.material.map.repeat.set(1,h/14);
+    m.position.set(x,-0.4-h/2,z);
+    m.lookAt(x*2,-0.4-h/2,z*2);
+    island.add(m);
+    anim.push(t=>{m.material.map.offset.y=(t*3/T)%1;});
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:0.45,depthWrite:false,fog:false}));
+    s.position.set(x*1.06,-0.4-h+1,z*1.06); s.scale.set(7,5,1); island.add(s);
+  });
+}
+
+// ---------- Mount Fuji ----------
+{
+  const pts=[];
+  for(let i=0;i<=14;i++){const f=i/14;pts.push(new THREE.Vector2(12*Math.pow(1-f,1.35)+0.4, f*24));}
+  const g=new THREE.LatheGeometry(pts,40);
+  const pos=g.attributes.position, col=[];
+  const rock=new THREE.Color(0x6e7f92), snow=new THREE.Color(0xf4f8ff);
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i), x=pos.getX(i), z=pos.getZ(i);
+    const line=15+Math.sin(Math.atan2(z,x)*5)*1.4;
+    const c=y>line?snow:rock.clone().offsetHSL(0,0,(y/24)*0.08);
+    col.push(c.r,c.g,c.b);
+  }
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.computeVertexNormals();
+  const fuji=new THREE.Mesh(g,std({vertexColors:true,flatShading:true,roughness:0.9}));
+  fuji.position.set(10,0,-44); fuji.castShadow=true; fuji.receiveShadow=true;
+  island.add(fuji);
+}

@@ -1,0 +1,36 @@
+{
+    "video":  {
+                  "file":  "tokyo.mp4",
+                  "width":  1080,
+                  "height":  1080,
+                  "fps":  30,
+                  "frames":  360,
+                  "duration_seconds":  12,
+                  "codec":  "h264 High, yuv420p, CRF 18, faststart",
+                  "audio":  null,
+                  "size_bytes":  6185814
+              },
+    "not_in_repo":  "node_modules (npm install restores puppeteer-core from package.json) and scratch preview PNGs",
+    "model_reported":  "Qwen4-35B-A3B-Q4_K_M (GGUF, llama.cpp with draft-mtp)",
+    "harness":  "OpenCode (local llama-server)",
+    "notes":  "Local Qwen4-35B-A3B (Q4_K_M + MTP draft model, 256K ctx) via OpenCode at reasoning_effort=xhigh. Active inference window 2026-12-03 21:09:44 to 21:35:38 (-06:00); NOTES.md estimates ~27 min total wall clock. Local paths in copied text files were replaced with \u003cthis folder\u003e.",
+    "scene_stats":  {
+                        "html_lines":  1285,
+                        "html_bytes":  57366,
+                        "source_parts":  10
+                    },
+    "three_js":  "0.160.0",
+    "build_time_minutes":  26,
+    "gpu":  "NVIDIA GeForce RTX 5090 (local llama-server CUDA + ANGLE D3D11 WebGL)",
+    "label":  "Qwen4-35B-A3B (xhigh)",
+    "inference":  {
+                      "turns":  113,
+                      "generated_tokens":  123675,
+                      "avg_tokens_per_second":  141.2,
+                      "peak_context_tokens":  167232
+                  },
+    "model_requested":  "qwen4-local/qwen4-35b-a3b",
+    "reasoning_effort":  "xhigh",
+    "build_time_seconds":  1554,
+    "date":  "2026-12-03"
+}

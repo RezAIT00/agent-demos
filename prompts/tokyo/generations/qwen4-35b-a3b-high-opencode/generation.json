@@ -1,0 +1,43 @@
+{
+    "scene_stats":  {
+                        "html_lines":  1829,
+                        "html_bytes":  74167,
+                        "source_parts":  7
+                    },
+    "three_js":  "0.160.0",
+    "label":  "Qwen4-35B-A3B (high)",
+    "date":  "2026-12-04",
+    "timeline_local":  {
+                           "prompt_sent":  "2026-12-04T02:34:23-06:00",
+                           "final_reply":  "2026-12-04T03:15:24-06:00"
+                       },
+    "video":  {
+                  "file":  "tokyo.mp4",
+                  "width":  1080,
+                  "height":  1080,
+                  "fps":  30,
+                  "frames":  360,
+                  "duration_seconds":  12,
+                  "codec":  "h264 High, yuv420p, CRF 18, faststart",
+                  "audio":  null,
+                  "size_bytes":  6425836
+              },
+    "follow_up_messages":  [
+
+                           ],
+    "model_reported":  "Qwen4-35B-A3B-Q4_K_M (GGUF, llama.cpp with draft-mtp)",
+    "reasoning_effort":  "high",
+    "notes":  "Sequential overnight run with verbatim prompt.md, zero hints or intervention. Local paths in copied text files were replaced with \u003cthis folder\u003e.",
+    "build_time_minutes":  41,
+    "gpu":  "NVIDIA GeForce RTX 5090 (local llama-server CUDA + ANGLE D3D11 WebGL)",
+    "build_time_seconds":  2461,
+    "model_requested":  "qwen4-local/qwen4-35b-a3b",
+    "not_in_repo":  "node_modules (npm install restores puppeteer-core from package.json) and scratch debug scripts/stills",
+    "inference":  {
+                      "turns":  160,
+                      "generated_tokens":  158884,
+                      "avg_tokens_per_second":  129.4,
+                      "peak_context_tokens":  224446
+                  },
+    "harness":  "OpenCode (via T3 Code), as a delegated agent"
+}
