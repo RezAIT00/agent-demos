@@ -1,0 +1,7 @@
+{ "id": "dock-bed",
+  "layers": [
+    { "id": "wind-through-open-hangar-loop", "durationSec": 7.4 },
+    { "id": "energy-blade-hum-loop", "gain": 0.35, "durationSec": 7.4, "macros": { "pitchShift": -12 } },
+    { "id": "mobile-crane-hydraulic-tension-hold-loop", "gain": 0.6, "durationSec": 4.6, "macros": { "pitchShift": -4 }, "envelope": [[0, 0.3], [0.8, 1], [4.0, 1], [4.6, 0]] }
+  ],
+  "macros": { "space": "hallway", "wetness": 0.5 } }

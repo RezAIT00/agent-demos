@@ -1,0 +1,36 @@
+[browser] edge pid(s) 21236 port 54998 profile <this folder>\tmp\edge-profile-cap
+[gpu] ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11) | Google Inc. (NVIDIA) | init 2044 ms | internal 3840x2160 sub 8
+[ffmpeg] -y -hide_banner -loglevel error -f rawvideo -pix_fmt rgb24 -s 1920x1080 -r 60 -i - -vf vflip -c:v libx264 -profile:v high -pix_fmt yuv420p -preset slow -crf 16 -g 60 -r 60 -fps_mode cfr -movflags +faststart <this folder>\capture\titan-video.mp4
+[ffmpeg] pid 4984
+frame 0/899  t=0.000  elapsed 4s  3.52 s/frame
+frame 30/899  t=0.500  elapsed 11s  0.35 s/frame
+frame 60/899  t=1.000  elapsed 18s  0.30 s/frame
+frame 90/899  t=1.500  elapsed 26s  0.28 s/frame
+frame 120/899  t=2.000  elapsed 33s  0.27 s/frame
+frame 150/899  t=2.500  elapsed 40s  0.26 s/frame
+frame 180/899  t=3.000  elapsed 47s  0.26 s/frame
+frame 210/899  t=3.500  elapsed 54s  0.26 s/frame
+frame 240/899  t=4.000  elapsed 61s  0.25 s/frame
+frame 270/899  t=4.500  elapsed 68s  0.25 s/frame
+frame 300/899  t=5.000  elapsed 75s  0.25 s/frame
+frame 330/899  t=5.500  elapsed 82s  0.25 s/frame
+frame 360/899  t=6.000  elapsed 90s  0.25 s/frame
+frame 390/899  t=6.500  elapsed 97s  0.25 s/frame
+frame 420/899  t=7.000  elapsed 104s  0.25 s/frame
+frame 450/899  t=7.500  elapsed 111s  0.25 s/frame
+frame 480/899  t=8.000  elapsed 118s  0.25 s/frame
+frame 510/899  t=8.500  elapsed 129s  0.25 s/frame
+frame 540/899  t=9.000  elapsed 140s  0.26 s/frame
+frame 570/899  t=9.500  elapsed 151s  0.26 s/frame
+frame 600/899  t=10.000  elapsed 162s  0.27 s/frame
+frame 630/899  t=10.500  elapsed 174s  0.28 s/frame
+frame 660/899  t=11.000  elapsed 185s  0.28 s/frame
+frame 690/899  t=11.500  elapsed 194s  0.28 s/frame
+frame 720/899  t=12.000  elapsed 203s  0.28 s/frame
+frame 750/899  t=12.500  elapsed 212s  0.28 s/frame
+frame 780/899  t=13.000  elapsed 221s  0.28 s/frame
+frame 810/899  t=13.500  elapsed 233s  0.29 s/frame
+frame 840/899  t=14.000  elapsed 245s  0.29 s/frame
+frame 870/899  t=14.500  elapsed 258s  0.30 s/frame
+frame 899/899  t=14.983  elapsed 269s  0.30 s/frame
+[done] video <this folder>\capture\titan-video.mp4 in 271 s

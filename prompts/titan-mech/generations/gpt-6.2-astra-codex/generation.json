@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.2 Astra (Codex)",
+  "date": "2026-12-03",
+  "harness": "Codex CLI 0.173.0 (via T3 Code), as a delegated agent",
+  "model_requested": "gpt-6.2-astra",
+  "model_reported": "gpt-6.2-astra",
+  "reasoning_effort": "xhigh",
+  "service_tier": "default (Standard): this batch set T3 Code's serviceTier option to default",
+  "build_time_minutes": 37,
+  "timeline_utc": {
+    "first_log_event": "2026-12-03T02:01:57Z",
+    "final_reply": "2026-12-03T02:39:05Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090 through ANGLE (Direct3D 11), per NOTES.md",
+  "renderer": "raw WebGL2, no libraries: instanced procedural dock and terrain (13,342 static objects), two-link knee IK with slope-fitted feet and per-toe angles, a 240 Hz fixed-step simulation with Verlet hoses and ballistic rocks, a ray-integrated cloud panorama and mipmapped environment, GGX lighting, filtered shadow maps, SSAO, a planar reflection on the wet deck, smoke particles and headlamp shafts; film frames accumulated from three 3840x2160 samples over a 1/120 s shutter through renderFrame, captured with playwright-core driving Edge, PNG frames piped into ffmpeg (agent's description)",
+  "render_seconds": null,
+  "html_lines": 663,
+  "html_bytes": 80557,
+  "video": {
+    "file": "titan-mech.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 900,
+    "duration_seconds": 15.0,
+    "codec": "h264 High, yuv420p, CRF 17, faststart",
+    "audio": "AAC-LC stereo 48 kHz, 254 kb/s, mixed from Lumina SFX renders",
+    "size_bytes": 30519707
+  },
+  "sound": "20 Lumina SFX renders placed as 84 timed layers (audio/cue-sheet.md)",
+  "tokens": {
+    "source": "the Codex rollout log for this run",
+    "input_total": 8474745,
+    "input_uncached": 97017,
+    "input_cache_read": 8377728,
+    "input_cache_write": 0,
+    "output_total_incl_reasoning": 77651,
+    "reasoning": 18015
+  },
+  "estimated_api_price_usd": 7.23,
+  "price_basis": "OpenAI Standard tier: $8 / 1M input, $0.40 / 1M cached input, $40 / 1M output",
+  "task_message": "[T3 Code: the agent in T3 thread \"<orchestrator>\" sent this message, not the user.]\n\nAct as the implementation sub-agent for this task.\n\nYour complete brief is in the file `<this folder>\\PROMPT.md`. Read the whole file before you do anything else, then carry it out exactly and completely on your own, at the full quality bar it describes. Your working folder is `<this folder>`. This is a one-shot run: don't ask questions or wait for input, and finish with the final reply the brief asks for.",
+  "follow_up_messages": [],
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, as one of seven film prompts in one batch (the owner approved the seven scene ideas). On 2026-12-03 at 02:01 UTC that session started all 21 runs of the batch (7 prompts x 3 models) as delegated tasks with no history from the session, all on the same PC (NVIDIA GeForce RTX 5090), so they shared it. Each run's folder held prompt.md as PROMPT.md, with {{FOLDER}} and {{LUMINA_SFX}} filled in, and the task message (quoted in task_message) pointed the agent to it. There were no follow-up messages: the run finished at 02:39 UTC, before the PC's first crash at 03:08. Its log shows no access to other runs' folders or to the orchestrating session's files. build_time_minutes is the span from the first to the last event in the Codex rollout log (37 min 8 s). The agent did not report its final render time. The agent's files are copied unchanged, except that local paths in the text files are replaced with <this folder> and <lumina-sfx>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-03, for the tier the run used. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": "node_modules (npm install restores playwright-core from package.json), the Lumina WAV renders and mix WAVs in audio/ (audio/render-stems.mjs and audio/score.mjs rebuild them, and the MP4 carries the final mix), the picture-only capture/picture.mp4, and the review frames, storyboard and audio in capture/review/"
+}

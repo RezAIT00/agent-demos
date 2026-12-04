@@ -42,6 +42,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [SCRAPGOD](prompts/scrapgod/) | A playable first-person shooter in one three.js HTML file, with grapple-driven movement, robots that come apart piece by piece, and a final boss built from the debris left on the floor | 1 |
 | [Ten Thousand Years, One Spot](prompts/ten-thousand-years/) | A 60-second three.js film of one river bend across ten thousand years in a single locked-off shot: forest, village, cathedral town, industry, glass towers, a space elevator, ruin and forest again, with a synthesized soundtrack | 1 |
 | [Post-ASI Island](prompts/post-asi/) | A voxel diorama of a hopeful post-ASI civilization on a vast floating island at golden hour, with the Steward, a rotating ring hovering over the island, at its centre, a space elevator, arcology trees, a district that builds itself and a waterfall that flows upward: one three.js HTML file and a 16-second 1920×1080 looping video | 4 |
+| [Titan Mech Walk](prompts/titan-mech/) | A 15-second 1080p60 film in raw WebGL2 with no libraries, assets or generated media, scored only with Lumina SFX renders: a 50 m mech assembles itself in a dry dock, then walks on real inverse kinematics across a volcanic plain that craters under every footfall, with a live cockpit and a playable mode | 3 |
 
 ## Layout
 

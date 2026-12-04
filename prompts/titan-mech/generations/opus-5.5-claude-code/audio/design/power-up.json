@@ -1,0 +1,8 @@
+{ "id": "power-up",
+  "layers": [
+    { "id": "capacitor-charge-up", "macros": { "pitchShift": -4 } },
+    { "id": "power-core-spool-up", "gain": 0.7, "offsetSec": 0.12, "macros": { "pitchShift": -7 } },
+    { "id": "car-central-lock", "gain": 0.9, "offsetSec": 0.27, "macros": { "pitchShift": -12, "size": 1.0 } },
+    { "id": "energy-blade-hum-loop", "gain": 0.4, "offsetSec": 0.3, "durationSec": 1.6, "macros": { "pitchShift": -10 }, "envelope": [[0, 0], [0.4, 1], [1.2, 1], [1.6, 0]] }
+  ],
+  "macros": { "space": "hallway", "wetness": 0.35 } }

@@ -1,0 +1,46 @@
+{
+  "label": "Gemini 4 Neon (Antigravity)",
+  "date": "2026-12-03",
+  "harness": "Antigravity (via T3 Code), as a delegated agent",
+  "model_requested": "gemini-4-neon",
+  "model_reported": "gemini-4-neon",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 52,
+  "timeline_utc": {
+    "first_log_event": "2026-12-03T02:01:54Z",
+    "final_reply": "2026-12-03T02:53:48Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "renderer": "raw WebGL2, no libraries: instanced procedural mech parts with PBR trim-sheet textures, analytic digitigrade leg IK, a 512x512 float heightfield deformed by each footfall, 2 shadow cascades with PCF, SSAO, SSR on the wet dock floor, 28-step ray-marched god rays and floodlight cones, bloom, depth of field and AgX tone mapping; film frames rendered at 3840x2160 with 5 motion-blur sub-frames through renderFrame, captured with playwright-core driving Edge, PNG frames encoded by ffmpeg (agent's description)",
+  "render_seconds": 189.1,
+  "html_lines": 5509,
+  "html_bytes": 258825,
+  "video": {
+    "file": "titan-mech.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 900,
+    "duration_seconds": 15.0,
+    "codec": "h264 High, yuv420p, CRF 16, faststart",
+    "audio": "AAC-LC stereo 48 kHz, 260 kb/s, mixed from Lumina SFX renders",
+    "size_bytes": 75497746
+  },
+  "sound": "47 Lumina SFX renders from 38 catalog ids, placed as 85 cues (audio/cue-sheet.md)",
+  "tokens": {
+    "source": "Antigravity's conversation database for this run (84 model responses), read by the orchestrating session's stats script",
+    "input_total": 18053867,
+    "input_uncached": 971476,
+    "input_cache_read": 17082391,
+    "input_cache_write": 0,
+    "output_total_incl_reasoning": 310597,
+    "reasoning": 70917
+  },
+  "estimated_api_price_usd": 10.14,
+  "price_basis": "Google AI Studio paid Standard: $3 / 1M input, $0.15 / 1M cached input, $15 / 1M output incl. thinking",
+  "task_message": "[T3 Code: the agent in T3 thread \"<orchestrator>\" sent this message, not the user.]\n\nAct as the implementation sub-agent for this task.\n\nYour complete brief is in the file `<this folder>\\PROMPT.md`. Read the whole file before you do anything else, then carry it out exactly and completely on your own, at the full quality bar it describes. Your working folder is `<this folder>`. This is a one-shot run: don't ask questions or wait for input, and finish with the final reply the brief asks for.",
+  "follow_up_messages": [],
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, as one of seven film prompts in one batch (the owner approved the seven scene ideas). On 2026-12-03 at 02:01 UTC that session started all 21 runs of the batch (7 prompts x 3 models) as delegated tasks with no history from the session, all on the same PC (NVIDIA GeForce RTX 5090), so they shared it. Each run's folder held prompt.md as PROMPT.md, with {{FOLDER}} and {{LUMINA_SFX}} filled in, and the task message (quoted in task_message) pointed the agent to it. There were no follow-up messages: the run finished at 02:53 UTC, before the PC's first crash at 03:08. Its log shows no access to other runs' folders or to the orchestrating session's files. build_time_minutes is the span from the first to the last event in the agent's log (51 min 54 s). The agent's files are copied unchanged, except that local paths in the text files are replaced with <this folder> and <lumina-sfx>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-03, for the tier the run used. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": "capture/node_modules (npm install in capture/ restores playwright-core), the Lumina WAV renders and the mix WAV in audio/ (audio/render-lumina-stems.mjs and audio/mix-soundtrack.mjs rebuild them, and the MP4 carries the final mix), and the frame pulls in capture/audit/"
+}

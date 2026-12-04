@@ -1,0 +1,94 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "date": "2026-12-03",
+  "harness": "Claude Code 2.1.334 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-opus-5-5",
+  "model_reported": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "speed": "standard (fast mode off)",
+  "build_time_minutes": 110,
+  "wall_clock_minutes": 396,
+  "timeline_utc": {
+    "first_log_event": "2026-12-03T02:01:56Z",
+    "pc_crash_1": "2026-12-03T03:08:32Z",
+    "restarted_by_t3_code_1": "2026-12-03T03:45:28Z",
+    "pc_crash_2": "2026-12-03T03:54:34Z",
+    "restarted_by_t3_code_2": "2026-12-03T03:56:16Z",
+    "paused_by_orchestrator": "2026-12-03T03:56:42Z",
+    "resumed_by_orchestrator": "2026-12-03T08:04:19Z",
+    "final_reply": "2026-12-03T08:37:49Z"
+  },
+  "downtime_removed_utc": [
+    [
+      "2026-12-03T03:08:32Z",
+      "2026-12-03T03:45:10Z",
+      "PC crash; every agent down until T3 Code restarted them"
+    ],
+    [
+      "2026-12-03T03:54:34Z",
+      "2026-12-03T03:56:09Z",
+      "second PC crash and reboot"
+    ],
+    [
+      "2026-12-03T03:56:47Z",
+      "2026-12-03T08:04:19Z",
+      "paused by the orchestrator, then waiting in the one-at-a-time queue"
+    ]
+  ],
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "renderer": "raw WebGL2, no libraries: a deferred renderer with GGX PBR and split-sum IBL from baked sky and dock cubes, 2 PCSS shadow cascades, up to 40 point and spot lights, SSAO, SSR, half-res 56-step volumetric fog, analytic GPU particles, thin-lens depth of field and ACES; 917 procedural parts on 179 bones, 18 solved pistons, a footstep planner that scores a 5x5 grid of footholds, and crater SDFs shared by CPU and GPU; film frames rendered at 3840x2160 with 8 motion-blur sub-frames through renderFrame, captured with puppeteer-core driving Edge through ANGLE (Direct3D 11) and piped into ffmpeg (agent's description)",
+  "render_seconds": 271,
+  "html_lines": 3837,
+  "html_bytes": 291566,
+  "source": "src/ (18 files) concatenated into titan-mech.html by build.mjs",
+  "video": {
+    "file": "titan-mech.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 900,
+    "duration_seconds": 15.0,
+    "codec": "h264 High, yuv420p, CRF 16, faststart",
+    "audio": "AAC-LC stereo 48 kHz, 260 kb/s, mixed from Lumina SFX renders",
+    "size_bytes": 37446878
+  },
+  "sound": "30 Lumina SFX renders (18 layered designs, 12 single remixes), placed as 71 cues (audio/cue-sheet.md)",
+  "tokens": {
+    "source": "Claude Code's session log (287 API responses, deduplicated by message id)",
+    "input_total": 62260671,
+    "input_uncached": 572,
+    "input_cache_read": 60923097,
+    "input_cache_write": 1337002,
+    "cache_write_ttl": "all 1 hour",
+    "output_total_incl_reasoning": 592987,
+    "reasoning": null
+  },
+  "estimated_api_price_usd": 34.74,
+  "price_basis": "Anthropic API list: $4 / 1M input, $0.20 / 1M cache read, $8 / 1M 1-hour cache write (2x input), $20 / 1M output",
+  "task_message": "[T3 Code: the agent in T3 thread \"<orchestrator>\" sent this message, not the user.]\n\nAct as the implementation sub-agent for this task.\n\nYour complete brief is in the file `<this folder>\\PROMPT.md`. Read the whole file before you do anything else, then carry it out exactly and completely on your own, at the full quality bar it describes. Your working folder is `<this folder>`. This is a one-shot run: don't ask questions or wait for input, and finish with the final reply the brief asks for.",
+  "follow_up_messages": [
+    {
+      "utc": "2026-12-03T03:45:28Z",
+      "from": "T3 Code, automatically after the PC rebooted",
+      "text": "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it."
+    },
+    {
+      "utc": "2026-12-03T03:56:16Z",
+      "from": "T3 Code, automatically after the PC rebooted again",
+      "text": "(the same message)"
+    },
+    {
+      "utc": "2026-12-03T03:56:42Z",
+      "from": "the orchestrating session",
+      "text": "(interrupt: the run was paused, no message)"
+    },
+    {
+      "utc": "2026-12-03T08:04:19Z",
+      "from": "the orchestrating session",
+      "text": "[T3 Code: the agent in T3 thread \"<orchestrator>\" sent this message, not the user.]\n\nContinue your task from where you left off. For context only: you were paused because the computer rebooted several times from GPU overload while many agents were rendering at the same time, and any render processes you had running were stopped. Fewer agents now run at once. Your brief and requirements are unchanged."
+    }
+  ],
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request, as one of seven film prompts in one batch (the owner approved the seven scene ideas). On 2026-12-03 at 02:01 UTC that session started all 21 runs of the batch (7 prompts x 3 models) as delegated tasks with no history from the session, all on the same PC (NVIDIA GeForce RTX 5090), so they shared it. Each run's folder held prompt.md as PROMPT.md, with {{FOLDER}} and {{LUMINA_SFX}} filled in, and the task message (quoted in task_message) pointed the agent to it. With 21 agents rendering WebGL at once, the PC crashed twice during this run (a GPU driver bugcheck), and T3 Code restarted the agent after each reboot. The orchestrating session then paused the Opus runs, changed the PC's GPU settings, and resumed them one at a time; this run resumed at 08:04 UTC and was the only render job on the GPU from then on. build_time_minutes is the span from the first to the last event in the agent's log (395.9 min) minus the downtime listed in downtime_removed_utc (285.8 min). The agent's NOTES.md estimates about 2 h 31 min of active time, because it counts the time the PC was down after the crashes. Context from the orchestrating session: the Opus agents ran under the same Claude Code account and working folder as the orchestrating session, so Claude Code's auto-memory put that session's memory index into this agent's context: three one-line entries, four after the resume, naming the model mapping, the batch's folders, the Lumina SFX path with \"remix needs --id\" (the path and the --id flag are also in the prompt), and later the GPU crashes. After the resume the agent read the orchestrator's memory note on the GPU crashes, and opened an early AUDIT.json that the orchestrator's audit script had written into its folder at 02:10 UTC, listing the deliverables it had not made yet. None of it describes the scene or another model's work. Its process listings showed another Opus run's browser processes, which it left alone; the log shows no access to other runs' files. Claude Code compacted the context 3 times. The agent's files are copied unchanged, except that local paths in the text files are replaced with <this folder> and <lumina-sfx>.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-03, for the tier the run used. The runs went through subscription plans, so nothing was billed per token.",
+  "not_in_repo": "node_modules (npm install restores puppeteer-core from package.json), tmp/ (browser profiles and look-dev renders), the Lumina WAV renders and mix WAVs in audio/ (the cue sheet lists every render command, capture/build-mix.mjs rebuilds the mix, and the MP4 carries the final mix), the picture-only capture/titan-video.mp4, and the check frames in capture/checks/"
+}

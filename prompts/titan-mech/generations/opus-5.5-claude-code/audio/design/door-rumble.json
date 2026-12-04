@@ -1,0 +1,7 @@
+{ "id": "door-rumble",
+  "layers": [
+    { "id": "jet-interior-takeoff-rumble", "durationSec": 2.2, "macros": { "pitchShift": -6 }, "envelope": [[0, 1], [1.5, 0.8], [2.2, 0]] },
+    { "id": "industrial-warning-pulse-loop", "gain": 0.5, "durationSec": 1.8, "envelope": [[0, 1], [1.4, 0.8], [1.8, 0]] },
+    { "id": "chain-pulled-slowly-through-a-ring", "gain": 0.4, "offsetSec": 0.2, "macros": { "pitchShift": -8 } }
+  ],
+  "macros": { "space": "outdoor_open", "wetness": 0.3 } }
