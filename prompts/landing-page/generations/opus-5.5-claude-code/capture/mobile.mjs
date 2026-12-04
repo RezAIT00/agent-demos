@@ -1,0 +1,11 @@
+import { chromium } from 'playwright-core';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const url = pathToFileURL(path.join(here, '..', 'index.html')).href;
+const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+await page.goto(url, { waitUntil: 'networkidle' }); await page.waitForTimeout(3800);
+await page.screenshot({ path: path.join(here, '_check', 'mobile.png'), fullPage: true });
+await browser.close(); console.log('mobile ok');

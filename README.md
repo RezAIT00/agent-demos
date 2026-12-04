@@ -48,6 +48,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Tokyo](prompts/tokyo/) | A voxel diorama of Tokyo on a floating sky island in sunny late-morning light, with Skytree, Tokyo Tower, Sensō-ji, Shibuya Crossing, Imperial Palace, Rainbow Bridge, Meiji Shrine, Mount Fuji and a looping Shinkansen: one three.js HTML file and a 12-second 1080×1080 looping video | 4 |
 | [Paris 1888](prompts/paris/) | A voxel diorama of Paris in 1888 on a floating island with the Eiffel Tower mid-construction (see-through wrought-iron lattice, wooden scaffolding, creeper cranes, rivet sparks), Champ de Mars work yard, Haussmann rows and the curving Seine: one three.js HTML file and a 14-second video | 4 |
 | [Space Battle](prompts/space-battle/) | Lightfall at Kessra: a 60-second photorealistic space battle between two original alien civilizations above a ringed gas giant, grown crystalline ships against a forged 2.4 km dreadnought, in one three.js HTML file with a 1080p60 film, a synthesized soundtrack and a live page you can freeze and fly through | 1 |
+| [Animated Landing Page](prompts/landing-page/) | A compact, high-craft animated landing page for an original tangible product/atelier with a living interactive centerpiece and a radial Light ↔ Dark mode transition where both palette and artwork morph across the wave: one self-contained HTML file, stills and a 1080p showcase video | 3 |
 
 ## Layout
 

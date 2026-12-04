@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hesper Nº 1 — Heliolunar Astrolabe</title>
+<meta name="description" content="Hesper Nº 1 — a heliolunar astrolabe for the desk. By day it reads the sun; by night, the stars. Edition of 88.">
+<meta name="theme-color" content="#EEE8DD">
+<script>document.documentElement.classList.add('is-pre');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=DM+Mono:wght@300;400;500&family=Geist:wght@300..600&display=swap">
+<style>
+/* ───────────────────────── Palettes ───────────────────────── */
+:root,[data-theme="day"]{
+  --bg:#EEE8DD;
+  --ink:#1C1813;
+  --ink-2:#655C50;
+  --ink-3:rgba(28,24,19,.30);
+  --rule:rgba(28,24,19,.14);
+  --rule-2:rgba(28,24,19,.26);
+  --accent:#B3461B;
+  --btn-bg:#1C1813;
+  --btn-fg:#F4EFE6;
+  --face:#F4EFE6; --face-hi:#FFFDF8; --face-lo:#DCD2C1;
+  --face-shadow:rgba(84,58,26,.28);
+  --c-day:var(--accent); --c-night:var(--ink-3); --l-day:var(--ink); --l-night:var(--ink-3);
+  color-scheme:light;
+}
+[data-theme="night"]{
+  --bg:#0B0C0E;
+  --ink:#EEE7D8;
+  --ink-2:#A39D91;
+  --ink-3:rgba(238,231,216,.26);
+  --rule:rgba(238,231,216,.12);
+  --rule-2:rgba(238,231,216,.24);
+  --accent:#DDBD82;
+  --btn-bg:#EEE7D8;
+  --btn-fg:#0E0F11;
+  --face:#1A1C1F; --face-hi:#2C2F33; --face-lo:#0D0E10;
+  --face-shadow:rgba(0,0,0,.7);
+  --c-day:var(--ink-3); --c-night:var(--accent); --l-day:var(--ink-3); --l-night:var(--ink);
+  color-scheme:dark;
+}
+:root{
+  --gx:clamp(20px,3.4vw,56px);
+  --hh:clamp(56px,8.6vh,80px);
+  --fh:clamp(66px,10.4vh,96px);
+  --hs:clamp(44px,min(6.3vw,10.4vh),116px);
+  --ease:cubic-bezier(.16,1,.3,1);
+  --ease-io:cubic-bezier(.7,0,.2,1);
+  --wx:0px; --wy:0px; --wr:0px;
+}
+
+/* ───────────────────────── Base ───────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg);color:var(--ink);font-family:'Geist',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+body{min-height:100svh;overflow-x:hidden;position:relative}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0}
+#sky,#fx{position:fixed;inset:0;width:100vw;height:100vh;display:block;pointer-events:none}
+#sky{z-index:0}
+#fx{z-index:4}
+.mono{font-family:'DM Mono',ui-monospace,'SFMono-Regular',Consolas,monospace}
+
+/* ───────────────────────── Stage / wave masks ───────────────────────── */
+.stage{position:relative;z-index:1;color:var(--ink);min-height:100svh;display:grid;grid-template-rows:var(--hh) minmax(0,1fr) var(--fh);padding:0 var(--gx)}
+.stage.is-masked{-webkit-mask-image:radial-gradient(circle at var(--wx) var(--wy),#000 calc(var(--wr) - .5px),transparent calc(var(--wr) + .75px));mask-image:radial-gradient(circle at var(--wx) var(--wy),#000 calc(var(--wr) - .5px),transparent calc(var(--wr) + .75px))}
+.ghost{position:absolute!important;top:0;left:0;width:100%;z-index:2!important;pointer-events:none;-webkit-mask-image:radial-gradient(circle at var(--wx) var(--wy),transparent calc(var(--wr) - .5px),#000 calc(var(--wr) + .75px));mask-image:radial-gradient(circle at var(--wx) var(--wy),transparent calc(var(--wr) - .5px),#000 calc(var(--wr) + .75px))}
+.ghost *,.ghost *::before,.ghost *::after{animation:none!important;transition:none!important}
+
+/* ───────────────────────── Header ───────────────────────── */
+.top{display:flex;align-items:center;justify-content:space-between;position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--rule);transform-origin:0 50%}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand__mark{width:24px;height:24px;color:var(--ink)}
+.brand__name{font-family:'Bodoni Moda',Didot,'Bodoni 72',serif;font-style:italic;font-weight:500;font-size:25px;line-height:1;letter-spacing:-.01em;font-variation-settings:'opsz' 28}
+.brand__sub{font:400 10px/1 'DM Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2);padding-left:12px;border-left:1px solid var(--rule-2);margin-left:2px}
+.nav{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:clamp(18px,2.6vw,40px)}
+.nav a{font:400 11px/1 'DM Mono',monospace;letter-spacing:.15em;text-transform:uppercase;color:var(--ink-2);text-decoration:none;padding:8px 0;position:relative;display:inline-block}
+.nav a::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:100% 50%;transition:transform .5s var(--ease)}
+.nav a:hover{color:var(--ink)}
+.nav a:hover::after{transform:scaleX(1);transform-origin:0 50%}
+.nav a[aria-current]{color:var(--ink)}
+.nav a[aria-current]::before{content:"";position:absolute;left:-11px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:var(--accent)}
+.top__right{display:flex;align-items:center;gap:22px}
+.top__ed{font:400 11px/1 'DM Mono',monospace;letter-spacing:.14em;color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;gap:10px;height:36px;padding:0 16px;border:1px solid var(--rule-2);border-radius:999px;font:500 12px/1 'Geist',sans-serif;letter-spacing:.01em;text-decoration:none;color:var(--ink)}
+.chip:hover{border-color:var(--ink)}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:block}
+
+/* ───────────────────────── Hero ───────────────────────── */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(20px,2.4vw,40px);min-height:0}
+.copy{align-self:center;position:relative;z-index:2;padding:1vh 0}
+.eyebrow{display:flex;align-items:center;gap:12px;font:400 11px/1 'DM Mono',monospace;letter-spacing:.17em;text-transform:uppercase;color:var(--ink-2)}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent)}
+.eyebrow .sep{width:28px;height:1px;background:var(--rule-2)}
+.headline{font-family:'Bodoni Moda',Didot,'Bodoni 72','Times New Roman',serif;font-weight:400;font-size:var(--hs);line-height:.95;letter-spacing:-.028em;font-variation-settings:'opsz' 96;margin:clamp(14px,2.9vh,34px) 0 clamp(14px,3.1vh,36px)}
+.ln{display:block;overflow:hidden;padding:.04em 0 .27em;margin-bottom:-.27em}
+.ln__in{display:inline-block;will-change:transform}
+.ln--indent{padding-left:.92em}
+.headline em{font-style:italic;font-weight:400;letter-spacing:-.02em}
+.ln--day{color:var(--l-day)}
+.ln--night{color:var(--l-night)}
+.ln--day em{color:var(--c-day)}
+.ln--night em{color:var(--c-night)}
+.lede{max-width:38ch;font-size:clamp(14px,1.16vw,16.5px);line-height:1.6;color:var(--ink-2);font-weight:400;letter-spacing:-.003em}
+.lede b{font-weight:500;color:var(--ink)}
+.actions{display:flex;align-items:center;gap:30px;margin-top:clamp(16px,3.3vh,36px)}
+.btn{position:relative;white-space:nowrap;display:inline-flex;align-items:center;gap:16px;height:54px;padding:0 8px 0 26px;border-radius:999px;background:var(--btn-bg);color:var(--btn-fg);font:500 14px/1 'Geist',sans-serif;letter-spacing:.005em;text-decoration:none;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 14px 30px -14px var(--face-shadow)}
+.btn__arrow{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--btn-bg);transition:transform .6s var(--ease)}
+.btn__arrow svg{width:14px;height:14px}
+.btn:hover .btn__arrow{transform:rotate(-45deg)}
+.btn:active .btn__arrow{transform:rotate(-45deg) scale(.88)}
+.textlink{white-space:nowrap;font:500 14px/1 'Geist',sans-serif;text-decoration:none;color:var(--ink);position:relative;padding:8px 0;display:inline-flex;gap:10px;align-items:center}
+.textlink::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--rule-2)}
+.textlink::before{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--ink);transform:scaleX(0);transform-origin:100% 50%;transition:transform .6s var(--ease);z-index:1}
+.textlink:hover::before{transform:scaleX(1);transform-origin:0 50%}
+.textlink small{font:400 10px/1 'DM Mono',monospace;letter-spacing:.14em;color:var(--ink-2)}
+
+/* Instrument area — the canvas draws the astrolabe centred inside this box */
+.instrument{position:relative;min-height:0}
+.callout{position:absolute;display:flex;flex-direction:column;gap:7px;white-space:nowrap;pointer-events:none}
+.callout b{font:400 10px/1 'DM Mono',monospace;letter-spacing:.17em;text-transform:uppercase;color:var(--ink-2);font-weight:400}
+.callout span{font:italic 400 17px/1.15 'Bodoni Moda',serif;font-variation-settings:'opsz' 18;color:var(--ink)}
+.callout--r{transform:translateY(-50%)}
+
+/* ───────────────────────── The phase toggle ───────────────────────── */
+.phase-wrap{position:absolute;width:0;height:0;z-index:3}
+.phase{position:absolute;left:-56px;top:-56px;width:112px;height:112px;border-radius:50%;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.phase__body{position:absolute;inset:0;border-radius:50%;background:radial-gradient(120% 120% at 32% 22%,var(--face-hi) 0%,var(--face) 46%,var(--face-lo) 100%);box-shadow:0 0 0 1px var(--rule-2),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -6px 14px -6px rgba(0,0,0,.18),0 2px 3px -1px var(--face-shadow),0 22px 40px -18px var(--face-shadow);transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
+.stage[data-theme="night"] .phase__body{box-shadow:0 0 0 1px var(--rule-2),inset 0 1px 0 rgba(255,255,255,.10),inset 0 -8px 16px -8px rgba(0,0,0,.6),0 0 0 6px rgba(221,189,130,.04),0 22px 44px -16px rgba(0,0,0,.9),0 0 46px -6px rgba(221,189,130,.16)}
+.phase:hover .phase__body{transform:translateY(-1.5px)}
+.phase:active .phase__body,.phase.is-press .phase__body{transform:scale(.955);transition-duration:.12s}
+.phase:focus-visible .phase__body{box-shadow:0 0 0 1px var(--rule-2),0 0 0 4px var(--bg),0 0 0 5.5px var(--accent)}
+.phase__ticks{position:absolute;inset:7px;border-radius:50%;background:repeating-conic-gradient(from -1.5deg,var(--ink-3) 0 .55deg,transparent .55deg 6deg);-webkit-mask:radial-gradient(circle,transparent calc(50% - 6px),#000 calc(50% - 5.5px));mask:radial-gradient(circle,transparent calc(50% - 6px),#000 calc(50% - 5.5px));transition:transform 1.4s var(--ease)}
+.phase__ticks::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ink-3)}
+.phase[aria-pressed="true"] .phase__ticks{transform:rotate(180deg)}
+.phase__win{position:absolute;left:22px;top:23px;width:68px;height:34px;clip-path:path('M0 34 A34 34 0 0 1 68 34 A17 17 0 0 0 34 34 A17 17 0 0 0 0 34 Z')}
+.phase__disc{position:absolute;left:0;top:0;width:68px;height:68px;transform:rotate(var(--rot,0deg));transition:transform 1.25s cubic-bezier(.62,-0.22,.26,1.22)}
+.phase__disc svg{width:100%;height:100%;display:block}
+.phase__frame{position:absolute;left:21px;top:22px;width:70px;height:36px;pointer-events:none;overflow:visible}
+.phase__state{position:absolute;left:0;right:0;top:66px;text-align:center;font:500 8.5px/1 'DM Mono',monospace;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-2);padding-left:.24em}
+.phase__state .n{display:none}
+.stage[data-theme="night"] .phase__state .d{display:none}
+.stage[data-theme="night"] .phase__state .n{display:inline}
+.phase__pip{position:absolute;left:50%;top:83px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--accent)}
+.phase-orbit{position:absolute;left:-80px;top:-80px;width:160px;height:160px;overflow:visible;pointer-events:none}
+.phase-orbit text{font:500 7.4px 'DM Mono',monospace;letter-spacing:.18em;fill:var(--ink-2)}
+.phase-wrap .kbd{position:absolute;left:38.9px;top:-60.9px;z-index:2;background:var(--bg)}
+.kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border:1px solid var(--rule-2);border-bottom-width:2px;border-radius:6px;font:500 10.5px/1 'DM Mono',monospace;font-style:normal;color:var(--ink);transition:transform .14s ease,background-color .14s ease,border-width .14s ease}
+.kbd.is-down{transform:translateY(1.5px);border-bottom-width:1px;background:var(--accent);color:var(--bg);border-color:var(--accent)}
+
+/* ───────────────────────── Footer specs ───────────────────────── */
+.specs{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.5fr);align-items:center}
+.specs::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--rule);transform-origin:100% 50%}
+.spec{display:flex;flex-direction:column;gap:9px;padding-right:18px}
+.spec dt{display:flex;gap:10px;font:400 10px/1 'DM Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2)}
+.spec dt i{font-style:normal;color:var(--accent)}
+.spec dd{font:400 21px/1 'Bodoni Moda',serif;font-variation-settings:'opsz' 24;letter-spacing:-.01em;color:var(--ink)}
+.spec dd small{font:400 11px/1 'DM Mono',monospace;letter-spacing:.06em;color:var(--ink-2);margin-left:4px}
+.readout{justify-self:end;display:flex;align-items:center;gap:22px;text-align:right}
+.readout__rule{width:1px;height:34px;background:var(--rule-2)}
+.readout__k{display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.readout__k b{white-space:nowrap;font:400 10px/1 'DM Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);font-weight:400}
+.readout__v{font:400 21px/1 'DM Mono',monospace;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.readout__live{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 50%,transparent);animation:live 2.4s ease-out infinite}
+@keyframes live{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}70%,100%{box-shadow:0 0 0 9px transparent}}
+.stage[data-theme="day"] .only-night,.stage[data-theme="night"] .only-day{display:none!important}
+
+/* registration marks */
+.reg{position:absolute;width:11px;height:11px;pointer-events:none;color:var(--rule-2)}
+.reg::before,.reg::after{content:"";position:absolute;background:currentColor}
+.reg::before{left:5px;top:0;width:1px;height:11px}
+.reg::after{top:5px;left:0;height:1px;width:11px}
+
+/* ───────────────────────── Reticle cursor ───────────────────────── */
+.reticle{position:fixed;left:0;top:0;z-index:7;pointer-events:none;opacity:0;transition:opacity .4s ease}
+.reticle.on{opacity:1}
+.reticle__ring{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;border:1px solid var(--ink);opacity:.7;transition:transform .45s var(--ease),opacity .45s var(--ease)}
+.reticle__ring::before,.reticle__ring::after{content:"";position:absolute;background:var(--ink)}
+.reticle__ring::before{left:50%;top:-5px;width:1px;height:calc(100% + 10px);margin-left:-.5px;-webkit-mask:linear-gradient(#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px));mask:linear-gradient(#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px))}
+.reticle__ring::after{top:50%;left:-5px;height:1px;width:calc(100% + 10px);margin-top:-.5px;-webkit-mask:linear-gradient(90deg,#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px));mask:linear-gradient(90deg,#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px))}
+.reticle__dot{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.reticle.is-hover .reticle__ring{transform:scale(1.75) rotate(45deg);opacity:.95;border-color:var(--accent)}
+.reticle.is-hover .reticle__ring::before,.reticle.is-hover .reticle__ring::after{background:var(--accent)}
+.reticle.is-down .reticle__ring{transform:scale(.8);opacity:1}
+@media (pointer:fine){html.has-reticle,html.has-reticle *{cursor:none!important}}
+
+/* grain */
+.grain{position:fixed;inset:-50%;z-index:5;pointer-events:none;opacity:.055;background-size:220px 220px}
+[data-theme="night"] .grain{opacity:.07}
+
+/* ───────────────────────── Entrance choreography ───────────────────────── */
+.is-pre .rv,.is-pre .phase-wrap,.is-pre .callout{opacity:0}
+.is-pre .phase-orbit{opacity:0}
+.is-pre .ln__in{transform:translateY(142%)}
+.is-pre .top::after,.is-pre .specs::before{transform:scaleX(0)}
+.is-entering .top::after{animation:hair 1.5s var(--ease-io) .05s both}
+.is-entering .specs::before{animation:hair 1.5s var(--ease-io) .25s both}
+.is-entering .ln__in{animation:rise 1.25s var(--ease) both;animation-delay:calc(.45s + var(--i) * .085s)}
+.is-entering .rv{animation:fadeUp 1.1s var(--ease) both;animation-delay:var(--d,0s)}
+.is-entering .callout{animation:fade 1s ease both;animation-delay:var(--d,1.6s)}
+.is-entering .phase-wrap{animation:fade .9s ease 1.35s both}
+.is-entering .phase__body{animation:pop 1.2s var(--ease) 1.35s both}
+.is-entering .phase__ticks{animation:spinIn 1.8s var(--ease) 1.35s both}
+.is-entering .phase-orbit{animation:orbitIn 1.9s var(--ease) 1.4s both}
+@keyframes orbitIn{from{opacity:0;transform:rotate(-140deg)}to{opacity:1;transform:rotate(0deg)}}
+@keyframes hair{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rise{from{transform:translateY(142%) rotate(3deg)}to{transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{transform:scale(.55)}to{transform:none}}
+@keyframes spinIn{from{transform:rotate(-120deg);opacity:0}to{opacity:1}}
+
+/* ───────────────────────── Responsive ───────────────────────── */
+@media (max-width:1080px){.top__ed{display:none}.nav{gap:22px}}
+@media (max-width:860px){
+  :root{--hs:clamp(44px,12.5vw,84px)}
+  .stage{grid-template-rows:var(--hh) auto auto}
+  .nav,.brand__sub{display:none}
+  .hero{grid-template-columns:1fr;grid-template-rows:auto auto}
+  .instrument{order:-1;height:min(108vw,560px)}
+  .copy{padding:0 0 40px}
+  .specs{grid-template-columns:1fr 1fr;row-gap:22px;padding:24px 0 30px}
+  .readout{grid-column:1/-1;justify-self:start;text-align:left}
+  .readout__k{align-items:flex-start}
+  .callout{display:none}
+  .actions{gap:22px;flex-wrap:wrap}
+  .textlink small{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .is-entering *{animation-duration:.01s!important;animation-delay:0s!important}
+  .readout__live{animation:none}
+}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div class="stage" id="stage" data-theme="day">
+  <header class="top">
+    <a class="brand" href="#" aria-label="Hesper — home" data-magnetic=".18">
+      <svg class="brand__mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+        <circle cx="12" cy="12" r="10.5"/><circle cx="12" cy="13.6" r="6.6"/><path d="M1.5 12h21M12 1.5v21"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+      </svg>
+      <span class="brand__name">Hesper</span>
+      <span class="brand__sub">Atelier d’instruments</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#" aria-current="page">Instrument</a>
+      <a href="#">Movement</a>
+      <a href="#">Atelier</a>
+      <a href="#">Journal</a>
+    </nav>
+    <div class="top__right">
+      <span class="top__ed">GENÈVE · Nº 1/88</span>
+      <a class="chip" href="#reserve" data-magnetic=".22"><i></i>Reserve</a>
+    </div>
+  </header>
+
+  <main class="hero">
+    <span class="reg" style="right:-5px;top:18px"></span>
+    <span class="reg" style="right:-5px;bottom:18px"></span>
+    <div class="copy">
+      <p class="eyebrow rv" style="--d:.3s"><span class="dot"></span>Heliolunar astrolabe<span class="sep"></span>Nº 1</p>
+      <h1 class="headline" aria-label="By day, the sun. By night, the stars.">
+        <span class="ln ln--day" aria-hidden="true"><span class="ln__in" style="--i:0">By day</span></span>
+        <span class="ln ln--day ln--indent" aria-hidden="true"><span class="ln__in" style="--i:1"><em>the sun.</em></span></span>
+        <span class="ln ln--night" aria-hidden="true"><span class="ln__in" style="--i:2">By night</span></span>
+        <span class="ln ln--night ln--indent" aria-hidden="true"><span class="ln__in" style="--i:3"><em>the stars.</em></span></span>
+      </h1>
+      <p class="lede rv" style="--d:.95s">A desk instrument that reads solar time from a shadow and sidereal time from <b>fifteen hand‑pierced stars</b> — 347 parts in champagne brass and blackened steel, engraved for the latitude of its keeper.</p>
+      <div class="actions rv" style="--d:1.1s">
+        <a class="btn" href="#reserve" data-magnetic=".26" data-hover>Reserve Nº 1<span class="btn__arrow"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 7h10M8 3l4 4-4 4"/></svg></span></a>
+        <a class="textlink" href="#movement" data-magnetic=".2" data-hover>Study the movement <small>04:12</small></a>
+      </div>
+    </div>
+
+    <div class="instrument" id="instrument" role="img" aria-label="Hesper Nº 1, a brass astrolabe: a rotating star map (rete) over an engraved latitude plate, with an alidade that follows your pointer.">
+      <div class="callout callout--r" id="co1" style="--d:1.7s"><b>Rete · fig. 1</b><span>Fifteen stars, hand‑pierced</span></div>
+      <div class="callout callout--r" id="co2" style="--d:1.85s"><b>Tympan · fig. 2</b><span>Engraved for 46°12′ N</span></div>
+      <div class="phase-wrap" id="phaseWrap">
+        <svg class="phase-orbit" viewBox="-80 -80 160 160" aria-hidden="true"><defs><path id="orbitPath" d="M62.25,-33.10 A70.5,70.5 0 1 1 62.19,-33.20"/></defs><text><textPath href="#orbitPath" startOffset="3" textLength="392" lengthAdjust="spacing">DAY ⁄ NIGHT  ·  LIGHT ⁄ DARK  ·  SOL ⁄ LUNA  ·  PRESS</textPath></text></svg>
+        <kbd class="kbd" id="kbd" aria-hidden="true">T</kbd>
+        <button class="phase" id="phase" type="button" aria-pressed="false" aria-label="Switch to night" data-magnetic=".32" data-hover>
+          <span class="phase__body">
+            <span class="phase__ticks"></span>
+            <span class="phase__win">
+              <span class="phase__disc" id="disc">
+                <svg viewBox="-34 -34 68 68" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="pgDay" x1="0" y1="-34" x2="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F9EBD0"/><stop offset=".7" stop-color="#F2CE9B"/><stop offset="1" stop-color="#E9AE72"/></linearGradient>
+                    <linearGradient id="pgNight" x1="0" y1="34" x2="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#07080B"/><stop offset=".75" stop-color="#121722"/><stop offset="1" stop-color="#1E2432"/></linearGradient>
+                    <radialGradient id="pgSun" cx="-.3" cy="-.35" r="1.2"><stop offset="0" stop-color="#FFF8E6"/><stop offset=".45" stop-color="#F6C46E"/><stop offset="1" stop-color="#D9772C"/></radialGradient>
+                    <radialGradient id="pgMoon" cx="-.35" cy="-.35" r="1.3"><stop offset="0" stop-color="#FBF7EE"/><stop offset=".6" stop-color="#DCD3C2"/><stop offset="1" stop-color="#A69C8A"/></radialGradient>
+                  </defs>
+                  <path d="M-34 0A34 34 0 0 1 34 0Z" fill="url(#pgDay)"/>
+                  <path d="M-34 0A34 34 0 0 0 34 0Z" fill="url(#pgNight)"/>
+                  <g transform="translate(0 -17)">
+                    <g stroke="#C9762E" stroke-width=".9" stroke-linecap="round" opacity=".85">
+                      <path d="M0-12.5V-9.6M0 12.5V9.6M-12.5 0H-9.6M12.5 0H9.6M-8.8-8.8l2 2M8.8 8.8l-2-2M-8.8 8.8l2-2M8.8-8.8l-2 2"/>
+                    </g>
+                    <circle r="7.4" fill="url(#pgSun)"/>
+                  </g>
+                  <g transform="translate(0 17) rotate(180)">
+                    <circle r="7.6" fill="url(#pgMoon)"/>
+                    <circle cx="-2.4" cy="-1.8" r="1.5" fill="#B9AF9C" opacity=".55"/><circle cx="2.6" cy="1.9" r="1.1" fill="#B9AF9C" opacity=".5"/><circle cx="1.6" cy="-3.2" r=".7" fill="#B9AF9C" opacity=".5"/>
+                    <circle cx="-14" cy="-6" r=".55" fill="#EDE6D6"/><circle cx="13" cy="-9" r=".45" fill="#EDE6D6"/><circle cx="-9" cy="-13" r=".35" fill="#EDE6D6"/><circle cx="17" cy="-2" r=".4" fill="#EDE6D6"/><circle cx="-19" cy="-1" r=".35" fill="#EDE6D6"/><circle cx="6" cy="-14" r=".3" fill="#EDE6D6"/>
+                  </g>
+                </svg>
+              </span>
+            </span>
+            <svg class="phase__frame" viewBox="-1 -1 70 36" aria-hidden="true"><path d="M0 34A34 34 0 0 1 68 34A17 17 0 0 0 34 34A17 17 0 0 0 0 34Z" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width=".8"/></svg>
+            <span class="phase__state"><span class="d">Day</span><span class="n">Night</span></span>
+            <span class="phase__pip"></span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="specs">
+    <dl class="spec rv" style="--d:1.25s"><dt><i>01</i>Diameter</dt><dd>148<small>mm</small></dd></dl>
+    <dl class="spec rv" style="--d:1.32s"><dt><i>02</i>Movement</dt><dd>347<small>parts</small></dd></dl>
+    <dl class="spec rv" style="--d:1.39s"><dt><i>03</i>Calibrated</dt><dd>46°12′<small>N</small></dd></dl>
+    <dl class="spec rv" style="--d:1.46s"><dt><i>04</i>Edition</dt><dd>88<small>pieces</small></dd></dl>
+    <div class="readout rv" style="--d:1.55s">
+      <div class="readout__k">
+        <b><span class="only-day">Solar time</span><span class="only-night">Moon · <span data-phase>waxing</span></span></b>
+        <span class="readout__v"><span class="only-day" data-solar>00:00:00</span><span class="only-night" data-moon>00%</span></span>
+      </div>
+      <span class="readout__rule" aria-hidden="true"></span>
+      <div class="readout__k">
+        <b>Sidereal time</b>
+        <span class="readout__v" data-lst>00:00:00</span>
+      </div>
+      <span class="readout__live" aria-hidden="true"></span>
+    </div>
+  </footer>
+</div>
+
+<div class="grain" id="grain" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="reticle" id="reticle" aria-hidden="true"><span class="reticle__ring"></span><span class="reticle__dot"></span></div>
+
+<script>
+(() => {
+'use strict';
+/* ════════════════════════════════════════════════════════════════
+   HESPER Nº 1 — a live stereographic astrolabe, drawn in Canvas 2D.
+   Two curated palettes; the theme change is a circular "terminator"
+   wave that radiates from the phase toggle. Everything is driven by
+   one clock so the page can also be stepped frame-by-frame (?capture).
+   ════════════════════════════════════════════════════════════════ */
+const TAU = Math.PI * 2, PI = Math.PI, D2R = PI / 180;
+const EPS = 23.4393, LAT = 46.2044, LON = 6.1432;            // obliquity · Genève
+const root = document.documentElement;
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage'), instEl = $('#instrument'), phaseBtn = $('#phase'), phaseWrap = $('#phaseWrap');
+const disc = $('#disc'), kbd = $('#kbd'), reticle = $('#reticle'), sky = $('#sky'), fx = $('#fx');
+const co1 = $('#co1'), co2 = $('#co2');
+const ctx = sky.getContext('2d'), fctx = fx.getContext('2d');
+const CAPTURE = new URLSearchParams(location.search).has('capture');
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOutCubic = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
+function bezier(x1, y1, x2, y2) {             // CSS cubic-bezier as a function
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = (t) => ((ax * t + bx) * t + cx) * t, Y = (t) => ((ay * t + by) * t + cy) * t;
+  const dX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) { const e = X(t) - x, d = dX(t); if (Math.abs(e) < 1e-6 || Math.abs(d) < 1e-6) break; t -= e / d; }
+    return Y(clamp(t));
+  };
+}
+const easeWave = bezier(.5, .0, .14, 1);
+function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/* ───────────── Palettes (canvas side; DOM side lives in CSS vars) ───────────── */
+const TH = {
+  day: {
+    name: 'day', night: false,
+    bgTop: '#F2ECE2', bgBot: '#E5DCCD',
+    bezel: ['#7B6748', '#A58E68', '#CDB995', '#E9DCBE', '#FFF9EB'],
+    plateIn: '#FAF6EF', plateOut: '#ECE4D4',
+    eng: 'rgba(40,31,20,.86)', engMid: 'rgba(40,31,20,.5)', engSoft: 'rgba(40,31,20,.22)', glow: null,
+    accent: '#B3461B',
+    rete: ['#5E4B2E', '#8B724A', '#BEA16F', '#E2CC9C', '#FFF4D8'], reteHi: '#FFFBF0', reteEng: 'rgba(52,38,18,.8)',
+    ali: ['#45382A', '#73603F', '#A98F62', '#DCC89E', '#FFF7E2'],
+    tableShadow: 'rgba(92,64,30,.26)', contact: 'rgba(70,46,18,.30)', wallShadow: 'rgba(70,48,20,.20)',
+    partShadow: 'rgba(64,42,16,.34)', bevelHi: 'rgba(255,253,246,.95)', bevelLo: 'rgba(80,58,30,.55)',
+    leader: 'rgba(40,31,20,.42)', sweep: 'rgba(179,70,27,.9)', starTip: '#B3461B',
+  },
+  night: {
+    name: 'night', night: true,
+    bgTop: '#101113', bgBot: '#060708',
+    bezel: ['#08090A', '#151719', '#26292C', '#4F5357', '#E9E1CE'],
+    plateIn: '#17191C', plateOut: '#090A0B',
+    eng: 'rgba(241,233,215,.92)', engMid: 'rgba(241,233,215,.56)', engSoft: 'rgba(241,233,215,.19)', glow: 'rgba(255,222,160,.55)',
+    accent: '#DDBD82',
+    rete: ['#1C150C', '#3B2F1C', '#6E5833', '#BE9F69', '#FBEBC6'], reteHi: '#FFF1D2', reteEng: 'rgba(250,236,204,.82)',
+    ali: ['#150F07', '#35291A', '#62502F', '#B0925F', '#FCEBC5'],
+    tableShadow: 'rgba(0,0,0,.55)', contact: 'rgba(0,0,0,.6)', wallShadow: 'rgba(0,0,0,.55)',
+    partShadow: 'rgba(0,0,0,.6)', bevelHi: 'rgba(255,240,210,.42)', bevelLo: 'rgba(0,0,0,.8)',
+    leader: 'rgba(241,233,215,.34)', sweep: 'rgba(255,226,170,.95)', starTip: '#FFE7B5',
+  },
+};
+
+/* ───────────── A little real astronomy (Genève) ───────────── */
+function astro(ms) {
+  const n = ms / 86400000 + 2440587.5 - 2451545.0;
+  const g = ((357.528 + 0.9856003 * n) % 360) * D2R;
+  const lamS = ((280.460 + 0.9856474 * n) % 360 + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R;
+  const e = EPS * D2R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(lamS), Math.cos(lamS));
+  const dec = Math.asin(Math.sin(e) * Math.sin(lamS));
+  const lst = (((18.697374558 + 24.06570982441908 * n + LON / 15) % 24) + 24) % 24;
+  const ha = lst * 15 * D2R - ra, phi = LAT * D2R;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(ha));
+  const Lm = (218.316 + 13.176396 * n) * D2R, Mm = (134.963 + 13.064993 * n) * D2R;
+  const lamM = Lm + 6.289 * D2R * Math.sin(Mm);
+  const el = (((lamM - lamS) % TAU) + TAU) % TAU;
+  const d = new Date(ms), doy = (ms - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000, B = (TAU * (doy - 81)) / 364;
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const solar = ((((ms / 3600000) % 24) + LON / 15 + eot / 60) % 24 + 24) % 24;
+  return { lst, alt, solar, lamS, lamM, el, illum: (1 - Math.cos(el)) / 2, waxing: el < PI };
+}
+const pad = (v) => String(v).padStart(2, '0');
+const fmtHMS = (h) => { const s = Math.floor(h * 3600); return `${pad(Math.floor(s / 3600) % 24)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+const fmtDeg = (rad, sign = true) => { const d = rad / D2R, a = Math.abs(d); let deg = Math.floor(a), min = Math.round((a - deg) * 60); if (min === 60) { deg++; min = 0; } return `${sign ? (d < 0 ? '−' : '+') : ''}${pad(deg)}°${pad(min)}′`; };
+
+/* ───────────── Geometry of the instrument ───────────── */
+let W = 0, H = 0, dpr = 1, R = 200, ICX = 0, ICY = 0, SZ = 0, HALF = 0;
+let G = null;
+const STARS = [
+  ['Alpheratz', 0.140, 29.09], ['Aldebaran', 4.598, 16.51], ['Capella', 5.278, 46.00], ['Rigel', 5.242, -8.20],
+  ['Betelgeuse', 5.919, 7.41], ['Sirius', 6.752, -16.72], ['Procyon', 7.655, 5.22], ['Pollux', 7.755, 28.03],
+  ['Regulus', 10.139, 11.97], ['Dubhe', 11.062, 61.75], ['Spica', 13.420, -11.16], ['Arcturus', 14.261, 19.18],
+  ['Vega', 18.616, 38.78], ['Altair', 19.846, 8.87], ['Deneb', 20.690, 45.28],
+];
+function geometry() {
+  const rc = R * 0.835;
+  const req = rc / Math.tan((45 + EPS / 2) * D2R);
+  const rcan = req * Math.tan((45 - EPS / 2) * D2R);
+  const alm = (a) => {
+    const p1 = req * Math.tan(((180 - LAT - a) / 2) * D2R);
+    const p2 = -req * Math.tan(((LAT - a) / 2) * D2R);
+    return { c: (p1 + p2) / 2, r: (p1 - p2) / 2, p2 };
+  };
+  return {
+    rc, req, rcan, alm,
+    pz: req * Math.tan(((90 - LAT) / 2) * D2R),
+    pn: -req * Math.tan(((90 + LAT) / 2) * D2R),
+    eclC: (rc - rcan) / 2, eclR: (rc + rcan) / 2, band: R * 0.066,
+    rimW: R * 0.034, bar: R * 0.0095, hub: R * 0.07,
+  };
+}
+function proj(ra, decDeg) { const r = G.req * Math.tan(((90 - decDeg) / 2) * D2R); return [r * Math.cos(-ra), r * Math.sin(-ra)]; }
+function eclPoint(lam) {
+  const e = EPS * D2R;
+  const dec = Math.asin(Math.sin(e) * Math.sin(lam)) / D2R;
+  return proj(Math.atan2(Math.cos(e) * Math.sin(lam), Math.cos(lam)), dec);
+}
+
+/* ───────────── Offscreen caches ───────────── */
+const C = { bezel: {}, plate: {}, reteD: {}, bg: {}, vig: {} };
+function mk(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function centred(c) { const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, c.width / 2, c.height / 2); return x; }
+function ring(x, r, lw, col) { x.beginPath(); x.arc(0, 0, r, 0, TAU); x.lineWidth = lw; if (col) x.strokeStyle = col; x.stroke(); }
+const ROMAN = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+
+function buildBezel(T) {
+  const c = mk(SZ), x = centred(c);
+  x.strokeStyle = T.eng; x.fillStyle = T.eng; x.lineCap = 'butt';
+  if (T.glow) { x.shadowColor = T.glow; x.shadowBlur = 5 * dpr; }
+  ring(x, R * 0.982, 0.9); ring(x, R * 0.908, 0.8); ring(x, R * 0.874, 0.6, T.engMid);
+  x.strokeStyle = T.eng;
+  for (const [step, len, lw] of [[1, 0.018, 0.55], [5, 0.029, 0.8], [15, 0.034, 1.1]]) {
+    x.beginPath();
+    for (let i = 0; i < 360; i += step) {
+      if (step === 1 && i % 5 === 0) continue; if (step === 5 && i % 15 === 0) continue;
+      const a = i * D2R - PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      x.moveTo(ca * R * 0.908, sa * R * 0.908); x.lineTo(ca * R * (0.908 - len), sa * R * (0.908 - len));
+    }
+    x.lineWidth = lw; x.stroke();
+  }
+  x.font = `500 ${R * 0.054}px "Bodoni Moda", Didot, serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let k = 0; k < 24; k++) {
+    x.save(); x.rotate(k * 15 * D2R); x.fillText(ROMAN[k % 12], 0, -R * 0.944); x.restore();
+    x.save(); x.rotate((k * 15 + 7.5) * D2R);
+    const s = R * 0.0085; x.beginPath(); x.moveTo(0, -R * 0.944 - s * 1.6); x.lineTo(s, -R * 0.944); x.lineTo(0, -R * 0.944 + s * 1.6); x.lineTo(-s, -R * 0.944); x.closePath(); x.fill();
+    x.restore();
+  }
+  return c;
+}
+
+function buildPlate(T) {
+  const c = mk(SZ), x = centred(c), g = G;
+  if (T.glow) { x.shadowColor = T.glow; x.shadowBlur = 3 * dpr; }
+  x.save(); x.beginPath(); x.arc(0, 0, g.rc, 0, TAU); x.clip();
+  // meridian + six o'clock line
+  x.strokeStyle = T.engSoft; x.lineWidth = 0.6;
+  x.beginPath(); x.moveTo(0, -g.rc); x.lineTo(0, g.rc); x.moveTo(-g.rc, 0); x.lineTo(g.rc, 0); x.stroke();
+  // azimuths, clipped above the horizon
+  const hz = g.alm(0);
+  x.save(); x.beginPath(); x.arc(0, -hz.c, hz.r, 0, TAU); x.clip();
+  const m = (g.pz + g.pn) / 2, ch = (g.pz - g.pn) / 2;
+  x.strokeStyle = T.engSoft; x.lineWidth = 0.55;
+  for (let A = 10; A < 180; A += 10) {
+    const rad = A * D2R, ox = ch / Math.tan(rad), rr = ch / Math.sin(rad);
+    x.beginPath(); x.arc(ox, -m, rr, 0, TAU); x.stroke();
+  }
+  x.restore();
+  // almucantars
+  for (let a = 0; a <= 85; a += 5) {
+    const q = g.alm(a);
+    x.beginPath(); x.arc(0, -q.c, q.r, 0, TAU);
+    x.lineWidth = a === 0 ? 1.15 : a % 10 === 0 ? 0.8 : 0.5;
+    x.strokeStyle = a === 0 ? T.eng : a % 10 === 0 ? T.engMid : T.engSoft; x.stroke();
+  }
+  // crepusculum (−18°)
+  const tw = g.alm(-18);
+  x.setLineDash([2.5, 3.5]); x.lineWidth = 0.8; x.strokeStyle = T.engMid;
+  x.beginPath(); x.arc(0, -tw.c, tw.r, 0, TAU); x.stroke(); x.setLineDash([]);
+  // altitude figures along the meridian
+  x.fillStyle = T.engMid; x.font = `400 ${R * 0.026}px "DM Mono", monospace`; x.textAlign = 'left'; x.textBaseline = 'middle';
+  for (let a = 10; a <= 80; a += 10) { const q = g.alm(a); x.fillText(String(a), R * 0.012, -q.p2 + R * 0.0); }
+  // zenith cross
+  x.strokeStyle = T.eng; x.lineWidth = 0.8;
+  x.beginPath(); x.moveTo(-R * 0.018, -g.pz); x.lineTo(R * 0.018, -g.pz); x.moveTo(0, -g.pz - R * 0.018); x.lineTo(0, -g.pz + R * 0.018); x.stroke();
+  x.restore();
+  // tropics + equator
+  ring(x, g.rc, 1.0, T.eng); ring(x, g.req, 0.7, T.engMid); ring(x, g.rcan, 0.7, T.engMid);
+  // inscriptions
+  x.fillStyle = T.engMid; x.textAlign = 'center';
+  x.font = `italic 400 ${R * 0.034}px "Bodoni Moda", serif`;
+  x.fillText('horizon obliquus', 0, -hz.c + hz.r + R * 0.03);
+  x.fillText('crepusculum', 0, -tw.c + tw.r + R * 0.03);
+  x.font = `400 ${R * 0.024}px "DM Mono", monospace`;
+  x.fillText('LAT 46°12′ N · GENÈVE', 0, g.rc - R * 0.075);
+  return c;
+}
+
+function nearestAnchor(px, py) {
+  const g = G; let best = null;
+  const take = (d, ax, ay) => { if (d >= 0 && (!best || d < best.d)) best = { d, ax, ay }; };
+  const rr = Math.hypot(px, py) || 1;
+  const rin = g.rc - g.rimW; take(rin - rr, (px / rr) * rin, (py / rr) * rin);
+  const ex = px, ey = py - g.eclC, ed = Math.hypot(ex, ey) || 1, eo = g.eclR, ei = g.eclR - g.band;
+  if (ed > eo) take(ed - eo, (ex / ed) * eo, g.eclC + (ey / ed) * eo);
+  else if (ed < ei) take(ei - ed, (ex / ed) * ei, g.eclC + (ey / ed) * ei);
+  else take(0, px, py);
+  if (Math.abs(px) < g.rc * 0.93) take(Math.abs(py) - g.bar, px, Math.sign(py || 1) * g.bar);
+  if (py < 0) take(Math.abs(px) - g.bar, Math.sign(px || 1) * g.bar, py);
+  take(rr - g.hub, (px / rr) * g.hub, (py / rr) * g.hub);
+  return best;
+}
+let RETE_STARS = [];
+function buildRete() {
+  const g = G;
+  const sil = mk(SZ), x = centred(sil);
+  x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineCap = 'round';
+  x.beginPath(); x.arc(0, 0, g.rc, 0, TAU); x.arc(0, 0, g.rc - g.rimW, 0, TAU, true); x.fill();
+  x.beginPath(); x.arc(0, g.eclC, g.eclR, 0, TAU); x.arc(0, g.eclC, g.eclR - g.band, 0, TAU, true); x.fill();
+  x.fillRect(-g.rc + 2, -g.bar, 2 * g.rc - 4, 2 * g.bar);
+  x.fillRect(-g.bar, -g.rc + 2, 2 * g.bar, g.rc);
+  // ogee flourishes in the open northern field
+  x.lineWidth = R * 0.0085;
+  for (const s of [-1, 1]) {
+    x.beginPath(); x.moveTo(s * g.bar, -g.rc * 0.62);
+    x.bezierCurveTo(s * g.rc * 0.34, -g.rc * 0.64, s * g.rc * 0.30, -g.rc * 0.95, s * g.rc * 0.58, -g.rc * 0.78); x.stroke();
+    x.beginPath(); x.arc(s * g.rc * 0.17, -g.rc * 0.70, R * 0.016, 0, TAU); x.fill();
+  }
+  x.beginPath(); x.arc(0, 0, g.hub, 0, TAU); x.fill();
+  x.beginPath(); x.moveTo(-R * 0.024, g.rc - R * 0.02); x.lineTo(0, R * 0.9); x.lineTo(R * 0.024, g.rc - R * 0.02); x.closePath(); x.fill();
+  // star pointers
+  RETE_STARS = [];
+  STARS.forEach(([name, raH, dec], i) => {
+    const [px, py] = proj(raH * 15 * D2R, dec);
+    const an = nearestAnchor(px, py);
+    let dx = an.ax - px, dy = an.ay - py, dl = Math.hypot(dx, dy);
+    if (dl < 1) { dx = -px; dy = -py; dl = Math.hypot(dx, dy); }
+    const ux = dx / dl, uy = dy / dl, nx = -uy, ny = ux;
+    const L = Math.min(R * 0.078, Math.max(an.d, R * 0.05)), w = R * 0.0135;
+    const bx = px + ux * L, by = py + uy * L;
+    x.beginPath(); x.moveTo(px, py);
+    x.quadraticCurveTo(px + ux * L * 0.45 + nx * w * 1.45, py + uy * L * 0.45 + ny * w * 1.45, bx + nx * w * 0.6, by + ny * w * 0.6);
+    x.lineTo(bx - nx * w * 0.6, by - ny * w * 0.6);
+    x.quadraticCurveTo(px + ux * L * 0.5 - nx * w * 0.35, py + uy * L * 0.5 - ny * w * 0.35, px, py);
+    x.fill();
+    x.beginPath(); x.arc(bx, by, w * 0.8, 0, TAU); x.fill();
+    if (an.d > L) {
+      const s = i % 2 ? 1 : -1, len = an.d - L;
+      x.lineWidth = R * 0.0085; x.beginPath(); x.moveTo(bx, by);
+      x.quadraticCurveTo((bx + an.ax) / 2 + nx * len * 0.22 * s, (by + an.ay) / 2 + ny * len * 0.22 * s, an.ax, an.ay); x.stroke();
+    }
+    RETE_STARS.push({ name, x: px, y: py, nx, ny, ux, uy, ph: (i * 2.399) % TAU, f: 0.7 + ((i * 37) % 11) / 11 });
+  });
+  C.reteSil = sil;
+  // soft cast-shadow sprite
+  const sh = mk(SZ), sx = sh.getContext('2d');
+  sx.filter = `blur(${1.6 * dpr}px)`; sx.drawImage(sil, 0, 0); sx.filter = 'none';
+  sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#000'; sx.fillRect(0, 0, SZ, SZ);
+  C.reteSh = sh;
+  C.sc1 = mk(SZ); C.sc2 = mk(SZ);
+}
+function buildReteDetails(T) {
+  const c = mk(SZ), x = centred(c), g = G;
+  if (T.glow) { x.shadowColor = T.glow; x.shadowBlur = 4 * dpr; }
+  x.strokeStyle = T.reteEng; x.fillStyle = T.reteEng; x.lineWidth = 0.6;
+  x.beginPath(); x.arc(0, g.eclC, g.eclR - R * 0.007, 0, TAU); x.stroke();
+  x.beginPath(); x.arc(0, g.eclC, g.eclR - g.band + R * 0.007, 0, TAU); x.stroke();
+  x.beginPath(); x.arc(0, 0, g.rc - R * 0.007, 0, TAU); x.stroke();
+  x.beginPath(); x.arc(0, 0, g.rc - g.rimW + R * 0.007, 0, TAU); x.stroke();
+  x.beginPath(); x.arc(0, 0, g.hub - R * 0.012, 0, TAU); x.stroke();
+  // ecliptic graduations, true to the projection
+  x.beginPath();
+  for (let d = 0; d < 360; d += 2) {
+    const [px, py] = eclPoint(d * D2R);
+    const ex = px, ey = py - g.eclC, el = Math.hypot(ex, ey), ux = -ex / el, uy = -ey / el;
+    const s = R * 0.007, len = d % 30 === 0 ? g.band - 2 * s : d % 10 === 0 ? R * 0.026 : R * 0.014;
+    x.moveTo(px + ux * s, py + uy * s); x.lineTo(px + ux * (s + len), py + uy * (s + len));
+  }
+  x.lineWidth = 0.55; x.stroke();
+  const SIGNS = ['ARI', 'TAU', 'GEM', 'CNC', 'LEO', 'VIR', 'LIB', 'SCO', 'SGR', 'CAP', 'AQR', 'PSC'];
+  x.font = `500 ${R * 0.024}px "DM Mono", monospace`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  SIGNS.forEach((s, k) => {
+    const [px, py] = eclPoint((15 + 30 * k) * D2R);
+    const ex = px, ey = py - g.eclC, el = Math.hypot(ex, ey), d = R * 0.047;
+    x.save(); x.translate(px - (ex / el) * d, py - (ey / el) * d); x.rotate(Math.atan2(ey, ex) + PI / 2); x.fillText(s, 0, 0); x.restore();
+  });
+  // rim graduations
+  x.beginPath();
+  for (let i = 0; i < 360; i += 5) { const a = i * D2R, r0 = g.rc - R * 0.007, r1 = r0 - (i % 15 === 0 ? R * 0.02 : R * 0.011); x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); x.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); }
+  x.lineWidth = 0.5; x.stroke();
+  // pierced tips (names are drawn live, always upright)
+  for (const s of RETE_STARS) { x.fillStyle = T.starTip; x.beginPath(); x.arc(s.x, s.y, R * 0.0072, 0, TAU); x.fill(); }
+  return c;
+}
+function buildBrush() {
+  const c = mk(SZ), x = centred(c), r = rng(11);
+  for (let rr = R * 0.08; rr < R; rr += 0.5 + r() * 0.9) {
+    x.strokeStyle = r() < 0.5 ? `rgba(255,255,255,${(r() * 0.1).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.085).toFixed(3)})`;
+    x.lineWidth = 0.4 + r() * 0.7; x.beginPath(); x.arc(0, 0, rr, 0, TAU); x.stroke();
+  }
+  return c;
+}
+function buildBackdrop(T) {
+  const c = mk(Math.ceil(W * dpr), Math.ceil(H * dpr)), x = c.getContext('2d');
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const lg = x.createLinearGradient(0, 0, W * 0.3, H); lg.addColorStop(0, T.bgTop); lg.addColorStop(1, T.bgBot);
+  x.fillStyle = lg; x.fillRect(0, 0, W, H);
+  const D = Math.hypot(W, H);
+  if (!T.night) {
+    let g = x.createRadialGradient(W * 0.02, -H * 0.12, 0, W * 0.02, -H * 0.12, D * 0.85);
+    g.addColorStop(0, 'rgba(255,251,240,.95)'); g.addColorStop(0.45, 'rgba(255,248,232,.35)'); g.addColorStop(1, 'rgba(255,248,232,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    // window light, projected obliquely: bright panes with soft mullion shadows
+    const gw = Math.ceil(W / 3), gh = Math.ceil(H / 3), wc = mk(gw, gh), wx = wc.getContext('2d');
+    wx.filter = `blur(${Math.max(6, W / 110)}px)`;
+    wx.setTransform(1 / 3, 0, -0.42 / 3, 1 / 3, 0, 0);
+    wx.fillStyle = '#fff';
+    const px0 = W * 0.50, py0 = -H * 0.06, pw = W * 0.25, ph = H * 0.47, gap = W * 0.016;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) wx.fillRect(px0 + i * (pw + gap), py0 + j * (ph + gap), pw, ph);
+    x.save(); x.globalAlpha = 0.34; x.globalCompositeOperation = 'soft-light'; x.drawImage(wc, 0, 0, W, H); x.restore();
+    x.save(); x.globalAlpha = 0.22; x.globalCompositeOperation = 'screen'; x.drawImage(wc, 0, 0, W, H); x.restore();
+  } else {
+    let g = x.createRadialGradient(W * 0.66, H * 0.5, 0, W * 0.66, H * 0.5, D * 0.55);
+    g.addColorStop(0, 'rgba(58,60,66,.38)'); g.addColorStop(1, 'rgba(58,60,66,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    g = x.createRadialGradient(W * 1.02, -H * 0.1, 0, W * 1.02, -H * 0.1, D * 0.7);
+    g.addColorStop(0, 'rgba(214,206,186,.10)'); g.addColorStop(1, 'rgba(214,206,186,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+  }
+  return c;
+}
+function buildVignette(T) {
+  const c = mk(Math.ceil(W * dpr), Math.ceil(H * dpr)), x = c.getContext('2d');
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const D = Math.hypot(W, H);
+  const g = x.createRadialGradient(W * 0.55, H * 0.48, D * 0.28, W * 0.55, H * 0.48, D * 0.66);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, T.night ? 'rgba(0,0,0,.62)' : 'rgba(110,80,44,.16)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  return c;
+}
+C.mote = (() => { const c = mk(32), x = c.getContext('2d'); const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,246,222,1)'); g.addColorStop(.3, 'rgba(255,236,196,.5)'); g.addColorStop(1, 'rgba(255,236,196,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c; })();
+
+/* ───────────── State ───────────── */
+const T0 = CAPTURE ? Date.UTC(2026, 11, 4, 9, 38, 0) : Date.now();   // capture: a fixed Genève morning
+const S = {
+  now: 0, theme: 'day', enterAt: -1, timers: [],
+  mouse: { x: 0, y: 0, active: false }, ret: { x: 0, y: 0 },
+  light: -2.2, ali: -PI / 2 - 0.75, aliV: 0,
+  reteOff: 0, reteTw: null, cx: 0, cy: 0,
+  trans: null, fxDirty: false, A: astro(T0), lastAstro: -1e9, discRot: 0,
+};
+const clockMs = () => (CAPTURE ? T0 + S.now : Date.now());
+const later = (ms, fn) => S.timers.push({ t: S.now + ms, fn });
+
+const STARF = (() => { const r = rng(42); return Array.from({ length: 620 }, () => { const b = r(); return { x: r(), y: r(), s: b > 0.988 ? 1.3 + r() * 0.5 : b > 0.9 ? 0.75 + r() * 0.4 : 0.3 + r() * 0.42, a: 0.22 + r() * 0.7, f: 0.4 + r() * 1.8, p: r() * TAU, w: r() < 0.32, z: 0.3 + r() * 0.7, spike: b > 0.988 }; }); })();
+const MOTES = (() => { const r = rng(5); return Array.from({ length: 64 }, () => ({ x: r(), y: r(), z: 0.25 + r() * 0.75, vx: (r() - 0.25) * 0.000011, vy: -(0.000004 + r() * 0.000012), p: r() * TAU })); })();
+
+/* ───────────── Layout ───────────── */
+const MAGS = [...document.querySelectorAll('[data-magnetic]')].map((el) => ({ el, s: parseFloat(el.dataset.magnetic) || 0.25, x: 0, y: 0, cx: 0, cy: 0, w: 0, h: 0 }));
+function measureMagnets() {
+  for (const m of MAGS) { const r = m.el.getBoundingClientRect(); m.cx = r.left + r.width / 2 - m.x + scrollX; m.cy = r.top + r.height / 2 - m.y + scrollY; m.w = r.width; m.h = r.height; }
+}
+let TEXT_ZONES = [];
+function measureZones() {
+  TEXT_ZONES = ['.copy', '.top', '.specs', '#co1', '#co2'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left - 12, r: r.right + 12, t: r.top - 10, b: r.bottom + 10 }; });
+}
+function place(el, deg) { const a = deg * D2R, e = R * 1.08; el._a = a; el.style.left = (ICX + Math.cos(a) * e + 30).toFixed(1) + 'px'; el.style.top = (ICY + Math.sin(a) * e).toFixed(1) + 'px'; }
+function layout() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  for (const c of [sky, fx]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const r = instEl.getBoundingClientRect();
+  const wide = W > 860;
+  if (wide) {
+    const labels = Math.min(172, r.width * 0.25);
+    R = Math.min(r.height * 0.44, (r.width - labels) / 2 - 6);
+    ICX = Math.max((r.width - labels) / 2, 0.82 * (R + 80) - 6);
+    ICY = r.height * 0.5;
+  } else { R = Math.min(r.width, r.height) * 0.42; ICX = r.width / 2; ICY = r.height / 2; }
+  R = Math.max(R, 70);
+  G = geometry(); SZ = Math.ceil((R * 2 + 28) * dpr); HALF = SZ / 2;
+  const ta = (wide ? 145 : 52) * D2R, td = wide ? R + 80 : R * 0.98;
+  phaseWrap.style.left = (ICX + Math.cos(ta) * td).toFixed(1) + 'px';
+  phaseWrap.style.top = (ICY + Math.sin(ta) * td).toFixed(1) + 'px';
+  place(co1, -50); place(co2, 44);
+  for (const k of ['day', 'night']) { C.bezel[k] = buildBezel(TH[k]); C.plate[k] = buildPlate(TH[k]); }
+  buildRete();
+  for (const k of ['day', 'night']) { C.reteD[k] = buildReteDetails(TH[k]); C.bg[k] = buildBackdrop(TH[k]); C.vig[k] = buildVignette(TH[k]); }
+  C.brush = buildBrush();
+  measureMagnets(); measureZones();
+}
+
+/* ───────────── Drawing helpers ───────────── */
+function metal(c, x, y, ang, P, night) {
+  const g = c.createConicGradient(ang, x, y);
+  const st = night
+    ? [[0, P[4]], [.014, P[3]], [.05, P[2]], [.12, P[1]], [.25, P[0]], [.38, P[1]], [.45, P[2]], [.488, P[3]], [.5, P[3]], [.512, P[3]], [.55, P[2]], [.62, P[1]], [.75, P[0]], [.88, P[1]], [.95, P[2]], [.986, P[3]], [1, P[4]]]
+    : [[0, P[4]], [.03, P[3]], [.09, P[2]], [.17, P[1]], [.25, P[0]], [.33, P[1]], [.41, P[2]], [.47, P[3]], [.5, P[3]], [.53, P[3]], [.59, P[2]], [.67, P[1]], [.75, P[0]], [.83, P[1]], [.91, P[2]], [.97, P[3]], [1, P[4]]];
+  for (const [o, col] of st) g.addColorStop(o, col);
+  return g;
+}
+function bevel(c, x, y, r, lw, ang, hi, lo) {
+  const dx = Math.cos(ang) * r, dy = Math.sin(ang) * r;
+  const g = c.createLinearGradient(x + dx, y + dy, x - dx, y - dy);
+  g.addColorStop(0, hi); g.addColorStop(0.5, 'rgba(128,128,128,0)'); g.addColorStop(1, lo);
+  c.strokeStyle = g; c.lineWidth = lw; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+}
+function sweepDraw(c, img, k, r, T) {
+  if (k <= 0) return;
+  const size = SZ / dpr, x = S.cx - size / 2, y = S.cy - size / 2;
+  if (k >= 1) { c.drawImage(img, x, y, size, size); return; }
+  const a0 = -PI / 2, a1 = a0 + k * TAU;
+  c.save(); c.beginPath(); c.moveTo(S.cx, S.cy); c.arc(S.cx, S.cy, r * 1.05, a0, a1); c.closePath(); c.clip(); c.drawImage(img, x, y, size, size); c.restore();
+  const ca = Math.cos(a1), sa = Math.sin(a1);
+  const g = c.createLinearGradient(S.cx, S.cy, S.cx + ca * r, S.cy + sa * r);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, T.sweep);
+  c.save(); c.globalAlpha *= Math.sin(k * PI); c.strokeStyle = g; c.lineWidth = 1.25;
+  c.beginPath(); c.moveTo(S.cx, S.cy); c.lineTo(S.cx + ca * r, S.cy + sa * r); c.stroke(); c.restore();
+}
+function entrance() {
+  const t = S.enterAt < 0 ? -1 : S.now - S.enterAt;
+  if (t < 0) return { bg: 0, body: 0, bezel: 0, plate: 0, rete: 0, ali: 0, lead: 0 };
+  return {
+    bg: clamp(t / 900),
+    body: easeOutCubic(clamp((t - 120) / 1000)),
+    bezel: easeInOutCubic(clamp((t - 260) / 1500)),
+    plate: easeInOutCubic(clamp((t - 560) / 1500)),
+    rete: easeOutCubic(clamp((t - 900) / 1500)),
+    ali: easeOutCubic(clamp((t - 1250) / 1300)),
+    lead: easeInOutCubic(clamp((t - 1650) / 900)),
+  };
+}
+function reteAngle() {
+  const [x, y] = eclPoint(S.A.lamS);
+  return -PI / 2 - Math.atan2(y, x) + 0.34 + S.reteOff + 0.2 * Math.sin(S.now * 0.00011);
+}
+
+/* ───────────── Scene ───────────── */
+function backdrop(c, T, E) {
+  c.drawImage(C.bg[T.name], 0, 0, W, H);
+  const mx = S.mouse.active ? S.mouse.x / W - 0.5 : 0, my = S.mouse.active ? S.mouse.y / H - 0.5 : 0;
+  const rr = (R * 1.02) ** 2;
+  if (T.night) {
+    for (const s of STARF) {
+      const x = s.x * W - mx * 16 * s.z, y = s.y * H - my * 12 * s.z;
+      const dx = x - S.cx, dy = y - S.cy; if (dx * dx + dy * dy < rr) continue;
+      const tw = 0.58 + 0.42 * Math.sin(S.now * 0.001 * s.f + s.p);
+      let quiet = 1;   // keep the sky quiet behind type
+      for (const q of TEXT_ZONES) if (x > q.l && x < q.r && y > q.t && y < q.b) { quiet = 0.22; break; }
+      c.globalAlpha = s.a * tw * E.bg * quiet;
+      c.fillStyle = s.w ? '#FFE6BE' : '#E6ECF4';
+      c.beginPath(); c.arc(x, y, s.s, 0, TAU); c.fill();
+      if (s.spike && quiet === 1 && x > W * 0.47) {
+        const L = 5 + 7 * tw; c.strokeStyle = c.fillStyle; c.lineWidth = 0.5; c.globalAlpha *= 0.55;
+        c.beginPath(); c.moveTo(x - L, y); c.lineTo(x + L, y); c.moveTo(x, y - L); c.lineTo(x, y + L); c.stroke();
+      }
+    }
+  } else {
+    const ox = 0, oy = -H * 0.05, ang = 36 * D2R, ca = Math.cos(ang), sa = Math.sin(ang), hw = Math.max(W, H) * 0.2;
+    for (const m of MOTES) {
+      const x = m.x * W - mx * 10 * m.z, y = m.y * H - my * 8 * m.z;
+      const u = (x - ox) * ca + (y - oy) * sa, v = -(x - ox) * sa + (y - oy) * ca;
+      const k = Math.exp(-((v / hw) ** 2) * 1.6) * clamp(1.15 - u / (W * 1.05));
+      if (k < 0.03) continue;
+      const size = 1.1 + m.z * 3.4;
+      c.globalAlpha = k * (0.3 + 0.55 * m.z) * E.bg * (0.65 + 0.35 * Math.sin(S.now * 0.0013 + m.p));
+      c.drawImage(C.mote, x - size, y - size, size * 2, size * 2);
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+function drawLeaders(c, T, k) {
+  if (k <= 0 || W <= 860) return;
+  c.save(); c.strokeStyle = T.leader; c.fillStyle = T.leader; c.lineWidth = 0.75;
+  for (const [el, r0] of [[co1, 0.81], [co2, 0.57]]) {
+    const a = el._a, ca = Math.cos(a), sa = Math.sin(a);
+    const x0 = S.cx + ca * R * r0, y0 = S.cy + sa * R * r0, x1 = S.cx + ca * R * 1.08, y1 = S.cy + sa * R * 1.08;
+    const l1 = Math.hypot(x1 - x0, y1 - y0), d = (l1 + 22) * k;
+    c.beginPath(); c.moveTo(x0, y0);
+    if (d <= l1) c.lineTo(x0 + ((x1 - x0) * d) / l1, y0 + ((y1 - y0) * d) / l1); else { c.lineTo(x1, y1); c.lineTo(x1 + (d - l1), y1); }
+    c.stroke();
+    c.globalAlpha = k; c.beginPath(); c.arc(x0, y0, 3.4, 0, TAU); c.stroke(); c.beginPath(); c.arc(x0, y0, 1.3, 0, TAU); c.fill(); c.globalAlpha = 1;
+  }
+  c.restore();
+}
+
+function drawRete(c, T, ang, k) {
+  if (k <= 0) return;
+  const la = S.light, lx = Math.cos(la), ly = Math.sin(la), size = SZ / dpr;
+  const sh = R * (T.night ? 0.016 : 0.03);
+  c.save(); c.globalAlpha = k * (T.night ? 0.8 : 0.4);
+  c.translate(S.cx - lx * sh, S.cy - ly * sh); c.rotate(ang); c.drawImage(C.reteSh, -size / 2, -size / 2, size, size); c.restore();
+  const x1 = C.sc1.getContext('2d'), x2 = C.sc2.getContext('2d');
+  x1.setTransform(1, 0, 0, 1, 0, 0); x1.globalCompositeOperation = 'source-over'; x1.clearRect(0, 0, SZ, SZ);
+  x1.translate(HALF, HALF); x1.rotate(ang); x1.drawImage(C.reteSil, -HALF, -HALF); x1.setTransform(1, 0, 0, 1, 0, 0);
+  x1.globalCompositeOperation = 'source-in'; x1.fillStyle = T.reteHi; x1.fillRect(0, 0, SZ, SZ);
+  x2.setTransform(1, 0, 0, 1, 0, 0); x2.globalCompositeOperation = 'source-over'; x2.clearRect(0, 0, SZ, SZ);
+  const e = 1.15 * dpr;
+  x2.translate(HALF - lx * e, HALF - ly * e); x2.rotate(ang); x2.drawImage(C.reteSil, -HALF, -HALF); x2.setTransform(1, 0, 0, 1, 0, 0);
+  x2.globalCompositeOperation = 'source-in'; x2.fillStyle = metal(x2, HALF, HALF, la, T.rete, T.night); x2.fillRect(0, 0, SZ, SZ);
+  x1.globalCompositeOperation = 'source-atop'; x1.drawImage(C.sc2, 0, 0);
+  x1.globalCompositeOperation = 'source-over';
+  x1.translate(HALF, HALF); x1.rotate(ang); x1.drawImage(C.reteD[T.name], -HALF, -HALF); x1.setTransform(1, 0, 0, 1, 0, 0);
+  c.save(); c.globalAlpha = k; c.drawImage(C.sc1, S.cx - size / 2, S.cy - size / 2, size, size); c.restore();
+}
+const toWorld = (p, ang) => { const ca = Math.cos(ang), sa = Math.sin(ang); return [S.cx + p[0] * ca - p[1] * sa, S.cy + p[0] * sa + p[1] * ca]; };
+
+function drawSun(c, T, ang, k) {
+  const [x, y] = toWorld(eclPoint(S.A.lamS), ang);
+  c.save(); c.globalAlpha = k;
+  const halo = c.createRadialGradient(x, y, 0, x, y, R * 0.11);
+  halo.addColorStop(0, 'rgba(255,214,150,.55)'); halo.addColorStop(1, 'rgba(255,214,150,0)');
+  c.fillStyle = halo; c.fillRect(x - R * 0.11, y - R * 0.11, R * 0.22, R * 0.22);
+  c.strokeStyle = T.accent; c.lineWidth = 1; c.lineCap = 'round'; c.beginPath();
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + S.now * 0.00025, r1 = R * (i % 2 ? 0.04 : 0.05); c.moveTo(x + Math.cos(a) * R * 0.031, y + Math.sin(a) * R * 0.031); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); }
+  c.stroke();
+  const g = c.createRadialGradient(x - R * 0.007, y - R * 0.008, 0, x, y, R * 0.023);
+  g.addColorStop(0, '#FFF1D0'); g.addColorStop(0.5, '#EC9A4E'); g.addColorStop(1, '#B3461B');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, R * 0.023, 0, TAU); c.fill();
+  c.restore();
+}
+function drawMoon(c, T, ang, k) {
+  const [x, y] = toWorld(eclPoint(S.A.lamM), ang), [sx, sy] = toWorld(eclPoint(S.A.lamS), ang);
+  const r = R * 0.027, el = S.A.el > PI ? TAU - S.A.el : S.A.el;
+  c.save(); c.globalAlpha = k;
+  c.globalCompositeOperation = 'lighter';
+  const halo = c.createRadialGradient(x, y, 0, x, y, R * 0.14);
+  halo.addColorStop(0, 'rgba(255,236,200,.30)'); halo.addColorStop(1, 'rgba(255,236,200,0)');
+  c.fillStyle = halo; c.fillRect(x - R * 0.14, y - R * 0.14, R * 0.28, R * 0.28);
+  c.globalCompositeOperation = 'source-over';
+  c.translate(x, y); c.rotate(Math.atan2(sy - y, sx - x));
+  c.fillStyle = 'rgba(58,54,47,.96)'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+  c.fillStyle = '#F6EEDC'; c.beginPath(); c.arc(0, 0, r, -PI / 2, PI / 2);
+  c.ellipse(0, 0, r * Math.abs(Math.cos(el)), r, 0, PI / 2, -PI / 2, el < PI / 2); c.fill();
+  c.strokeStyle = 'rgba(255,236,200,.55)'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, 0, r + 0.5, 0, TAU); c.stroke();
+  c.restore();
+}
+function drawStarNames(c, T, ang, k) {
+  if (k <= 0) return;
+  c.save(); c.globalAlpha = k; c.fillStyle = T.reteEng; c.textBaseline = 'middle';
+  c.font = `italic 400 ${(R * 0.034).toFixed(2)}px "Bodoni Moda", serif`;
+  if (T.glow) { c.shadowColor = T.glow; c.shadowBlur = 4 * dpr; }
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  for (const s of RETE_STARS) {
+    const x = S.cx + s.x * ca - s.y * sa, y = S.cy + s.x * sa + s.y * ca;
+    const ux = -(s.ux * ca - s.uy * sa), uy = -(s.ux * sa + s.uy * ca);
+    c.textAlign = ux > 0.38 ? 'left' : ux < -0.38 ? 'right' : 'center';
+    c.fillText(s.name, x + ux * R * 0.026, y + uy * R * 0.026 + (Math.abs(ux) <= 0.38 ? Math.sign(uy) * R * 0.012 : 0));
+  }
+  c.restore();
+}
+function drawAlidade(c, T, k) {
+  if (k <= 0) return;
+  const ang = S.ali - (1 - k) * 2.4, la = S.light, lx = Math.cos(la), ly = Math.sin(la);
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const L = R * 0.975, tl = R * 0.66, w = R * 0.0185, tail = R * 0.8;
+  const P = (u, v) => [S.cx + ca * u - sa * v, S.cy + sa * u + ca * v];
+  const shape = () => { c.beginPath(); c.moveTo(...P(L, 0)); for (const [u, v] of [[tl, -w], [-tl * 0.84, -w], [-tail, 0], [-tl * 0.84, w], [tl, w]]) c.lineTo(...P(u, v)); c.closePath(); };
+  c.save(); c.globalAlpha = k;
+  const sh = R * (T.night ? 0.024 : 0.055);
+  c.shadowColor = T.partShadow; c.shadowBlur = (T.night ? 9 : 5) * dpr; c.shadowOffsetX = -lx * sh * dpr; c.shadowOffsetY = -ly * sh * dpr;
+  const side = lx * -sa + ly * ca >= 0 ? 1 : -1;
+  const g = c.createLinearGradient(...P(0, w * side), ...P(0, -w * side));
+  g.addColorStop(0, T.ali[3]); g.addColorStop(0.42, T.ali[2]); g.addColorStop(1, T.ali[1]);
+  c.fillStyle = g; shape(); c.fill();
+  c.shadowColor = 'rgba(0,0,0,0)'; c.shadowBlur = 0; c.shadowOffsetX = c.shadowOffsetY = 0;
+  // a glint that follows your hand along the rule
+  const mu = S.mouse.active ? (S.mouse.x - S.cx) * ca + (S.mouse.y - S.cy) * sa : R * 0.45 + R * 0.25 * Math.sin(S.now * 0.0006);
+  const u0 = clamp(mu, -tail, L);
+  const sg = c.createLinearGradient(...P(u0 - R * 0.24, 0), ...P(u0 + R * 0.24, 0));
+  sg.addColorStop(0, 'rgba(255,248,230,0)'); sg.addColorStop(0.5, T.night ? 'rgba(255,232,190,.8)' : 'rgba(255,253,244,.9)'); sg.addColorStop(1, 'rgba(255,248,230,0)');
+  c.globalCompositeOperation = 'screen'; c.fillStyle = sg; shape(); c.fill(); c.globalCompositeOperation = 'source-over';
+  c.strokeStyle = T.night ? 'rgba(255,234,196,.55)' : 'rgba(255,253,246,.95)'; c.lineWidth = 0.8;
+  c.beginPath(); c.moveTo(...P(L, 0)); c.lineTo(...P(tl, w * side)); c.lineTo(...P(-tl * 0.84, w * side)); c.stroke();
+  c.strokeStyle = T.night ? 'rgba(20,14,6,.7)' : 'rgba(48,34,14,.6)'; c.lineWidth = 0.6; c.beginPath();
+  c.moveTo(...P(-tail * 0.9, 0)); c.lineTo(...P(L * 0.95, 0));
+  for (let i = 3; i * R * 0.04 < tl; i++) { const u = i * R * 0.04, t = i % 5 === 0 ? w * 0.85 : w * 0.45; c.moveTo(...P(u, -t)); c.lineTo(...P(u, 0)); }
+  c.stroke();
+  // live azimuth read-out at the tip
+  let az = ((ang + PI / 2) / D2R) % 360; if (az < 0) az += 360;
+  const txt = `${String(Math.floor(az)).padStart(3, '0')}°${pad(Math.floor((az % 1) * 60))}′`;
+  const tr = R * 1.05, flip = ca < 0;
+  c.translate(S.cx + ca * tr, S.cy + sa * tr); c.rotate(flip ? ang + PI : ang);
+  c.fillStyle = T.eng; c.font = `500 ${Math.max(9, R * 0.036).toFixed(1)}px "DM Mono", monospace`;
+  c.textAlign = flip ? 'right' : 'left'; c.textBaseline = 'middle'; c.fillText(txt, 0, 0);
+  c.restore();
+}
+function drawHub(c, T, k) {
+  if (k <= 0) return;
+  const la = S.light, x = S.cx, y = S.cy;
+  c.save(); c.globalAlpha = k;
+  c.shadowColor = T.partShadow; c.shadowBlur = 4 * dpr; c.shadowOffsetX = -Math.cos(la) * R * 0.022 * dpr; c.shadowOffsetY = -Math.sin(la) * R * 0.022 * dpr;
+  c.fillStyle = metal(c, x, y, la, T.ali, T.night); c.beginPath(); c.arc(x, y, R * 0.046, 0, TAU); c.fill();
+  c.shadowColor = 'rgba(0,0,0,0)';
+  bevel(c, x, y, R * 0.046 - 0.6, 1.1, la, T.bevelHi, T.bevelLo);
+  c.fillStyle = metal(c, x, y, la + PI / 2, T.ali, T.night); c.beginPath(); c.arc(x, y, R * 0.024, 0, TAU); c.fill();
+  bevel(c, x, y, R * 0.024, 0.9, la + PI, T.bevelHi, T.bevelLo);
+  c.strokeStyle = T.night ? 'rgba(0,0,0,.85)' : 'rgba(40,28,12,.75)'; c.lineWidth = R * 0.0065;
+  c.beginPath(); c.moveTo(x - 0.88 * R * 0.019, y - 0.48 * R * 0.019); c.lineTo(x + 0.88 * R * 0.019, y + 0.48 * R * 0.019); c.stroke();
+  c.restore();
+}
+function drawGlints(c, ang, k) {
+  if (k <= 0) return;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  for (const s of RETE_STARS) {
+    const x = S.cx + s.x * ca - s.y * sa, y = S.cy + s.x * sa + s.y * ca;
+    const tw = Math.pow(0.5 + 0.5 * Math.sin(S.now * 0.0017 * s.f + s.ph), 3);
+    const r = R * (0.02 + 0.022 * tw);
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,242,210,.9)'); g.addColorStop(0.22, 'rgba(255,220,160,.28)'); g.addColorStop(1, 'rgba(255,220,160,0)');
+    c.globalAlpha = k * (0.45 + 0.55 * tw); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    if (tw > 0.04) {
+      const L = R * 0.065 * tw;
+      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        const lg = c.createLinearGradient(x - dx * L, y - dy * L, x + dx * L, y + dy * L);
+        lg.addColorStop(0, 'rgba(255,238,200,0)'); lg.addColorStop(0.5, 'rgba(255,238,200,.75)'); lg.addColorStop(1, 'rgba(255,238,200,0)');
+        c.strokeStyle = lg; c.lineWidth = 0.7; c.beginPath(); c.moveTo(x - dx * L, y - dy * L); c.lineTo(x + dx * L, y + dy * L); c.stroke();
+      }
+    }
+  }
+  c.restore();
+}
+
+function instrument(c, T, E) {
+  if (E.body <= 0) return;
+  const cx = S.cx, cy = S.cy, la = S.light, lx = Math.cos(la), ly = Math.sin(la), size = SZ / dpr;
+  const sc = 0.955 + 0.045 * E.body;
+  c.save();
+  if (sc < 1) { c.translate(cx, cy); c.scale(sc, sc); c.translate(-cx, -cy); }
+  c.globalAlpha = E.body;
+  const sl = R * (T.night ? 0.03 : 0.08), sx = -lx * sl, sy = -ly * sl;
+  let g = c.createRadialGradient(cx + sx, cy + sy, R * 0.86, cx + sx, cy + sy, R * 1.18);
+  g.addColorStop(0, T.tableShadow); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(cx + sx, cy + sy, R * 1.18, 0, TAU); c.fill();
+  g = c.createRadialGradient(cx + sx * 0.22, cy + sy * 0.22, R * 0.985, cx + sx * 0.22, cy + sy * 0.22, R * 1.035);
+  g.addColorStop(0, T.contact); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(cx + sx * 0.22, cy + sy * 0.22, R * 1.035, 0, TAU); c.fill();
+  if (T.night) {
+    g = c.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.4);
+    g.addColorStop(0, 'rgba(221,189,130,.075)'); g.addColorStop(1, 'rgba(221,189,130,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.4, 0, TAU); c.fill();
+  }
+  // bezel — circularly brushed, lit from the pointer
+  c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.arc(cx, cy, R * 0.865, 0, TAU, true);
+  c.fillStyle = metal(c, cx, cy, la, T.bezel, T.night); c.fill();
+  c.save(); c.clip(); c.drawImage(C.brush, cx - size / 2, cy - size / 2, size, size); c.restore();
+  bevel(c, cx, cy, R - 0.7, 1.4, la, T.bevelHi, T.bevelLo);
+  bevel(c, cx, cy, R * 0.865 + 0.8, 1.6, la + PI, T.bevelHi, T.bevelLo);
+  // plate
+  g = c.createRadialGradient(cx + lx * R * 0.3, cy + ly * R * 0.3, 0, cx, cy, R * 0.87);
+  g.addColorStop(0, T.plateIn); g.addColorStop(1, T.plateOut);
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 0.865, 0, TAU); c.fill();
+  c.save(); c.clip();
+  g = c.createRadialGradient(cx + sx * 0.45, cy + sy * 0.45, R * 0.8, cx + sx * 0.45, cy + sy * 0.45, R * 0.875);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, T.wallShadow);
+  c.fillStyle = g; c.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+  if (T.night) {
+    const hx = S.mouse.active ? S.mouse.x : cx + lx * R * 0.45, hy = S.mouse.active ? S.mouse.y : cy + ly * R * 0.45;
+    g = c.createRadialGradient(hx, hy, 0, hx, hy, R * 0.75);
+    g.addColorStop(0, 'rgba(255,236,200,.085)'); g.addColorStop(1, 'rgba(255,236,200,0)');
+    c.fillStyle = g; c.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+  }
+  c.restore();
+  sweepDraw(c, C.plate[T.name], E.plate, R * 0.87, T);
+  sweepDraw(c, C.bezel[T.name], E.bezel, R, T);
+  const ang = reteAngle() - (1 - E.rete) * 1.4;
+  drawRete(c, T, ang, E.rete);
+  drawStarNames(c, T, ang, E.rete);
+  if (T.night) drawMoon(c, T, ang, E.rete); else drawSun(c, T, ang, E.rete);
+  drawAlidade(c, T, E.ali);
+  drawHub(c, T, E.rete);
+  if (T.night) drawGlints(c, ang, E.rete);
+  c.restore();
+  drawLeaders(c, T, E.lead);
+}
+function scene(T, E) {
+  backdrop(ctx, T, E);
+  instrument(ctx, T, E);
+  ctx.drawImage(C.vig[T.name], 0, 0, W, H);
+}
+
+/* ───────────── The terminator wave (FX canvas, above the type) ───────────── */
+function drawFX() {
+  const tr = S.trans;
+  if (!tr && !S.fxDirty) return;
+  fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.clearRect(0, 0, fx.width, fx.height);
+  S.fxDirty = !!tr; if (!tr) return;
+  fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const p = tr.p, r = Math.max(0, tr.r), toNight = tr.to === 'night', ox = tr.ox, oy = tr.oy;
+  const fade = Math.min(1, p * 7) * Math.min(1, (1 - p) * 3);
+  const band = Math.min(150, 46 + r * 0.12);
+  const g = fctx.createRadialGradient(ox, oy, Math.max(0, r - band), ox, oy, r + 1);
+  if (toNight) {
+    g.addColorStop(0, 'rgba(160,70,30,0)'); g.addColorStop(0.5, 'rgba(206,104,52,.035)'); g.addColorStop(0.84, 'rgba(240,150,84,.13)');
+    g.addColorStop(0.965, 'rgba(255,208,150,.42)'); g.addColorStop(1, 'rgba(255,236,204,.0)');
+  } else {
+    g.addColorStop(0, 'rgba(255,226,186,0)'); g.addColorStop(0.5, 'rgba(255,214,170,.06)'); g.addColorStop(0.85, 'rgba(250,184,128,.2)');
+    g.addColorStop(0.965, 'rgba(255,224,176,.5)'); g.addColorStop(1, 'rgba(255,240,214,0)');
+  }
+  fctx.globalAlpha = fade; fctx.fillStyle = g; fctx.beginPath(); fctx.arc(ox, oy, r + 1, 0, TAU); fctx.fill();
+  fctx.globalCompositeOperation = 'lighter';
+  for (const [lw, a] of [[9, 0.07], [4, 0.14]]) { fctx.strokeStyle = `rgba(255,${toNight ? 196 : 206},${toNight ? 140 : 160},${a})`; fctx.lineWidth = lw; fctx.beginPath(); fctx.arc(ox, oy, Math.max(0, r - 1), 0, TAU); fctx.stroke(); }
+  fctx.globalCompositeOperation = 'source-over';
+  const ink = toNight ? 'rgba(255,230,192,' : 'rgba(150,62,22,';
+  fctx.strokeStyle = ink + '.95)'; fctx.lineWidth = 1.1; fctx.beginPath(); fctx.arc(ox, oy, r, 0, TAU); fctx.stroke();
+  fctx.strokeStyle = ink + '.7)'; fctx.lineWidth = 0.75; fctx.beginPath();
+  const rot = -PI / 2 + p * 0.85;
+  for (let i = 0; i < 240; i++) {
+    const a = rot + (i / 240) * TAU, L = i % 20 === 0 ? 16 : i % 5 === 0 ? 9 : 4.5, cs = Math.cos(a), sn = Math.sin(a);
+    fctx.moveTo(ox + cs * (r - 4), oy + sn * (r - 4)); fctx.lineTo(ox + cs * (r - 4 - L), oy + sn * (r - 4 - L));
+  }
+  fctx.stroke();
+  fctx.fillStyle = ink + '.85)'; fctx.font = '500 9.5px "DM Mono", monospace'; fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+  for (let i = 0; i < 12; i++) {
+    const a = rot + (i / 12) * TAU;
+    fctx.save(); fctx.translate(ox + Math.cos(a) * (r - 30), oy + Math.sin(a) * (r - 30)); fctx.rotate(a + PI / 2);
+    fctx.fillText(String(i * 30).padStart(3, '0'), 0, 0); fctx.restore();
+  }
+  fctx.globalAlpha = 1;
+}
+
+/* ───────────── Theme switching ───────────── */
+const metaTheme = document.querySelector('meta[name="theme-color"]');
+function setTheme(t) {
+  S.theme = t; root.dataset.theme = t; stage.dataset.theme = t;
+  metaTheme.setAttribute('content', t === 'night' ? '#0B0C0E' : '#EEE8DD');
+  phaseBtn.setAttribute('aria-pressed', String(t === 'night'));
+  phaseBtn.setAttribute('aria-label', t === 'night' ? 'Switch to day' : 'Switch to night');
+}
+function endTransition() {
+  const tr = S.trans; if (!tr) return;
+  tr.ghost.remove(); stage.classList.remove('is-masked'); S.trans = null;
+}
+function toggle() {
+  if (S.enterAt < 0) return;
+  if (S.trans) endTransition();
+  const from = S.theme, to = from === 'day' ? 'night' : 'day';
+  const b = phaseBtn.getBoundingClientRect(), ox = b.left + b.width / 2, oy = b.top + b.height / 2;
+  S.discRot += 180; disc.style.setProperty('--rot', S.discRot + 'deg');
+  phaseBtn.classList.add('is-press'); later(170, () => phaseBtn.classList.remove('is-press'));
+  S.reteTw = { from: S.reteOff, to: S.reteOff + PI, t0: S.now, dur: 2300 };
+  if (REDUCED) { setTheme(to); return; }
+  const ghost = stage.cloneNode(true);
+  ghost.removeAttribute('id'); ghost.classList.add('ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+  ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+  ghost.dataset.theme = from;
+  stage.after(ghost);
+  setTheme(to);
+  const sr = stage.getBoundingClientRect(), wx = ox - sr.left, wy = oy - sr.top;
+  const maxR = Math.max(Math.hypot(wx, wy), Math.hypot(sr.width - wx, wy), Math.hypot(wx, sr.height - wy), Math.hypot(sr.width - wx, sr.height - wy)) + 40;
+  root.style.setProperty('--wx', wx.toFixed(1) + 'px'); root.style.setProperty('--wy', wy.toFixed(1) + 'px'); root.style.setProperty('--wr', '0px');
+  stage.classList.add('is-masked');
+  S.trans = { from, to, t0: S.now, dur: 1750, ox, oy, maxR, ghost, p: 0, r: 0 };
+}
+function pressKey() { kbd.classList.add('is-down'); later(190, () => kbd.classList.remove('is-down')); }
+
+/* ───────────── Frame ───────────── */
+function updateReadouts() {
+  const A = S.A;
+  const set = (sel, v) => document.querySelectorAll(sel).forEach((n) => { if (n.textContent !== v) n.textContent = v; });
+  set('[data-lst]', fmtHMS(A.lst)); set('[data-solar]', fmtHMS(A.solar));
+  set('[data-moon]', `${Math.round(A.illum * 100)}%`); set('[data-phase]', A.waxing ? 'waxing' : 'waning');
+}
+function tick(dt) {
+  dt = Math.max(0, Math.min(dt, 60));
+  S.now += dt;
+  for (let i = S.timers.length - 1; i >= 0; i--) if (S.now >= S.timers[i].t) { const f = S.timers[i].fn; S.timers.splice(i, 1); f(); }
+  const ir = instEl.getBoundingClientRect(); S.cx = ir.left + ICX; S.cy = ir.top + ICY;
+  const m = S.mouse, ke = (tau) => 1 - Math.exp(-dt / tau);
+  const toMouse = Math.atan2(m.y - S.cy, m.x - S.cx);
+  S.light += angDiff(S.light, m.active ? toMouse : S.theme === 'night' ? -0.8 : -2.2) * ke(280);
+  const target = m.active ? toMouse : -PI / 2 - 0.75 + 0.32 * Math.sin(S.now * 0.00035);
+  const sub = Math.max(1, Math.ceil(dt / 6)), h = dt / sub / 1000;
+  for (let i = 0; i < sub; i++) { const d = angDiff(S.ali, target); S.aliV += (d * 92 - S.aliV * 12.5) * h; S.ali += S.aliV * h; }
+  if (S.reteTw) { const q = clamp((S.now - S.reteTw.t0) / S.reteTw.dur); S.reteOff = lerp(S.reteTw.from, S.reteTw.to, easeInOutCubic(q)); if (q >= 1) S.reteTw = null; }
+  for (const mo of MOTES) { mo.x += (mo.vx + Math.sin(S.now * 0.0004 + mo.p) * 0.000004) * dt; mo.y += mo.vy * dt; if (mo.y < -0.03) { mo.y = 1.03; } if (mo.x > 1.03) mo.x = -0.03; if (mo.x < -0.03) mo.x = 1.03; }
+  // reticle + magnetic elements
+  S.ret.x += (m.x - S.ret.x) * ke(55); S.ret.y += (m.y - S.ret.y) * ke(55);
+  reticle.firstElementChild.style.translate = `${(S.ret.x - m.x).toFixed(2)}px ${(S.ret.y - m.y).toFixed(2)}px`;
+  reticle.style.transform = `translate3d(${m.x.toFixed(2)}px, ${m.y.toFixed(2)}px, 0)`;
+  const km = ke(150);
+  for (const g of MAGS) {
+    let tx = 0, ty = 0;
+    if (m.active) {
+      const dx = m.x + scrollX - g.cx, dy = m.y + scrollY - g.cy, d = Math.hypot(dx, dy), zone = Math.max(g.w, g.h) * 0.5 + 64;
+      if (d < zone) { const f = Math.sin((1 - d / zone) * PI / 2); tx = dx * g.s * f; ty = dy * g.s * f; }
+    }
+    g.x += (tx - g.x) * km; g.y += (ty - g.y) * km;
+    const tf = `translate3d(${g.x.toFixed(2)}px, ${g.y.toFixed(2)}px, 0)`;
+    if (g.el.style.transform !== tf) g.el.style.transform = tf;
+  }
+  if (S.now - S.lastAstro > 200) { S.lastAstro = S.now; S.A = astro(clockMs()); updateReadouts(); }
+  if (S.trans) {
+    const tr = S.trans; tr.p = clamp((S.now - tr.t0) / tr.dur); tr.r = easeWave(tr.p) * tr.maxR;
+    root.style.setProperty('--wr', tr.r.toFixed(2) + 'px');
+    if (tr.p >= 1) endTransition();
+  }
+  render();
+}
+function render() {
+  const E = entrance(), tr = S.trans;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (tr) {
+    scene(TH[tr.from], E);
+    ctx.save(); ctx.beginPath(); ctx.arc(tr.ox, tr.oy, Math.max(0, tr.r), 0, TAU); ctx.clip(); scene(TH[tr.to], E); ctx.restore();
+  } else scene(TH[S.theme], E);
+  drawFX();
+}
+
+/* ───────────── Input ───────────── */
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  S.mouse.x = e.clientX; S.mouse.y = e.clientY;
+  if (!S.mouse.active) { S.mouse.active = true; S.ret.x = e.clientX; S.ret.y = e.clientY; }
+  reticle.classList.add('on'); root.classList.add('has-reticle');
+}, { passive: true });
+document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) { S.mouse.active = false; reticle.classList.remove('on'); } });
+addEventListener('pointerdown', () => reticle.classList.add('is-down'));
+addEventListener('pointerup', () => reticle.classList.remove('is-down'));
+document.addEventListener('pointerover', (e) => reticle.classList.toggle('is-hover', !!(e.target.closest && e.target.closest('a,button,[data-hover]'))));
+phaseBtn.addEventListener('click', () => toggle());
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+  if (e.key === 't' || e.key === 'T') { e.preventDefault(); pressKey(); toggle(); }
+});
+let rz = 0;
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { layout(); if (CAPTURE) render(); }, 120); });
+addEventListener('scroll', () => measureMagnets(), { passive: true });
+
+/* ───────────── Capture hooks (deterministic stepping) ───────────── */
+const stepped = new WeakSet();
+function stepCSS(ms) {
+  for (const a of document.getAnimations()) {
+    if (!stepped.has(a)) { stepped.add(a); a.pause(); }
+    a.currentTime = (a.currentTime || 0) + ms;
+  }
+}
+function startEntrance() {
+  if (S.enterAt >= 0) return;
+  S.enterAt = REDUCED ? S.now - 1e5 : S.now;
+  root.classList.remove('is-pre'); root.classList.add('is-entering');
+  later(REDUCED ? 0 : 3300, () => { root.classList.remove('is-entering'); root.classList.add('is-entered'); });
+}
+window.__hesper = {
+  ready: false,
+  start: startEntrance,
+  step: (ms) => { stepCSS(ms); tick(ms); },
+  toggle: () => { pressKey(); toggle(); },
+  info: () => { const b = phaseBtn.getBoundingClientRect(); return { theme: S.theme, p: S.trans ? S.trans.p : null, R, cx: S.cx, cy: S.cy, toggle: { x: b.left + b.width / 2, y: b.top + b.height / 2 } }; },
+};
+
+/* ───────────── Boot ───────────── */
+function makeGrain() {
+  const n = 220, c = mk(n), x = c.getContext('2d'), img = x.createImageData(n, n), r = rng(3);
+  for (let i = 0; i < img.data.length; i += 4) { const v = r() < 0.5 ? 0 : 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = Math.floor(r() * 110); }
+  x.putImageData(img, 0, 0); document.getElementById('grain').style.backgroundImage = `url(${c.toDataURL()})`;
+}
+async function boot() {
+  const loads = ['500 20px "Bodoni Moda"', 'italic 400 20px "Bodoni Moda"', '400 12px "DM Mono"', '500 12px "DM Mono"', '400 14px "Geist"'].map((f) => document.fonts.load(f).catch(() => {}));
+  await Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 3500))]);
+  makeGrain(); layout(); S.A = astro(clockMs()); updateReadouts();
+  window.__hesper.ready = true;
+  if (CAPTURE) { tick(0); return; }
+  startEntrance();
+  let last = performance.now();
+  const loop = (t) => { tick(t - last); last = t; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+boot();
+})();
+</script>
+</body>
+</html>
