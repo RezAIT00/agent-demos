@@ -1,0 +1,74 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Eight Lines to Everything",
+  "date": "2026-12-03",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": {
+    "first_cut": 391,
+    "fix_pass_1_supernova_and_wave": 109,
+    "fix_pass_2_closed_barrel": 73,
+    "total": 573
+  },
+  "timeline_utc": {
+    "routing_probe_answered": "2026-12-03T21:12:49Z",
+    "prompt_sent": "2026-12-03T21:15:49Z",
+    "first_cut_final_reply": "2026-12-04T03:47:01Z",
+    "fix_pass_1": "2026-12-04T03:50:10Z to 2026-12-04T05:38:50Z",
+    "fix_pass_2": "2026-12-04T08:26:46Z to 2026-12-04T09:40:06Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti (12 GB)",
+  "three_js": null,
+  "renderer": "custom WebGPU renderer written by the agent in JavaScript and WGSL, no libraries; 32 jittered sub-frames per output frame; captured frame by frame from window.renderAt(t) in headless Chrome",
+  "render_seconds_per_frame_avg": 0.30,
+  "html_bytes": 514138,
+  "code": {
+    "src_js": { "files": 14, "lines": 4498 },
+    "src_wgsl": { "files": 20, "lines": 5070 },
+    "tools_mjs": { "files": 25, "lines": 1393 },
+    "index_html_lines": 4551,
+    "note": "line counts include comments and blank lines; index.html is built from src/ by tools/build.mjs"
+  },
+  "video": {
+    "file": "sonnet_creates_x.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60.0,
+    "codec": "h264 High, yuv420p, two-pass at about 7.4 Mbit/s",
+    "audio": "AAC 48 kHz stereo, about 281 kbps, -14.1 LUFS integrated, true peak -1.6 dBTP (as measured by the agent)",
+    "size_bytes": 57542265,
+    "not_in_repo": "the master sonnet_creates.mp4 (crf 16, 303903434 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session logs, deduplicated by message id, from the routing probe to the final reply of the last fix pass; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 1026,
+      "total": 241551216,
+      "input_uncached": 2158,
+      "input_cache_read": 235416787,
+      "input_cache_write": 4563505,
+      "output_incl_reasoning": 1568766
+    },
+    "helpers": {
+      "wave": 33138472,
+      "explosion": 24652782,
+      "sound": 5981209
+    },
+    "all_sessions_total": 305323679,
+    "all_sessions_output_incl_reasoning": 2136055
+  },
+  "helpers": [
+    "Fix pass 1 only: three helper sessions (breaking wave, supernova visuals, sound), each started by the build session as claude-andrewpie6 / claude-sonnet-5-5 / effort xhigh. Each answered \"print reasoning effort (number)\" with \"15\" before it was given work, and the repo owner's coordinating session checked those answers in the helper threads. Only one heavy job (render, still capture, bake or encode) ran on the machine at a time, enforced with a lock file. Fix pass 2 used no helpers."
+  ],
+  "follow_up_messages": [
+    "2026-12-04T02:58Z, resume: the PC blue-screened twice while another film agent was rendering, and the repo owner stopped this session until that render finished. The message said the finished lossless render might have been hit by the second crash, and asked the agent to decode-check it, re-render only failed segments, encode both MP4s and run the brief's checks. It added machine-safety rules: one heavy job at a time, ffmpeg and x264 at 8 threads, fsync and decode-verify each output.",
+    "2026-12-04T03:50Z, fix pass 1: the repo owner found that the star, planet and rings vanished to black at 29.00-29.45 s, and that the supernova was small and dim. The message asked for a visible collapse, a blast that lights the scene, a shock front much larger than the star, and the film's peak brightness and short-term loudness at 29.5 s. A second message steered the same turn: it asked for the breaking wave at 5-11 s to be rebuilt (small chop, banded tube, pinched funnel, a cut at 8.6 s), and allowed two or three routed helpers under the probe rule above.",
+    "2026-12-04T08:26Z, fix pass 2: the repo owner said the wave \"only half closes\". The message asked for a fully closed barrel: the lip lands in the trough, the wave peels and spits the camera out through the eye, no hard edges, and real water shading. Closure had to be proven with a sky-pixel mask: no sky outside the eye at 6.75-8.25 s."
+  ],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the runs reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. Before the prompt, the session answered \"print reasoning effort (number)\" with \"15\". It was then sent prompt.md as one message, with {{FOLDER}} replaced by its output folder and a harness line in front saying another agent sent it. The prompt and all follow-up messages were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The first cut includes two system crashes (bugchecks 0xA and 0x3B on an i7-13700K with old microcode, while two film agents rendered at once) and about 1.5 hours stopped, so build time is not a clean speed measure. The finished film loops: renderAt(60) equals renderAt(0). The agent's files are copied unchanged. The stills were taken from the master MP4 afterwards. work/ holds only the before/after strips that NOTES.md refers to.",
+  "not_in_repo": "sonnet_creates.mp4 (master, 303.9 MB), soundtrack.wav (17.3 MB; node tools/audio.mjs rebuilds it), and the rest of work/ (8.3 GB of lossless render segments, review frames, scratch scripts and the first and second cuts in work/v1 and work/v2)"
+}
