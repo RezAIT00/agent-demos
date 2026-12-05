@@ -51,6 +51,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Animated Landing Page](prompts/landing-page/) | A compact, high-craft animated landing page for an original tangible product/atelier with a living interactive centerpiece and a radial Light ↔ Dark mode transition where both palette and artwork morph across the wave: one self-contained HTML file, stills and a 1080p showcase video | 3 |
 | [Murmuration of Books](prompts/murmuration-of-books/) | A 60-second three.js flight through a living library: books take wing in their thousands, burst through the glass dome, form a colossal whale in the night sky and dissolve into pages, with a synthesized soundtrack | 1 |
 | [The Maple Wind](prompts/the-maple-wind/) | A 60-second wordless anime short, painted, animated and scored entirely in Python code, of a young flying squirrel who has never glided and leaps after its treasured feather into the first wind of autumn | 1 |
+| [Time Slices XL](prompts/time-slices-xl/) | A giant spiral staircase of time in one three.js HTML file: ten true-scale, 2 km slices of one river valley from 66,000,000 BC to the year 10,000, joined by waterfalls, with cut faces showing the buried past, detail to zoom into in every era, and a 100-second one-take drone flight up through all of history | 1 |
 
 ## Layout
 

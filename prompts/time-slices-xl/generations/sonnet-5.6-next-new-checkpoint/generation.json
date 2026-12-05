@@ -1,0 +1,90 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Time Slices XL",
+  "date": "2026-12-04",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 773,
+  "timeline_utc": {
+    "task_sent": "2026-12-05T00:42:39Z",
+    "routing_probe_answered": "2026-12-05T00:42:42Z",
+    "pc_crash_auto_resume": "2026-12-05T04:20:12Z",
+    "gpu_queue_rule_sent": "2026-12-05T05:20:13Z",
+    "final_render_rule_sent": "2026-12-05T12:32:26Z",
+    "sound_requirement_sent": "2026-12-05T12:40:06Z",
+    "final_reply": "2026-12-05T13:36:08Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "cpu": "Intel Core i7-13700K",
+  "three_js": "0.170.0",
+  "renderer": "custom GLSL3 shaders on three.js with a reversed-Z float depth buffer; one 3072x3072 shadow map baked per slice plus two 2048x2048 camera cascades, a painted light map plus up to eight point lights near the camera, screen-space ambient occlusion, aerial perspective, a ray-marched cloud sea at half resolution, planar water reflection, motion blur, bloom, ACES tone mapping, grain and FXAA over an MSAA HDR target. Captured through renderAt in headless Chrome driven by puppeteer-core on the real GPU at 2880x1620, piped raw to ffmpeg and scaled to 1080p with Lanczos, in twelve resumable chunks of 250 frames (agent's description)",
+  "html_bytes": 1515010,
+  "code": {
+    "src_js": {
+      "files": 55,
+      "lines": 34088
+    },
+    "src_shell_html": {
+      "lines": 40
+    },
+    "build_js": {
+      "files": 11,
+      "lines": 814
+    },
+    "note": "line counts include comments and blank lines; build/build.js bundles src/ into the single HTML"
+  },
+  "video": {
+    "file": "time-slices-xl_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 3000,
+    "duration_seconds": 100.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass libx264 slow at about 6.7 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session (SSIM 0.960 average, 38.8 dB average and 33.9 dB worst-frame PSNR against the master)",
+    "audio": "AAC 48 kHz stereo, about 321 kbps, copied unchanged from the master; -14.1 LUFS integrated, true peak -1.9 dBTP (measured by the agent with ffmpeg ebur128)",
+    "size_bytes": 88180209,
+    "not_in_repo": "the master time-slices-xl.mp4 (libx264 slow CRF 16, 335711064 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the task message to the final reply, with one synthetic entry left out; the earlier stopped attempt and the coordinating session are not counted",
+    "build_session": {
+      "api_responses": 1199,
+      "total": 279790449,
+      "input_uncached": 2476,
+      "input_cache_read": 271218633,
+      "input_cache_write": 6138750,
+      "output_incl_reasoning": 2430590
+    }
+  },
+  "estimated_api_price_usd": 75.99,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-05. The run went through a subscription plan, so nothing was billed per token.",
+  "helpers": [],
+  "task_message": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nAct as the implementation sub-agent for this task.\n\nBefore anything else, print reasoning effort (number) on its own line. Repeat that number on the first line of your final report.\n\nYou are building a release-day showcase demo. This is a long build; quality is the only goal, so take as long as it needs (several hours is fine).\n\n1. Output folder: <this folder> (it exists and is empty). Note the wall-clock start time.\n2. Read <agent-skills>\\skills\\demo-time-slices-xl\\PROMPT.md in full. Replace {{FOLDER}} with the output folder above, and carry out that prompt yourself exactly as written, at the full quality bar. Don't shorten it, skip deliverables or settle for a quick version.\n   - The prompt's Minutiae section is the heart of this brief.\n   - The 2025 skyscraper downtown and the nanotechnology futures must be extremely detailed when zoomed in.\n3. Build everything from scratch. Do not open, copy or modify anything under ~\\demos\\time-slices\\, ~\\demos\\world-slices\\, ~\\demos\\world-slices-xl\\ or any other agent-skills skill folder. Those are earlier or separate builds and prompts.\n4. Finish with the final reply the prompt asks for, plus the total build time.\n\nMachine notes:\n- Windows 11, NVIDIA RTX 4070 Ti, i7-13700K. Chrome is installed. ffmpeg 7.1 is on PATH.\n- libx264 on this CPU can crash with access violation 0xC0000005 when it uses all cores.\n  - Always pass `-threads 16`.\n  - Encode in segments, or keep captured frames, so a crash never loses the whole render.\n  - Confirm the final file decodes cleanly with `ffmpeg -v error -i <file> -f null -`.\n- Another agent is building a different heavy WebGL demo on this same machine and GPU at the same time. Use your own browser user-data-dir and a random 4xxxx port. Never kill Chrome, Edge, node or ffmpeg processes you did not start.",
+  "follow_up_messages": [
+    {
+      "sent_utc": "2026-12-05T04:20:12Z",
+      "why": "the PC crashed with several builds rendering at once; T3 Code resumed the session automatically after the reboot",
+      "text": "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it."
+    },
+    {
+      "sent_utc": "2026-12-05T05:20:13Z",
+      "why": "after the crash, every build on the PC was moved onto one shared GPU queue",
+      "text": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nMachine rule, effective immediately. This PC crashed at 10:10 pm tonight with several builds rendering at once, so heavy work now takes turns through one shared queue. Read <agent-skills>\\skills\\gpu-turns\\SKILL.md and follow it for the rest of this build. In short:\n- Wrap every command that opens a browser with WebGL (screenshots, test renders, live-page checks, the final capture) and every ffmpeg encode:\n  node <agent-skills>/skills/gpu-turns/turn.mjs --name time-slices-xl -- <command>\n- Only one job runs at a time across all five builds. The wrapper waits for your turn and runs your command at below-normal priority.\n- Keep every turn under about 10 minutes. Render the final video in resumable chunks of a few hundred frames, one wrapped command per chunk, so the other builds get turns in between.\n- Each wrapped command launches its own browser and closes it before it exits. Don't keep a browser or capture running outside the queue; if one is running now, stop it and rerun it through the queue. A plain local HTTP server is fine outside the queue.\n- Cap ffmpeg at -threads 8. This replaces the earlier 16.\n- Waiting is expected. Run long waits in the background rather than killing and retrying, or you lose your place. Check the queue with: node <agent-skills>/skills/gpu-turns/turn.mjs --status\nNote in NOTES.md that renders went through the queue. Then carry on with your build."
+    },
+    {
+      "sent_utc": "2026-12-05T12:32:26Z",
+      "why": "the queue was loosened, and the owner wanted the video as soon as possible",
+      "text": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nUpdate from the orchestrator. No reply is needed, and nothing in your running render has to change.\n\n1. The GPU queue now runs a second job alongside the first while the PC is lightly loaded, so waits will be shorter. turn.mjs handles this itself, so keep wrapping heavy commands as before. You may run ffprobe, and ffmpeg commands that only pull frames out of an existing MP4 (decode only, no encode), directly without the queue.\n\n2. The user wants the finished video as soon as possible. This render is the final one.\n   - After it, join the chunks, verify the file and pull the stills.\n   - Do not start another fix-and-re-render round unless something is actually broken: a glitch or popping frame, black or corrupt frames, the wrong length or frame count, audio out of sync, or a camera passing through geometry.\n   - Record any cosmetic issue you find in NOTES.md under known limits and in your final report instead of re-rendering.\n   - Keep your final report short."
+    },
+    {
+      "sent_utc": "2026-12-05T12:40:06Z",
+      "why": "the owner decided the video needs sound; prompt.md says the video is silent",
+      "text": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nNew requirement from the user: time-slices-xl.mp4 needs sound. Add a soundtrack without re-rendering any video.\n\n**Start now, while the final render keeps going.**\n- Do not edit time-slices-xl.html, or anything the running capture loads, until every chunk has rendered.\n- Build the audio in separate files (for example src/audio/*.js plus a small build step), and merge it into the HTML only after the last chunk finishes.\n\n**What the soundtrack must be:**\n- Synthesised entirely in code with the Web Audio API: no audio files, samples, downloads or online services.\n- Exactly 100.000 s, 48 kHz stereo.\n- Driven by the same flight timeline the camera uses, so each sound lands on its frame.\n- Exposed as `window.renderAudio()` under `?render=1`: an `OfflineAudioContext` render, deterministic.\n\n**Layers:**\n1. **A soundscape for each era.** Build it from what is actually in that slab: ice-age wind, Bronze Age market murmur, the Roman arena crowd, 1890 steam, hooves and gaslight hiss, 2025 traffic and office hum, the hum of 2200 and 4000, and so on. It crossfades smoothly as the camera moves into the next age.\n2. **Sources sounding while they're on screen.** The waterfalls, fires, lava, deer, machines. They get louder as the camera nears and are panned to their side of the frame. Compute this from the camera pose at each time.\n3. **Motion sounds.**\n   - As the camera passes each year marker, a deep swell, as if time moves.\n   - A subtle textured rumble along the cut-face passes.\n   - A wind rush that follows the camera's speed on fast legs.\n4. **A quiet original score.** Slow, evolving cinematic pads and chords hold the 100 s together, build toward the spire and resolve at the end. The music never sits above the scene.\n\n**The mix:**\n- Sound starts within the first 0.3 s, since the opening is the hook.\n- −14 LUFS integrated and true peak ≤ −1 dBTP. Use ffmpeg `ebur128=peak=true` to measure, and report the numbers.\n- No clicks at crossfades, no clipping, no DC offset.\n\n**Delivery:**\n- Keep a WAV master next to the video, for example `audio/soundtrack.wav`.\n- Mux it into the final MP4 with `-c:v copy`, so the video is never re-encoded. Use AAC 320k at 48 kHz stereo with `-movflags +faststart`.\n- Verify with ffprobe: the video stream must be unchanged (3000 frames) and the audio stream must be 100.0 s long (±1 frame).\n- Make a spectrogram PNG (`showspectrumpic`) and check that the layers change at the expected times.\n- Check three year-marker swells against their frame times.\n\n**Live page:**\n- Sound starts on the first click or key, because browsers block autoplay. M toggles mute.\n- The soundscape follows wherever the camera is when exploring freely, at least the era bed plus the score.\n- After merging the audio code into the HTML, render two or three frames with `renderAt` and confirm they're byte-identical (or hash-identical) to the same frames of the rendered video. The audio code must not change a single pixel.\n\n**Queue:**\n- Node-only synthesis, audio encodes, loudness checks and `-c:v copy` muxes don't need the GPU queue.\n- Anything that opens the page in a browser (`renderAudio`, live checks) still goes through turn.mjs.\n- The queue is looser now, up to 3 jobs at once while the PC has room.\n\n**Then:** add a Sound section to NOTES.md and include the sound details in your final report. The earlier rule stands: no new video re-render rounds unless something is actually broken."
+    }
+  ],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and every response in the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The prompt was not pasted: the task message (task_message above, with paths shortened) told the agent to answer \"print reasoning effort (number)\" first, which it answered with \"15\" (the owner's check that the session is routed), then to read the prompt from a file and carry it out exactly as written. That file is prompt.md here word for word, and the agent replaced {{FOLDER}} itself. The message and all follow-ups were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. Four follow-ups were sent (see follow_up_messages): an automatic resume after the PC crashed, a rule to put every render through a shared GPU queue, a note that the running render was the final one, and a new requirement to add a soundtrack. The agent built the soundtrack and the live-page sound (src/audio/) after that last message and muxed it in with -c:v copy, so the video itself was never re-rendered for sound. Up to four other demo builds shared the PC and GPU for most of the run, renders waited in the queue, and the PC crashed and rebooted once, so the build time is not a clean speed measure. An earlier attempt at the same task was stopped in under a minute (126,100 tokens) and restarted before this run. The agent used no subagents, skills or web search. Outside its output folder it read only the prompt file, that skill folder's SKILL.md, the GPU queue's SKILL.md and its own session's saved tool output. Its context was compacted 19 times. NOTES.md, src/, build/ (without node_modules), stills/ and audio/spectrogram.png are the agent's files, copied unchanged except that the queue path in NOTES.md is shortened to <agent-skills>. thumbnail.png (from stills/01_overview.png), contact_sheet.jpg and time-slices-xl_share.mp4 were made from the agent's files afterwards.",
+  "not_in_repo": "time-slices-xl.mp4 (master, 335.7 MB), audio/soundtrack.wav (the 24-bit WAV master; node build/audio.js renders it again), build/node_modules (npm install in build/ restores esbuild, puppeteer-core and three), and _work/ (about 4.4 GB of render chunks, raw frames, test shots and audio layers)"
+}
