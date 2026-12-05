@@ -1,0 +1,47 @@
+{
+  "label": "Tinsel Alpha (OpenCode)",
+  "harness": "OpenCode (T3 Code), as a delegated agent",
+  "model_requested": "opencode/tinsel-alpha-free",
+  "model_reported": null,
+  "reasoning_effort": "max (OpenCode variant)",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Direct3D 11)",
+  "three_js": "0.160.0",
+  "render_seconds": 75,
+  "render_command": "npm install playwright-core@1.49.1 --no-save --no-package-lock; node capture.mjs video",
+  "date": "2026-12-05",
+  "build_time_minutes": 33,
+  "build_time_seconds": 2001,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-05T07:38:28.297Z",
+    "final_reply": "2026-12-05T08:11:49.041Z"
+  },
+  "tokens": {
+    "input": 787610,
+    "cached_input": 0,
+    "output": 47071,
+    "reasoning": 0
+  },
+  "model_steps": 44,
+  "follow_up_messages": [],
+  "price_usd": 0,
+  "video": {
+    "file": "disney-world.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "H.264 High, yuv420p, faststart",
+    "crf": 17,
+    "audio": null,
+    "size_bytes": 10897660
+  },
+  "scene_stats": {
+    "html_lines": 2045,
+    "html_bytes": 103504
+  },
+  "notes": "Tinsel Alpha is a free stealth model on OpenCode; its maker is not disclosed and the provider reports no model name beyond the requested id. Started by an orchestrating Claude Opus 5.5 session as a T3 Code delegated task with prompt.md word for word and its output folder filled in. T3 Code put two lines in front: a note that the orchestrating agent sent the message, and \"Act as the implementation sub-agent for this task.\" Three Tinsel Alpha runs (Paris 1888, Disney World, Apollo 11) started within 30 seconds of each other on the same PC and shared the GPU. OpenCode recorded no cached-input or separate reasoning tokens; input totals add up every model step's full prompt. NOTES.md estimates the build at roughly 45 minutes; the session log shows 33m 21s from prompt to final reply. Local paths in copied text files are replaced with <this folder>.",
+  "not_in_repo": [
+    "node_modules"
+  ]
+}

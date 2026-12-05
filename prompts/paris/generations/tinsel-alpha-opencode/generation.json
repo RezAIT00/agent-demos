@@ -1,0 +1,47 @@
+{
+  "label": "Tinsel Alpha (OpenCode)",
+  "harness": "OpenCode (T3 Code), as a delegated agent",
+  "model_requested": "opencode/tinsel-alpha-free",
+  "model_reported": null,
+  "reasoning_effort": "max (OpenCode variant)",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Direct3D 11)",
+  "three_js": "0.170.0",
+  "render_seconds": 51,
+  "render_command": "npm install; node capture.mjs full",
+  "date": "2026-12-05",
+  "build_time_minutes": 19,
+  "build_time_seconds": 1129,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-05T07:38:13.494Z",
+    "final_reply": "2026-12-05T07:57:02.770Z"
+  },
+  "tokens": {
+    "input": 782477,
+    "cached_input": 0,
+    "output": 33715,
+    "reasoning": 0
+  },
+  "model_steps": 43,
+  "follow_up_messages": [],
+  "price_usd": 0,
+  "video": {
+    "file": "paris.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "H.264 High, yuv420p, faststart",
+    "crf": 16,
+    "audio": null,
+    "size_bytes": 6184910
+  },
+  "scene_stats": {
+    "html_lines": 1316,
+    "html_bytes": 70613
+  },
+  "notes": "Tinsel Alpha is a free stealth model on OpenCode; its maker is not disclosed and the provider reports no model name beyond the requested id. Started by an orchestrating Claude Opus 5.5 session as a T3 Code delegated task with prompt.md word for word and its output folder filled in. T3 Code put two lines in front: a note that the orchestrating agent sent the message, and \"Act as the implementation sub-agent for this task.\" Three Tinsel Alpha runs (Paris 1888, Disney World, Apollo 11) started within 30 seconds of each other on the same PC and shared the GPU. OpenCode recorded no cached-input or separate reasoning tokens; input totals add up every model step's full prompt. The agent opened the installed demo-paris skill before starting. Its PROMPT.md is the same text as prompt.md; the skill adds run steps such as the output-folder naming and reporting the build time. Local paths in copied text files are replaced with <this folder>.",
+  "not_in_repo": [
+    "node_modules"
+  ]
+}

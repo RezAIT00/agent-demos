@@ -11,6 +11,24 @@ Each generation delivers:
 
 Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty output folder.
 
+## December 5, 2026 generation
+
+| Generation | First still | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [Tinsel Alpha (OpenCode)](generations/tinsel-alpha-opencode/) | <img src="generations/tinsel-alpha-opencode/stills/t0.2.png" width="260" alt="Tinsel Alpha (OpenCode), first still"> | OpenCode (T3 Code) | max | 18m 49s | [video](generations/tinsel-alpha-opencode/paris.mp4) · [html](generations/tinsel-alpha-opencode/paris.html) · [notes](generations/tinsel-alpha-opencode/NOTES.md) |
+
+Tinsel Alpha is a free stealth model on OpenCode (`opencode/tinsel-alpha-free`), run with the `max` variant. Its maker is not disclosed. It built the scene in 18m 49s over 43 model steps, with 782,477 input and 33,715 output tokens. It needed no follow-up messages.
+
+The scene has warm late-afternoon light and a see-through X-braced lattice with wooden scaffolds, creeper cranes and rivet sparks. Its crowds, carts, riverboat and pigeons are lively. From the camera's distance, though, the tower reads more as a tapered pylon than as the Eiffel Tower. Its legs barely flare, and the half-built second level and skeleton top are hard to tell from a finished tower. The Seine runs as a nearly straight canal, the island is boxy, and by the end the tower's tip touches the top of the frame.
+
+The page is one 1,316-line HTML file on three.js 0.170.0, with 318 instanced people and an MSAA composer with bloom on the sparks. `node capture.mjs full` renders it at 2560×1440 on the GPU and downscales it to 1280×720.
+
+**How the run was set up.**
+- **Starting the run:** an orchestrating Claude Opus 5.5 session started it as a T3 Code delegated task with `prompt.md` word for word and the output folder filled in. T3 Code put two lines in front: a note that the orchestrating agent sent the message, and "Act as the implementation sub-agent for this task."
+- **The skill:** the agent opened the installed `demo-paris` skill before it started. The skill's prompt text is the same as `prompt.md`, and it adds run steps such as the output-folder naming and reporting the build time.
+- **Timing:** it started within 30 seconds of Tinsel Alpha's Disney World and Apollo 11 runs, on the same PC with an NVIDIA GeForce RTX 5090, so the three shared the GPU.
+- **Token counts:** OpenCode recorded no cached-input or separate reasoning tokens.
+
 ## Side by side
 
 [`comparison.mp4`](comparison.mp4) plays all four local `Qwen4-35B-A3B` reasoning-effort runs in a 2×2 grid (1920×1080, 30 fps, 14 s): `xhigh` and `high` on top, `low` and `off` below. This is its frame at 7 s:

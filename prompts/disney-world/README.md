@@ -11,6 +11,33 @@ Each generation delivers:
 
 Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty output folder.
 
+## December 5, 2026 generation
+
+| Generation | First frame | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [Tinsel Alpha (OpenCode)](generations/tinsel-alpha-opencode/) | <img src="generations/tinsel-alpha-opencode/stills/still-1-start.png" width="260" alt="Tinsel Alpha (OpenCode), first frame"> | OpenCode (T3 Code) | max | 33m 21s | [video](generations/tinsel-alpha-opencode/disney-world.mp4) · [html](generations/tinsel-alpha-opencode/disney-world.html) · [notes](generations/tinsel-alpha-opencode/NOTES.md) |
+
+Tinsel Alpha is a free stealth model on OpenCode (`opencode/tinsel-alpha-free`), run with the `max` variant. Its maker is not disclosed. It built the scene in 33m 21s over 44 model steps, with 787,610 input and 47,071 output tokens. It needed no follow-up messages. Its `NOTES.md` estimates the build at roughly 45 minutes, but the session log shows 33m 21s from prompt to final reply.
+
+The landmarks read clearly:
+- the castle, with blue conical turrets, gold trim, a clock and an arched gate
+- a faceted Spaceship Earth
+- the Tree of Life
+- a lightning-scarred Hollywood Tower Hotel
+- the A-frame Contemporary with the monorail running through it
+
+Around them are teacup and balloon-cart islets, rim waterfalls with mist, hot-air balloons, pelicans, a peach-to-blue sky and banded rock strata.
+
+The camera swings ±25° (about 50° in all) with a light zoom. The loop closes cleanly: the jump from the last frame back to the first is no bigger than a normal frame step.
+
+Weak spots:
+- At full swing the island's edge and some islets run off the side of the frame, and the Tower of Terror and Spaceship Earth hide part of the castle.
+- The fireworks are sparse squares.
+- Space Mountain is grey rather than white, and Main Street gets lost among the buildings.
+- A flat translucent plate shows under the island.
+
+The page is one 2,045-line HTML file on three.js 0.160.0, with the static world merged into one vertex-coloured geometry and 260 instanced guests. `node capture.mjs video` renders it at 2160×2160 on the GPU and downscales it to 1080×1080. The run was set up like Tinsel Alpha's [Paris 1888 run](../paris/README.md#december-5-2026-generation): a delegated task with `prompt.md` word for word, started within 30 seconds of the Paris and Apollo 11 runs on the same NVIDIA GeForce RTX 5090. No skill was opened. OpenCode recorded no cached-input or separate reasoning tokens.
+
 ## December 4, 2026 generations
 
 The [comparison video](comparison-2026-12-04.mp4) plays all three 1080×1080 loops together and shows build times and token counts.
