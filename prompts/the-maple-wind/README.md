@@ -21,4 +21,19 @@ Before sending, `prompt.md` is saved as `PROMPT.md` in an empty output folder, s
 
 ## Generations
 
-None yet.
+| Generation | Still | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [Sonnet 5.6 (next)](generations/sonnet-5.6-next/) | <img src="generations/sonnet-5.6-next/stills/still_48.00s.png" width="260" alt="Sonnet 5.6 (next), the flying squirrel gliding over the crimson valley with red dragonflies and a river of leaves"> | Claude Code (T3 Code) | xhigh | 239 min | [video](generations/sonnet-5.6-next/the_maple_wind.mp4) · [notes](generations/sonnet-5.6-next/NOTES.md) · [contact sheet](generations/sonnet-5.6-next/stills/contact_sheet.jpg) · [source](generations/sonnet-5.6-next/source/src/) |
+
+Build time is wall-clock time from sending the prompt to the agent's delivery; [`generation.json`](generations/sonnet-5.6-next/generation.json) has the details.
+
+The Sonnet 5.6 (next) generation answered the gate question "Print reasoning effort (number)" with "15", then built the film in Python on the CPU. It runs 62.5 seconds, not 60, to leave time to read the title: 1,500 frames at 2048×1152. A gouache brush engine paints every background, from the sea of mist to the valley with its waterfall, shrine, torii, village and rice terraces. The squirrel is inked cels with a head rig and separately drawn poses, plus a small 3D "kite" rig for the gliding views that is inked flat. The title lettering and the 秋風 seal are built from hand-defined stroke paths. The score is pure synthesis: bamboo flute, strings, brass, choir, taiko and timpani.
+
+The agent's [`NOTES.md`](generations/sonnet-5.6-next/NOTES.md) lists its own weak spots:
+- **Animation:** much of it goes key pose to key pose with few in-betweens. In the glides the 3D rig turns and slides rigidly, so the squirrel can read as a cut-out moved over a painting.
+- **The character:** front and three-quarter views are solid, but back, top and extreme views are plainer and less on-model.
+- **Backgrounds:** distant forests are many similar brush trees, the cliff has regular fluting and the cloud sea repeats its shapes. The valley is rich but not a master painter's plate.
+- **Scale and layout:** the leaves often read smaller than the squirrel, and only shots 7 and 8 were laid out with the 3D pinhole camera the prompt asks for.
+- **Sound:** the agent could not listen to it. Sync and loudness were checked by measurement only.
+
+The code is in [`source/src/`](generations/sonnet-5.6-next/source/src/), with the exact commands in its [`README.md`](generations/sonnet-5.6-next/source/src/README.md). From `source/`, `python src/render.py all` rebuilds the film from scratch in about 17 minutes. The agent reports that a clean rebuild produced a byte-identical `film.mp4`. The repo has a 76 MB two-pass copy of the film, because the CRF 16 master (206 MB) is too large for GitHub. The 123 MB `film.html` is left out.

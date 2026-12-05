@@ -1,0 +1,26 @@
+{
+  "label": "Sonnet 5.6 (next)",
+  "date": "2026-12-04",
+  "harness": "Claude Code (via T3 Code)",
+  "model_requested": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 239,
+  "gpu": null,
+  "cpu": "Intel Core Ultra 9 285K",
+  "three_js": null,
+  "renderer": "CPU only: Python (numpy, SciPy, OpenCV, pycairo, numba, soundfile), all painting, animation, lettering and synthesis written by the agent; ffmpeg only for encoding",
+  "film_title": "The Maple Wind",
+  "video": {
+    "file": "the_maple_wind.mp4",
+    "width": 2048,
+    "height": 1152,
+    "fps": 24,
+    "frames": 1500,
+    "duration_seconds": 62.5,
+    "codec": "h264 High, yuv420p, two-pass 9.3 Mbit/s, faststart",
+    "audio": "AAC 256k, 48 kHz stereo; the master measures -15.7 LUFS integrated, true peak -0.9 dBTP",
+    "size_bytes": 75682616,
+    "not_in_repo": "film.mp4 (the CRF 16 master, 206 MB, too large for GitHub; same picture and audio), film.html (123 MB single-file page that embeds a CRF 21 web copy) and the work/ caches"
+  },
+  "notes": "Labeled \"Sonnet 5.6 (next)\" by the repo owner, who believes requests for claude-sonnet-5-5 were being routed to a newer model at the time. The harness requested claude-sonnet-5-5 and every reply in the session log is recorded as claude-sonnet-5-5; the gate answer is the only evidence of routing. Before the prompt, the same session was asked one short no-tools question, \"Print reasoning effort (number)\", and it answered \"15\", which the repo owner reads as a sign of routing. The prompt was written by an orchestrating Claude Opus 5.5 session that only prompted; all code is the Sonnet session's own. prompt.md was saved as PROMPT.md in an empty folder, and a short message told the agent to read and follow it exactly, to do all the work itself with no subagents, not to reuse code, files or art from any other film project on the machine, to take the time it needs and to make it visually beautiful; prompt.md leaves that message out. The session's context was summarized once, partway through. build_time_minutes runs from sending the prompt (08:23 CST) to the agent's delivery (12:22 CST); there were no revision requests. The video here is a two-pass copy encoded from the master after delivery."
+}
