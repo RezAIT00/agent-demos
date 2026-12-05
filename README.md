@@ -50,6 +50,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Space Battle](prompts/space-battle/) | Lightfall at Kessra: a 60-second photorealistic space battle between two original alien civilizations above a ringed gas giant, grown crystalline ships against a forged 2.4 km dreadnought, in one three.js HTML file with a 1080p60 film, a synthesized soundtrack and a live page you can freeze and fly through | 1 |
 | [Animated Landing Page](prompts/landing-page/) | A compact, high-craft animated landing page for an original tangible product/atelier with a living interactive centerpiece and a radial Light ↔ Dark mode transition where both palette and artwork morph across the wave: one self-contained HTML file, stills and a 1080p showcase video | 3 |
 | [Murmuration of Books](prompts/murmuration-of-books/) | A 60-second three.js flight through a living library: books take wing in their thousands, burst through the glass dome, form a colossal whale in the night sky and dissolve into pages, with a synthesized soundtrack | 1 |
+| [The Maple Wind](prompts/the-maple-wind/) | A 60-second wordless anime short, painted, animated and scored entirely in Python code, of a young flying squirrel who has never glided and leaps after its treasured feather into the first wind of autumn | 0 |
 
 ## Layout
 
