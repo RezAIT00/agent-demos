@@ -1,0 +1,62 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "The Sixth Beat",
+  "date": "2026-12-04",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 61,
+  "timeline_utc": {
+    "task_sent": "2026-12-04T18:49:53Z",
+    "routing_probe_answered": "2026-12-04T18:49:57Z",
+    "final_reply": "2026-12-04T19:50:49Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "cpu": "Intel Core i7-13700K",
+  "three_js": null,
+  "renderer": "custom Python renderer written by the agent: GLSL shaders and particle systems on a headless OpenGL 4.6 context through moderngl, every frame a pure function of time, with temporal supersampling, HDR bloom and a custom compositor; on-screen type uses Windows system fonts; score and effects synthesized with numpy and SciPy; narration from ElevenLabs text-to-speech; ffmpeg for encoding (agent's description)",
+  "narration": "ElevenLabs text-to-speech, premade voice \"George\", model eleven_v4 (as named in the agent's notes); three takes per part, chosen with a local speech recognizer; the end card says the narration is a synthetic voice",
+  "code": {
+    "src_py": {
+      "files": 9,
+      "lines": 2538
+    },
+    "src_shaders": {
+      "files": 35,
+      "lines": 2104
+    },
+    "note": "line counts include comments and blank lines"
+  },
+  "video": {
+    "file": "the-sixth-beat_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 4320,
+    "duration_seconds": 72.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass libx264 slow at about 10.1 Mbit/s, faststart; scaled with Lanczos from the agent's 4K60 master by the coordinating session (against the master scaled the same way: SSIM 0.969 average, 39.3 dB average PSNR; the worst frame, in a particle burst, is 28.4 dB)",
+    "audio": "AAC 48 kHz stereo, about 318 kbps, copied unchanged from the master; -14.0 LUFS integrated, true peak -1.3 dB (as measured by the agent)",
+    "size_bytes": 94069917,
+    "not_in_repo": "the agent's 4K60 master sonnet-5-6_the-sixth-beat_4K60.mp4 (3840x2160, about 65.7 Mbit/s, 593902630 bytes) and its 1080p60 copy (178125301 bytes); both are too large for GitHub"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the task message to the final reply; the coordinating session and the ElevenLabs requests are not counted",
+    "build_session": {
+      "api_responses": 109,
+      "total": 20523949,
+      "input_uncached": 234,
+      "input_cache_read": 19756513,
+      "input_cache_write": 485012,
+      "output_incl_reasoning": 282190
+    }
+  },
+  "estimated_api_price_usd": 6.74,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-05. The run went through a subscription plan, so nothing was billed per token. ElevenLabs usage is not included.",
+  "helpers": [],
+  "task_message_prefix": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nAct as the implementation sub-agent for this task.\n\nBefore anything else, print reasoning effort (number) on its own line. Repeat that number on the first line of your final report.",
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and every response in the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was sent one message: the lines in task_message_prefix, then prompt.md. Here, the working-directory path in prompt.md is replaced with {{FOLDER}} in both places. The agent printed \"15\" first, which is the owner's check that the session is routed, and again on the first line of its final report. The quoted request is the owner's; the notes under it were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers and received no follow-up messages; the only other messages in the session were the harness's notices that its own background renders and encodes had finished. Its context was compacted once. It used no subagents, skills or web search, and outside its project folder it only listed the working directory; it read the ElevenLabs key at run time through src/eleven.py, and the key is not in any file here. Other demo builds were running on the same PC and GPU at the time. The agent deleted about 5 GB of intermediate render files before it finished. Its README.md is copied here as NOTES.md, unchanged; its rebuild commands are relative to this folder. src/, requirements.txt, build/plan.json and build/voice/ (the ElevenLabs takes and their character timings) are the agent's files, copied unchanged without __pycache__. stills/ (16 frames), thumbnail.png (from stills/still_69.00s.png), contact_sheet.jpg and the-sixth-beat_share.mp4 were made from the agent's 4K master afterwards by the coordinating session.",
+  "not_in_repo": "out/ (the 4K60 master, 593.9 MB, and the 1080p60 copy, 178.1 MB), build/mix.wav and build/voice.wav (src/plan.py and src/audio.py make them again from build/voice/), .venv (uv pip install -r requirements.txt restores it), and elevenlabs.env, which holds the API key and was never part of the project"
+}
