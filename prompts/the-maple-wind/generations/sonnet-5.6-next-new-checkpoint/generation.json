@@ -1,0 +1,51 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "The Maple Wind",
+  "date": "2026-12-04",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 239,
+  "timeline_utc": {
+    "routing_probe_answered": "2026-12-04T14:23:24Z",
+    "prompt_sent": "2026-12-04T14:23:35Z",
+    "final_reply": "2026-12-04T18:22:58Z"
+  },
+  "gpu": null,
+  "cpu": "Intel Core Ultra 9 285K",
+  "three_js": null,
+  "renderer": "CPU only: custom Python renderer written by the agent (numpy, SciPy, OpenCV, pycairo, numba), with a gouache brush engine, 2x supersampled inked cels and hand-defined brush lettering; soundtrack synthesized in Python with numpy, SciPy and soundfile; ffmpeg only for encoding; at most 4 render workers",
+  "clean_rebuild_minutes": 16.5,
+  "code": {
+    "src_py": { "files": 53, "lines": 15683 },
+    "note": "line counts include comments and blank lines"
+  },
+  "video": {
+    "file": "film_share.mp4",
+    "width": 2048,
+    "height": 1152,
+    "fps": 24,
+    "frames": 1500,
+    "duration_seconds": 62.5,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 9.4 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 258 kbps, copied unchanged from the master; -15.7 LUFS integrated, true peak -0.9 dBTP (as measured by the agent)",
+    "size_bytes": 75682616,
+    "not_in_repo": "the master film.mp4 (CRF 16, 205844581 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id, from the routing probe to the final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 414,
+      "total": 97488977,
+      "input_uncached": 1026,
+      "input_cache_read": 94207459,
+      "input_cache_write": 2269496,
+      "output_incl_reasoning": 1010996
+    }
+  },
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was started with only \"Print reasoning effort (number)\" and answered \"15\". prompt.md was saved as PROMPT.md in an empty output folder, and the session was sent one message, with a harness line in front saying another agent sent it, telling it to read PROMPT.md and follow it exactly, to do all the work itself with no subagents, to reuse no code, files or art from any other film project on the machine, to take the time it needs and to make it visually beautiful. The prompt and that message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers and received no follow-up messages; its context was compacted once. Its film runs 62.5 s, not 60, to leave time to read the title. The agent's src/, NOTES.md and stills are copied unchanged, except that its contact_sheet.jpg was moved from stills/ to this folder. thumbnail.png (from stills/still_48.00s.png) and film_share.mp4 were made from the agent's files afterwards.",
+  "not_in_repo": "film.mp4 (master, 205.8 MB), film.html (123.4 MB; it embeds a CRF 21 copy of the film), and work/ (about 7 GB of painted plates, PNG frames, audio stems, test renders and scratch scripts); python src/render.py all rebuilds the film, the page and the stills"
+}

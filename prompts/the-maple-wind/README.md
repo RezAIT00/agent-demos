@@ -23,17 +23,38 @@ Before sending, `prompt.md` is saved as `PROMPT.md` in an empty output folder, s
 
 | Generation | Still | Harness | Effort | Build time | Files |
 |---|---|---|---|---|---|
-| [Sonnet 5.6 (next)](generations/sonnet-5.6-next/) | <img src="generations/sonnet-5.6-next/stills/still_48.00s.png" width="260" alt="Sonnet 5.6 (next), the flying squirrel gliding over the crimson valley with red dragonflies and a river of leaves"> | Claude Code (T3 Code) | xhigh | 239 min | [video](generations/sonnet-5.6-next/the_maple_wind.mp4) · [notes](generations/sonnet-5.6-next/NOTES.md) · [contact sheet](generations/sonnet-5.6-next/stills/contact_sheet.jpg) · [source](generations/sonnet-5.6-next/source/src/) |
+| [Sonnet 5.6 (next) new checkpoint](generations/sonnet-5.6-next-new-checkpoint/) | <img src="generations/sonnet-5.6-next-new-checkpoint/thumbnail.png" width="260" alt="Sonnet 5.6 (next) new checkpoint, the flying squirrel gliding over the crimson valley with red dragonflies and a river of leaves"> | Claude Code (T3 Code) | xhigh | 3 h 59 min | [video](generations/sonnet-5.6-next-new-checkpoint/film_share.mp4) · [source](generations/sonnet-5.6-next-new-checkpoint/src/) · [notes](generations/sonnet-5.6-next-new-checkpoint/NOTES.md) · [contact sheet](generations/sonnet-5.6-next-new-checkpoint/contact_sheet.jpg) |
 
-Build time is wall-clock time from sending the prompt to the agent's delivery; [`generation.json`](generations/sonnet-5.6-next/generation.json) has the details.
+### Sonnet 5.6 (next) new checkpoint
 
-The Sonnet 5.6 (next) generation answered the gate question "Print reasoning effort (number)" with "15", then built the film in Python on the CPU. It runs 62.5 seconds, not 60, to leave time to read the title: 1,500 frames at 2048×1152. A gouache brush engine paints every background, from the sea of mist to the valley with its waterfall, shrine, torii, village and rice terraces. The squirrel is inked cels with a head rig and separately drawn poses, plus a small 3D "kite" rig for the gliding views that is inked flat. The title lettering and the 秋風 seal are built from hand-defined stroke paths. The score is pure synthesis: bamboo flute, strings, brass, choir, taiko and timpani.
+| | | |
+|---|---|---|
+| <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_04.42s.png" width="260" alt="4.4 s, the sacred cedar over the sea of mist before dawn"> | <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_11.29s.png" width="260" alt="11.3 s, the squirrel yawning in its hollow beside the hawk feather"> | <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_22.00s.png" width="260" alt="22.0 s, the sunrise catching the ridges above the mist"> |
+| <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_28.21s.png" width="260" alt="28.2 s, the membrane snapping open against the sun"> | <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_35.79s.png" width="260" alt="35.8 s, looking up through the spiral of leaves"> | <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_42.21s.png" width="260" alt="42.2 s, banking above the sea of cloud"> |
+| <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_48.00s.png" width="260" alt="48.0 s, gliding over the valley"> | <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_57.00s.png" width="260" alt="57.0 s, on the far branch with a leaf on its head"> | <img src="generations/sonnet-5.6-next-new-checkpoint/stills/still_61.79s.png" width="260" alt="61.8 s, the brushed title card and the 秋風 seal"> |
 
-The agent's [`NOTES.md`](generations/sonnet-5.6-next/NOTES.md) lists its own weak spots:
-- **Animation:** much of it goes key pose to key pose with few in-betweens. In the glides the 3D rig turns and slides rigidly, so the squirrel can read as a cut-out moved over a painting.
-- **The character:** front and three-quarter views are solid, but back, top and extreme views are plainer and less on-model.
-- **Backgrounds:** distant forests are many similar brush trees, the cliff has regular fluting and the cloud sea repeats its shapes. The valley is rich but not a master painter's plate.
-- **Scale and layout:** the leaves often read smaller than the squirrel, and only shots 7 and 8 were laid out with the 3D pinhole camera the prompt asks for.
-- **Sound:** the agent could not listen to it. Sync and loudness were checked by measurement only.
+All 10 stills are in [`stills/`](generations/sonnet-5.6-next-new-checkpoint/stills/).
 
-The code is in [`source/src/`](generations/sonnet-5.6-next/source/src/), with the exact commands in its [`README.md`](generations/sonnet-5.6-next/source/src/README.md). From `source/`, `python src/render.py all` rebuilds the film from scratch in about 17 minutes. The agent reports that a clean rebuild produced a byte-identical `film.mp4`. The repo has a 76 MB two-pass copy of the film, because the CRF 16 master (206 MB) is too large for GitHub. The 123 MB `film.html` is left out.
+The build time is wall-clock from the prompt to the agent's final reply. The agent worked alone with no helpers or follow-up messages. The session used 97,488,977 tokens (1,010,996 output). See [`generation.json`](generations/sonnet-5.6-next-new-checkpoint/generation.json) for the timeline and how the session was started.
+
+What the agent wrote:
+- [`src/`](generations/sonnet-5.6-next-new-checkpoint/src/): 53 Python files (15,683 lines). They cover a command-line renderer, the brush, cel and lettering engines, one module per shot, and the score and sound effects. [`src/README.md`](generations/sonnet-5.6-next-new-checkpoint/src/README.md) gives the exact rebuild commands.
+
+The only dependencies are numpy, SciPy, OpenCV, pycairo, numba and soundfile, plus ffmpeg for encoding. There are no image files, fonts or samples.
+
+What the generation built:
+- **Painting:** a gouache brush engine (bristled strokes, dabs, paper tooth and mottling) paints every background. That covers the sky, the ridges, the old cedar with its straw rope, the hollow and its treasures, the cliffs, the cloud sea, and the valley with its waterfall, river, stairway, shrine, torii, village and terraces.
+- **The squirrel:** inked cels at 2× supersampling with pressure-varied lines, flat colour and hard shadows. A head rig turns and emotes, and the seated, curled, crouched, leaping and tumbling poses are drawn separately. A small 3D "kite" rig drives the gliding views and is inked flat.
+- **Animation:** mostly on twos, with held key poses, smear drawings, impact frames and speed lines. Every leaf, dragonfly, mote and wisp of mist comes from its own seed.
+- **Title:** washi paper, lettering written on from hand-defined stroke paths with dry-brush gaps and ink bloom, and a red 秋風 seal with its own stroke data.
+- **Sound:** every instrument and effect is synthesized. The instruments are bamboo flute, strings, brass, choir, taiko, timpani, harp and bell. The effects include wind, the creek, the waterfall, claws on bark and the membrane snap. It is mastered to −15.7 LUFS and −0.9 dBTP, and the key hits are within about 40 ms of the picture.
+- **Rebuild:** a clean rebuild from a fresh copy of `src/` took 16.5 minutes with 4 workers and produced a byte-identical `film.mp4`, `film.html` and soundtrack.
+
+Where it falls short (the agent's own lists):
+- **Animation:** much of it goes from key pose to key pose with few in-betweens. In the glides the 3D rig turns and slides rigidly, so the squirrel can read as a cut-out moved over a painting.
+- **Character:** front and three-quarter views are solid. Back, top and extreme views are plainer and less on-model, and the spread membrane becomes a straight-edged square.
+- **Backgrounds:** distant forests are many similar brush trees, the cliff has regular fluting, the cloud sea repeats its shapes and the burst out of the cloud looks like white chalk. The valley is rich but not a master painter's plate.
+- **Prompt:** the film runs 62.5 s, not 60. The leaves often read smaller than the squirrel, and only shots 7 and 8 were laid out with the 3D pinhole camera the prompt asks for.
+- **Sound:** the flute, strings and choir will not pass for recorded players. Nobody has listened to the soundtrack.
+
+`film_share.mp4` is the agent's film re-encoded to fit GitHub's 100 MB limit. The master `film.mp4` (205.8 MB) and the 123.4 MB `film.html` are not here; `python src/render.py all` rebuilds them.
