@@ -54,6 +54,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Time Slices XL](prompts/time-slices-xl/) | A giant spiral staircase of time in one three.js HTML file: ten true-scale, 2 km slices of one river valley from 66,000,000 BC to the year 10,000, joined by waterfalls, with cut faces showing the buried past, detail to zoom into in every era, and a 100-second one-take drone flight up through all of history | 1 |
 | [Apollo 11](prompts/apollo-11/) | A voxel diorama of Cape Kennedy on 16 July 1969 on a floating island, with Apollo 11's Saturn V held down, released and climbing past the red umbilical tower on a huge flame over billowing smoke, Pad 39A, the Vehicle Assembly Building and causeways packed with spectators: one three.js HTML file and a 14-second video | 1 |
 | [Sonnet 5.6 Trailer](prompts/sonnet-5.6-trailer/) | An open, one-line request for the most mind-bending concept trailer for Sonnet 5.6, all in code with sound, and with no invented benchmarks, prices or specs | 1 |
+| [World Slices XL](prompts/world-slices-xl/) | The world as a true-scale, 4.5 km disc floating above the clouds in one three.js HTML file: eight country wedges from Japan to Kenya breathing apart around a molten core, with real landmarks, cut faces showing each country's geology and a buried secret, detail to zoom into in every wedge, and a 100-second one-take drone flight around the world | 1 |
 
 ## Layout
 
