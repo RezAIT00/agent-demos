@@ -1,0 +1,41 @@
+{
+  "integrated_LUFS": -13.9,
+  "loudness_range_LU": 6.7,
+  "true_peak_dBTP": -1.6,
+  "max_short_term_rise_in_1s_LU": 3.07,
+  "at_s": 18.1,
+  "longest_steady_tone_above_2kHz_s": 0.41,
+  "its_frequency_Hz": 3773,
+  "it_ends_at_s": 38.73,
+  "octave_bands_dB_rel": {
+    "31.5": -16.1,
+    "63": -7.2,
+    "125": 0.4,
+    "250": 3.3,
+    "500": 5.1,
+    "1000": 1.0,
+    "2000": -9.8,
+    "4000": -23.4,
+    "8000": -29.0,
+    "16000": -44.9
+  },
+  "stereo_correlation": 0.871,
+  "mono_sum_level_dB": -0.29,
+  "max_sample_step": 0.133,
+  "click_crest_ratio": 7.9,
+  "clipped_samples": 0,
+  "dc_offset": [
+    -5.6859652201334635e-06,
+    -5.738131205240886e-06
+  ],
+  "seconds": 60.0,
+  "checks": {
+    "integrated loudness -14 LUFS +/- 1": true,
+    "true peak <= -1 dBTP": true,
+    "no clipped samples": true,
+    "DC offset below 0.001": true,
+    "short-term loudness never rises more than 8 LU in 1 s": true,
+    "no steady tone above 2 kHz longer than 0.5 s": true,
+    "mono sum within 3 dB of stereo": true
+  }
+}
