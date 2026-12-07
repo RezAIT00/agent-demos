@@ -1,0 +1,4248 @@
+{
+ "viewport_css_px": [
+  1920,
+  1080
+ ],
+ "capture_scale": 1.5,
+ "counts_start": {
+  "parts": 98,
+  "parts_by_kind": {
+   "box": 61,
+   "grid": 1,
+   "icon": 35,
+   "image": 1
+  },
+  "glyphs": 2263,
+  "dom_nodes": 510,
+  "dom_depth": 9,
+  "document_px": [
+   1920,
+   5163
+  ],
+  "distinct_glyph_shapes": 192,
+  "screenshot_pixel_tiles": 30624,
+  "tile_grid": [
+   232,
+   132
+  ],
+  "icons_that_become_creatures": 29,
+  "avatars_that_become_moons": 8,
+  "cards_that_become_towers": 18,
+  "glyph_instances_in_flight": 2263
+ },
+ "counts_end": {
+  "parts": 98,
+  "parts_by_kind": {
+   "box": 61,
+   "grid": 1,
+   "icon": 35,
+   "image": 1
+  },
+  "glyphs": 2263,
+  "dom_nodes": 510,
+  "dom_depth": 9,
+  "document_px": [
+   1920,
+   5163
+  ],
+  "distinct_glyph_shapes": 192,
+  "screenshot_pixel_tiles": 30624
+ },
+ "proof_home": {
+  "end_of_flight_s": 57.15,
+  "parts_checked": 68,
+  "part_worst_distance_from_home_px": 0,
+  "part_worst_size_error_px": 0,
+  "glyphs_checked": 2263,
+  "glyphs_without_a_letter_within_1_5_px": 0,
+  "glyph_worst_distance_px": 0,
+  "dom_remeasured_after_last_frame": {
+   "worst_part_change_px": 0,
+   "worst_glyph_change_px": 0
+  },
+  "pixel_tiles": "each tile flies home to its own cell of the screenshot by construction (all weights reach 1 before the end of the flight)",
+  "picture": "see handoff_diff.png (the WebGL page against the real page at t = 58) and loop_diff.png (last frame against first)"
+ },
+ "acts": [
+  "0-4 page",
+  "4-20 noticing and inward",
+  "20-32 breaking out",
+  "32-46 world",
+  "46-54 bloom",
+  "54-60 home"
+ ],
+ "other_travellers": {
+  "dom_tree": "the 510 real elements, parent to child, grow as glowing roots under the page (thickness by subtree size), then stand up as the great tree; text nodes carry their own letters as leaves; its branches fold into the flower",
+  "source_code": "the page's own HTML runs as light in channels on its underside, then as rivers on the ground, then as the outer ring of the flower",
+  "letters": "lift off line by line, fly as a murmuration (7 nearest neighbours, mass by ink area), perch as leaves of their own DOM node, open as the spiral arms of the flower, fly home to their own pixel",
+  "viewport": "the window itself appears as a frame of light as the camera leaves it",
+  "cursor": "the page's own drawn arrow, present from the glide in until it returns to rest"
+ },
+ "parts": [
+  {
+   "id": 0,
+   "kind": "box",
+   "element": "div.blob.blob-a",
+   "rect_px": [
+    -80,
+    -104,
+    900,
+    620
+   ],
+   "role": "blob",
+   "becomes": [
+    "soft gradient behind the hero",
+    "soft gradient",
+    "rises",
+    "a cloud of light in the sky",
+    "the glow behind the flower",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 1,
+   "kind": "box",
+   "element": "div.blob.blob-b",
+   "rect_px": [
+    1100,
+    -64,
+    940,
+    660
+   ],
+   "role": "blob",
+   "becomes": [
+    "soft gradient behind the hero",
+    "soft gradient",
+    "rises",
+    "a cloud of light in the sky",
+    "the glow behind the flower",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 2,
+   "kind": "box",
+   "element": "div.blob.blob-c",
+   "rect_px": [
+    460,
+    276,
+    1000,
+    560
+   ],
+   "role": "blob",
+   "becomes": [
+    "soft gradient behind the hero",
+    "soft gradient",
+    "rises",
+    "a cloud of light in the sky",
+    "the glow behind the flower",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 3,
+   "kind": "grid",
+   "element": "div.hero-grid",
+   "rect_px": [
+    0,
+    76,
+    1920,
+    1121
+   ],
+   "role": "big",
+   "becomes": [
+    "a section of the page",
+    "a clear pane in the stack",
+    "unrolls as the road",
+    "the glowing road",
+    "an outer petal",
+    "lands as the section"
+   ]
+  },
+  {
+   "id": 23,
+   "kind": "box",
+   "element": "section#product.section.features",
+   "rect_px": [
+    0,
+    1539.8,
+    1920,
+    800.45
+   ],
+   "role": "big",
+   "becomes": [
+    "a section of the page",
+    "a clear pane in the stack",
+    "unrolls as the road",
+    "the glowing road",
+    "an outer petal",
+    "lands as the section"
+   ]
+  },
+  {
+   "id": 48,
+   "kind": "box",
+   "element": "section#pricing.section.pricing",
+   "rect_px": [
+    0,
+    2921.48,
+    1920,
+    820.22
+   ],
+   "role": "big",
+   "becomes": [
+    "a section of the page",
+    "a clear pane in the stack",
+    "unrolls as the road",
+    "the glowing road",
+    "an outer petal",
+    "lands as the section"
+   ]
+  },
+  {
+   "id": 84,
+   "kind": "box",
+   "element": "footer",
+   "rect_px": [
+    0,
+    4742.42,
+    1920,
+    420.92
+   ],
+   "role": "big",
+   "becomes": [
+    "a section of the page",
+    "a clear pane in the stack",
+    "unrolls as the road",
+    "the glowing road",
+    "an outer petal",
+    "lands as the section"
+   ]
+  },
+  {
+   "id": 15,
+   "kind": "box",
+   "element": "div#shot-frame.shot-frame",
+   "rect_px": [
+    379,
+    655,
+    1162,
+    662
+   ],
+   "role": "big",
+   "becomes": [
+    "a section of the page",
+    "a clear pane in the stack",
+    "unrolls as the road",
+    "the glowing road",
+    "an outer petal",
+    "lands as the section"
+   ]
+  },
+  {
+   "id": 24,
+   "kind": "box",
+   "element": "li.card.feature",
+   "rect_px": [
+    360,
+    1779.03,
+    384,
+    222.61
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 27,
+   "kind": "box",
+   "element": "li.card.feature",
+   "rect_px": [
+    768,
+    1779.03,
+    384,
+    222.61
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 30,
+   "kind": "box",
+   "element": "li.card.feature",
+   "rect_px": [
+    1176,
+    1779.03,
+    384,
+    222.61
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 33,
+   "kind": "box",
+   "element": "li.card.feature",
+   "rect_px": [
+    360,
+    2025.64,
+    384,
+    222.61
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 36,
+   "kind": "box",
+   "element": "li.card.feature",
+   "rect_px": [
+    768,
+    2025.64,
+    384,
+    222.61
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 39,
+   "kind": "box",
+   "element": "li.card.feature",
+   "rect_px": [
+    1176,
+    2025.64,
+    384,
+    222.61
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 42,
+   "kind": "box",
+   "element": "li.card.quote",
+   "rect_px": [
+    360,
+    2579.48,
+    384,
+    250
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 44,
+   "kind": "box",
+   "element": "li.card.quote",
+   "rect_px": [
+    768,
+    2579.48,
+    384,
+    250
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 46,
+   "kind": "box",
+   "element": "li.card.quote",
+   "rect_px": [
+    1176,
+    2579.48,
+    384,
+    250
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 52,
+   "kind": "box",
+   "element": "li.card.tier",
+   "rect_px": [
+    360,
+    3216.72,
+    384,
+    432.98
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 58,
+   "kind": "box",
+   "element": "li.card.tier.pop",
+   "rect_px": [
+    768,
+    3216.72,
+    384,
+    432.98
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 65,
+   "kind": "box",
+   "element": "li.card.tier",
+   "rect_px": [
+    1176,
+    3216.72,
+    384,
+    432.98
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 71,
+   "kind": "box",
+   "element": "div.faq-item",
+   "rect_px": [
+    550,
+    3938.14,
+    820,
+    69.19
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 73,
+   "kind": "box",
+   "element": "div.faq-item",
+   "rect_px": [
+    550,
+    4019.33,
+    820,
+    69.19
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 75,
+   "kind": "box",
+   "element": "div.faq-item",
+   "rect_px": [
+    550,
+    4100.52,
+    820,
+    69.19
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 77,
+   "kind": "box",
+   "element": "div.faq-item",
+   "rect_px": [
+    550,
+    4181.7,
+    820,
+    69.19
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 79,
+   "kind": "box",
+   "element": "div.faq-item",
+   "rect_px": [
+    550,
+    4262.89,
+    820,
+    69.19
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 81,
+   "kind": "box",
+   "element": "div.news-card",
+   "rect_px": [
+    360,
+    4454.08,
+    1200,
+    188.34
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 25,
+   "kind": "box",
+   "element": "span.icon.i1",
+   "rect_px": [
+    391,
+    1810.03,
+    50,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 28,
+   "kind": "box",
+   "element": "span.icon.i2",
+   "rect_px": [
+    799,
+    1810.03,
+    50,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 31,
+   "kind": "box",
+   "element": "span.icon.i3",
+   "rect_px": [
+    1207,
+    1810.03,
+    50,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 34,
+   "kind": "box",
+   "element": "span.icon.i4",
+   "rect_px": [
+    391,
+    2056.64,
+    50,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 37,
+   "kind": "box",
+   "element": "span.icon.i5",
+   "rect_px": [
+    799,
+    2056.64,
+    50,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 40,
+   "kind": "box",
+   "element": "span.icon.i6",
+   "rect_px": [
+    1207,
+    2056.64,
+    50,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 89,
+   "kind": "box",
+   "element": "div.legal",
+   "rect_px": [
+    360,
+    5072.75,
+    1200,
+    46.59
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 16,
+   "kind": "image",
+   "element": "canvas#shot",
+   "rect_px": [
+    380,
+    656,
+    1160,
+    660
+   ],
+   "role": "image",
+   "becomes": [
+    "stays whole",
+    "floats above the page",
+    "breaks into pixel pollen on a curl-noise wind",
+    "pollen drifting over the world",
+    "dew and golden-angle heart of the flower",
+    "prints itself back, left to right"
+   ]
+  },
+  {
+   "id": 10,
+   "kind": "box",
+   "element": "i.av.av1",
+   "rect_px": [
+    743.69,
+    572,
+    32,
+    32
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 11,
+   "kind": "box",
+   "element": "i.av.av2",
+   "rect_px": [
+    766.69,
+    572,
+    32,
+    32
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 12,
+   "kind": "box",
+   "element": "i.av.av3",
+   "rect_px": [
+    789.69,
+    572,
+    32,
+    32
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 13,
+   "kind": "box",
+   "element": "i.av.av4",
+   "rect_px": [
+    812.69,
+    572,
+    32,
+    32
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 14,
+   "kind": "box",
+   "element": "i.av.av5",
+   "rect_px": [
+    835.69,
+    572,
+    32,
+    32
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 43,
+   "kind": "box",
+   "element": "i.av.av1",
+   "rect_px": [
+    393,
+    2750.48,
+    46,
+    46
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 45,
+   "kind": "box",
+   "element": "i.av.av2",
+   "rect_px": [
+    801,
+    2750.48,
+    46,
+    46
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 47,
+   "kind": "box",
+   "element": "i.av.av3",
+   "rect_px": [
+    1209,
+    2750.48,
+    46,
+    46
+   ],
+   "role": "avatar",
+   "becomes": [
+    "sits in its row",
+    "sits in its row",
+    "lifts out",
+    "a moon with the avatar gradient",
+    "a bead on the outer ring",
+    "returns to its circle"
+   ]
+  },
+  {
+   "id": 9,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    962.48,
+    512,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 17,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    442,
+    1441.8,
+    96,
+    34
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 18,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    630,
+    1441.8,
+    96,
+    34
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 19,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    818,
+    1441.8,
+    96,
+    34
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 20,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1006,
+    1441.8,
+    96,
+    34
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 21,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1194,
+    1441.8,
+    96,
+    34
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 22,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1382,
+    1441.8,
+    96,
+    34
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 26,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    403,
+    1822.03,
+    26,
+    26
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 29,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    811,
+    1822.03,
+    26,
+    26
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 32,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1219,
+    1822.03,
+    26,
+    26
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 35,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    403,
+    2068.64,
+    26,
+    26
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 38,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    811,
+    2068.64,
+    26,
+    26
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 41,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1219,
+    2068.64,
+    26,
+    26
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 53,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    393,
+    3409.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 54,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    393,
+    3445.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 55,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    393,
+    3481.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 56,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    393,
+    3517.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 60,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    801,
+    3409.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 61,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    801,
+    3445.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 62,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    801,
+    3481.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 63,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    801,
+    3517.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 66,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1209,
+    3409.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 67,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1209,
+    3445.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 68,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1209,
+    3481.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 69,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1209,
+    3517.7,
+    18,
+    18
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 72,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1325,
+    3962.73,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 74,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1325,
+    4043.92,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 76,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1325,
+    4125.11,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 78,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1325,
+    4206.3,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 80,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    1325,
+    4287.48,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 85,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    360,
+    4820.42,
+    28,
+    28
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 86,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    360,
+    4934.8,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 87,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    394,
+    4934.8,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 88,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    428,
+    4934.8,
+    20,
+    20
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 4,
+   "kind": "box",
+   "element": "span.pill",
+   "rect_px": [
+    822.95,
+    138,
+    274.09,
+    34
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 5,
+   "kind": "box",
+   "element": "i.dot",
+   "rect_px": [
+    835.95,
+    151,
+    8,
+    8
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 6,
+   "kind": "box",
+   "element": "span.ii-shadow",
+   "rect_px": [
+    780.91,
+    310.47,
+    18,
+    10
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 7,
+   "kind": "box",
+   "element": "a#cta-start.btn.btn-primary",
+   "rect_px": [
+    782.84,
+    496,
+    140.64,
+    50
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 8,
+   "kind": "box",
+   "element": "a#cta-demo.btn.btn-ghost",
+   "rect_px": [
+    937.48,
+    496,
+    199.66,
+    50
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 49,
+   "kind": "box",
+   "element": "button#billing.switch",
+   "rect_px": [
+    896.61,
+    3142.72,
+    54,
+    30
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 50,
+   "kind": "box",
+   "element": "i",
+   "rect_px": [
+    899.61,
+    3145.72,
+    24,
+    24
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 51,
+   "kind": "box",
+   "element": "span.save",
+   "rect_px": [
+    1018.83,
+    3145.34,
+    75.83,
+    24.75
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 57,
+   "kind": "box",
+   "element": "a.btn.btn-ghost",
+   "rect_px": [
+    393,
+    3566.7,
+    318,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 59,
+   "kind": "box",
+   "element": "span.badge",
+   "rect_px": [
+    902,
+    3204.72,
+    116,
+    28
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 64,
+   "kind": "box",
+   "element": "a.btn.btn-primary",
+   "rect_px": [
+    801,
+    3566.7,
+    318,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 70,
+   "kind": "box",
+   "element": "a.btn.btn-ghost",
+   "rect_px": [
+    1209,
+    3566.7,
+    318,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 82,
+   "kind": "box",
+   "element": "input#email",
+   "rect_px": [
+    1047.64,
+    4523.25,
+    320,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 83,
+   "kind": "box",
+   "element": "button.btn.btn-primary",
+   "rect_px": [
+    1377.64,
+    4523.25,
+    118.36,
+    50
+   ],
+   "role": "card",
+   "becomes": [
+    "a card",
+    "a pane of glass above the page",
+    "glides to its plot and grows",
+    "a tower of the city; its layout is its windows",
+    "a petal in a middle whorl",
+    "folds back into the card"
+   ]
+  },
+  {
+   "id": 90,
+   "kind": "box",
+   "element": "header#nav.nav",
+   "rect_px": [
+    0,
+    0,
+    1920,
+    76
+   ],
+   "role": "big",
+   "becomes": [
+    "a section of the page",
+    "a clear pane in the stack",
+    "unrolls as the road",
+    "the glowing road",
+    "an outer petal",
+    "lands as the section"
+   ]
+  },
+  {
+   "id": 91,
+   "kind": "icon",
+   "element": "svg",
+   "rect_px": [
+    360,
+    23.5,
+    28,
+    28
+   ],
+   "role": "icon",
+   "becomes": [
+    "lies on its card",
+    "lies on its card",
+    "its strokes uncoil",
+    "a creature drawn with those same strokes",
+    "a seat in the flower",
+    "recoils into the icon"
+   ]
+  },
+  {
+   "id": 92,
+   "kind": "box",
+   "element": "a#nav-cta.btn.btn-primary.btn-sm",
+   "rect_px": [
+    1450.52,
+    17.5,
+    109.48,
+    40
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 93,
+   "kind": "box",
+   "element": "div#cookie.cookie",
+   "rect_px": [
+    550,
+    984,
+    820,
+    74
+   ],
+   "role": "big",
+   "becomes": [
+    "a section of the page",
+    "a clear pane in the stack",
+    "unrolls as the road",
+    "the glowing road",
+    "an outer petal",
+    "lands as the section"
+   ]
+  },
+  {
+   "id": 94,
+   "kind": "box",
+   "element": "button#cookie-settings.btn.btn-ghost.btn-sm",
+   "rect_px": [
+    1164.61,
+    1001,
+    91.33,
+    40
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 95,
+   "kind": "box",
+   "element": "button#cookie-accept.btn.btn-primary.btn-sm",
+   "rect_px": [
+    1271.94,
+    1001,
+    81.06,
+    40
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  },
+  {
+   "id": 96,
+   "kind": "box",
+   "element": "div#sbar.sbar",
+   "rect_px": [
+    1906,
+    0,
+    14,
+    1080
+   ],
+   "role": "small",
+   "becomes": [
+    "a small box",
+    "a raised tile",
+    "lies on the road",
+    "furniture of the road",
+    "a jewel in the inner rings",
+    "returns to its place"
+   ]
+  }
+ ],
+ "glyphs_by_node": [
+  {
+   "node": 10,
+   "element": "span",
+   "depth": 5,
+   "text": "Quillmere",
+   "glyphs": 9,
+   "lift_off_s": [
+    20.71,
+    21.12
+   ],
+   "becomes_leaf_s": [
+    28.74,
+    34.28
+   ],
+   "flower_radius": [
+    539.44,
+    539.44
+   ]
+  },
+  {
+   "node": 15,
+   "element": "a",
+   "depth": 7,
+   "text": "Product",
+   "glyphs": 7,
+   "lift_off_s": [
+    20.65,
+    20.92
+   ],
+   "becomes_leaf_s": [
+    29.28,
+    33.82
+   ],
+   "flower_radius": [
+    1215,
+    1248.04
+   ]
+  },
+  {
+   "node": 18,
+   "element": "a",
+   "depth": 7,
+   "text": "Customers",
+   "glyphs": 9,
+   "lift_off_s": [
+    20.46,
+    20.98
+   ],
+   "becomes_leaf_s": [
+    28.88,
+    34.11
+   ],
+   "flower_radius": [
+    1248.04,
+    1248.04
+   ]
+  },
+  {
+   "node": 21,
+   "element": "a",
+   "depth": 7,
+   "text": "Pricing",
+   "glyphs": 7,
+   "lift_off_s": [
+    20.47,
+    20.94
+   ],
+   "becomes_leaf_s": [
+    30.63,
+    33.18
+   ],
+   "flower_radius": [
+    1229.07,
+    1248.04
+   ]
+  },
+  {
+   "node": 24,
+   "element": "a",
+   "depth": 7,
+   "text": "FAQ",
+   "glyphs": 3,
+   "lift_off_s": [
+    20.61,
+    20.91
+   ],
+   "becomes_leaf_s": [
+    29.59,
+    32.61
+   ],
+   "flower_radius": [
+    1229.07,
+    1229.07
+   ]
+  },
+  {
+   "node": 27,
+   "element": "a.signin",
+   "depth": 5,
+   "text": "Signin",
+   "glyphs": 6,
+   "lift_off_s": [
+    20.83,
+    21.02
+   ],
+   "becomes_leaf_s": [
+    29.11,
+    34.12
+   ],
+   "flower_radius": [
+    1229.07,
+    1236.11
+   ]
+  },
+  {
+   "node": 29,
+   "element": "a#nav-cta.btn.btn-primary.btn-sm",
+   "depth": 5,
+   "text": "Getstarted",
+   "glyphs": 10,
+   "lift_off_s": [
+    20.66,
+    21.18
+   ],
+   "becomes_leaf_s": [
+    29.07,
+    33.65
+   ],
+   "flower_radius": [
+    1355.74,
+    1362.78
+   ]
+  },
+  {
+   "node": 40,
+   "element": "span",
+   "depth": 5,
+   "text": "New:sharedtimelinesforeveryteam",
+   "glyphs": 31,
+   "lift_off_s": [
+    21.24,
+    21.78
+   ],
+   "becomes_leaf_s": [
+    28.75,
+    33.96
+   ],
+   "flower_radius": [
+    1672.41,
+    1712.48
+   ]
+  },
+  {
+   "node": 43,
+   "element": "span.line",
+   "depth": 5,
+   "text": "Yourteam’swork,",
+   "glyphs": 15,
+   "lift_off_s": [
+    19.7,
+    20.1
+   ],
+   "becomes_leaf_s": [
+    28.94,
+    34.32
+   ],
+   "flower_radius": [
+    455,
+    488.04
+   ]
+  },
+  {
+   "node": 45,
+   "element": "span.line",
+   "depth": 5,
+   "text": "all",
+   "glyphs": 3,
+   "lift_off_s": [
+    19.75,
+    20.04
+   ],
+   "becomes_leaf_s": [
+    29.35,
+    33.85
+   ],
+   "flower_radius": [
+    488.04,
+    488.04
+   ]
+  },
+  {
+   "node": 48,
+   "element": "span.ii-stem",
+   "depth": 7,
+   "text": "ı",
+   "glyphs": 1,
+   "lift_off_s": [
+    20.14,
+    20.14
+   ],
+   "becomes_leaf_s": [
+    33.75,
+    33.75
+   ],
+   "flower_radius": [
+    488.04,
+    488.04
+   ]
+  },
+  {
+   "node": 51,
+   "element": "span.ii-dot",
+   "depth": 7,
+   "text": "i",
+   "glyphs": 1,
+   "lift_off_s": [
+    20.11,
+    20.11
+   ],
+   "becomes_leaf_s": [
+    29.85,
+    29.85
+   ],
+   "flower_radius": [
+    488.04,
+    488.04
+   ]
+  },
+  {
+   "node": 52,
+   "element": "span.line",
+   "depth": 5,
+   "text": "noneplace.",
+   "glyphs": 10,
+   "lift_off_s": [
+    19.7,
+    20.1
+   ],
+   "becomes_leaf_s": [
+    29.24,
+    33.75
+   ],
+   "flower_radius": [
+    469.07,
+    488.04
+   ]
+  },
+  {
+   "node": 54,
+   "element": "p#sub.hero-sub",
+   "depth": 4,
+   "text": "Plans,docsandconversationslivetogetherinonecalmworkspace,soeveryoneknowswhathappensnext.",
+   "glyphs": 88,
+   "lift_off_s": [
+    20.89,
+    21.46
+   ],
+   "becomes_leaf_s": [
+    28.81,
+    34.49
+   ],
+   "flower_radius": [
+    539.44,
+    614.7
+   ]
+  },
+  {
+   "node": 57,
+   "element": "a#cta-start.btn.btn-primary",
+   "depth": 5,
+   "text": "Startforfree",
+   "glyphs": 12,
+   "lift_off_s": [
+    20.81,
+    21.33
+   ],
+   "becomes_leaf_s": [
+    29.11,
+    34.11
+   ],
+   "flower_radius": [
+    933.52,
+    940.56
+   ]
+  },
+  {
+   "node": 63,
+   "element": "span",
+   "depth": 6,
+   "text": "Seehowitworks",
+   "glyphs": 13,
+   "lift_off_s": [
+    20.82,
+    21.34
+   ],
+   "becomes_leaf_s": [
+    28.73,
+    33.65
+   ],
+   "flower_radius": [
+    940.56,
+    973.59
+   ]
+  },
+  {
+   "node": 72,
+   "element": "span",
+   "depth": 5,
+   "text": "Lovedby4,000+teamswholikequietMondays",
+   "glyphs": 37,
+   "lift_off_s": [
+    20.75,
+    21.27
+   ],
+   "becomes_leaf_s": [
+    28.86,
+    34.35
+   ],
+   "flower_radius": [
+    1630.19,
+    1670.26
+   ]
+  },
+  {
+   "node": 77,
+   "element": "p",
+   "depth": 4,
+   "text": "TEAMSTHATPLANWITHQUILLMERE",
+   "glyphs": 26,
+   "lift_off_s": [
+    19.85,
+    20.34
+   ],
+   "becomes_leaf_s": [
+    29.16,
+    34.19
+   ],
+   "flower_radius": [
+    1756.85,
+    1796.93
+   ]
+  },
+  {
+   "node": 110,
+   "element": "h2",
+   "depth": 6,
+   "text": "Everythinginoneworkspace",
+   "glyphs": 24,
+   "lift_off_s": [
+    19.65,
+    20.09
+   ],
+   "becomes_leaf_s": [
+    29.14,
+    34.26
+   ],
+   "flower_radius": [
+    476.11,
+    509.15
+   ]
+  },
+  {
+   "node": 112,
+   "element": "p",
+   "depth": 6,
+   "text": "Afewsimpletoolsthatworkwelltogether,andstayoutofyourway.",
+   "glyphs": 56,
+   "lift_off_s": [
+    20.18,
+    20.71
+   ],
+   "becomes_leaf_s": [
+    28.77,
+    34.42
+   ],
+   "flower_radius": [
+    785.74,
+    825.81
+   ]
+  },
+  {
+   "node": 122,
+   "element": "h3",
+   "depth": 7,
+   "text": "Sharedplans",
+   "glyphs": 11,
+   "lift_off_s": [
+    20.67,
+    21.08
+   ],
+   "becomes_leaf_s": [
+    28.93,
+    33.83
+   ],
+   "flower_radius": [
+    595.74,
+    602.78
+   ]
+  },
+  {
+   "node": 124,
+   "element": "p",
+   "depth": 7,
+   "text": "Breakworkintotasks,giveeachoneanownerandseeprogressataglance.",
+   "glyphs": 61,
+   "lift_off_s": [
+    20.55,
+    21.2
+   ],
+   "becomes_leaf_s": [
+    28.87,
+    34.51
+   ],
+   "flower_radius": [
+    996.85,
+    1058.04
+   ]
+  },
+  {
+   "node": 133,
+   "element": "h3",
+   "depth": 7,
+   "text": "Livingdocs",
+   "glyphs": 10,
+   "lift_off_s": [
+    20.44,
+    20.9
+   ],
+   "becomes_leaf_s": [
+    29.43,
+    34.4
+   ],
+   "flower_radius": [
+    602.78,
+    635.81
+   ]
+  },
+  {
+   "node": 135,
+   "element": "p",
+   "depth": 7,
+   "text": "Writetogetherandlinkeverydecisionbacktotheworkthatitaffects.",
+   "glyphs": 60,
+   "lift_off_s": [
+    20.42,
+    20.98
+   ],
+   "becomes_leaf_s": [
+    28.74,
+    34.49
+   ],
+   "flower_radius": [
+    1039.07,
+    1079.15
+   ]
+  },
+  {
+   "node": 142,
+   "element": "h3",
+   "depth": 7,
+   "text": "Focusedchat",
+   "glyphs": 11,
+   "lift_off_s": [
+    20.51,
+    21
+   ],
+   "becomes_leaf_s": [
+    29.53,
+    32.93
+   ],
+   "flower_radius": [
+    616.85,
+    635.81
+   ]
+  },
+  {
+   "node": 144,
+   "element": "p",
+   "depth": 7,
+   "text": "Keepeachconversationrightnexttothethingyouaretalkingabout.",
+   "glyphs": 58,
+   "lift_off_s": [
+    20.53,
+    21.12
+   ],
+   "becomes_leaf_s": [
+    28.83,
+    34.48
+   ],
+   "flower_radius": [
+    1067.22,
+    1121.37
+   ]
+  },
+  {
+   "node": 155,
+   "element": "h3",
+   "depth": 7,
+   "text": "Simpletimelines",
+   "glyphs": 15,
+   "lift_off_s": [
+    20.89,
+    21.35
+   ],
+   "becomes_leaf_s": [
+    29,
+    34.3
+   ],
+   "flower_radius": [
+    616.85,
+    623.89
+   ]
+  },
+  {
+   "node": 157,
+   "element": "p",
+   "depth": 7,
+   "text": "Dragthedatesaroundandwatchthedependentworkmovealongwiththem.",
+   "glyphs": 60,
+   "lift_off_s": [
+    20.79,
+    21.38
+   ],
+   "becomes_leaf_s": [
+    28.78,
+    34.5
+   ],
+   "flower_radius": [
+    1102.41,
+    1163.59
+   ]
+  },
+  {
+   "node": 164,
+   "element": "h3",
+   "depth": 7,
+   "text": "Quickupdates",
+   "glyphs": 12,
+   "lift_off_s": [
+    20.73,
+    21.2
+   ],
+   "becomes_leaf_s": [
+    29.21,
+    34.16
+   ],
+   "flower_radius": [
+    623.89,
+    656.93
+   ]
+  },
+  {
+   "node": 166,
+   "element": "p",
+   "depth": 7,
+   "text": "Sendashortstatustothewholeteamwithoutbookinganothermeeting.",
+   "glyphs": 59,
+   "lift_off_s": [
+    20.7,
+    21.19
+   ],
+   "becomes_leaf_s": [
+    29.05,
+    34.48
+   ],
+   "flower_radius": [
+    1144.63,
+    1184.7
+   ]
+  },
+  {
+   "node": 173,
+   "element": "h3",
+   "depth": 7,
+   "text": "Gentleautomations",
+   "glyphs": 17,
+   "lift_off_s": [
+    20.73,
+    21.25
+   ],
+   "becomes_leaf_s": [
+    29.09,
+    34.03
+   ],
+   "flower_radius": [
+    637.96,
+    656.93
+   ]
+  },
+  {
+   "node": 175,
+   "element": "p",
+   "depth": 7,
+   "text": "Handofftheroutinestepsandlettheworkspaceremembertodothem.",
+   "glyphs": 57,
+   "lift_off_s": [
+    20.75,
+    21.39
+   ],
+   "becomes_leaf_s": [
+    28.76,
+    34.44
+   ],
+   "flower_radius": [
+    1172.78,
+    1226.93
+   ]
+  },
+  {
+   "node": 180,
+   "element": "h2",
+   "depth": 6,
+   "text": "Calmerweeksforbusyteams",
+   "glyphs": 23,
+   "lift_off_s": [
+    19.69,
+    20.12
+   ],
+   "becomes_leaf_s": [
+    28.93,
+    34.52
+   ],
+   "flower_radius": [
+    490.19,
+    530.26
+   ]
+  },
+  {
+   "node": 182,
+   "element": "p",
+   "depth": 6,
+   "text": "Whatchangeswhentheworkhasonehome.",
+   "glyphs": 33,
+   "lift_off_s": [
+    21.1,
+    21.6
+   ],
+   "becomes_leaf_s": [
+    28.85,
+    34.49
+   ],
+   "flower_radius": [
+    813.89,
+    846.93
+   ]
+  },
+  {
+   "node": 186,
+   "element": "blockquote",
+   "depth": 7,
+   "text": "“Westoppedaskingeachotherwherethingsare.Theplanissimplythere,anditiscurrent.”",
+   "glyphs": 77,
+   "lift_off_s": [
+    21.28,
+    21.91
+   ],
+   "becomes_leaf_s": [
+    28.79,
+    34.48
+   ],
+   "flower_radius": [
+    645,
+    699.15
+   ]
+  },
+  {
+   "node": 191,
+   "element": "b",
+   "depth": 9,
+   "text": "Designlead",
+   "glyphs": 10,
+   "lift_off_s": [
+    21.53,
+    22.01
+   ],
+   "becomes_leaf_s": [
+    29.28,
+    32.89
+   ],
+   "flower_radius": [
+    1362.78,
+    1395.81
+   ]
+  },
+  {
+   "node": 193,
+   "element": "span.small",
+   "depth": 9,
+   "text": "40-personstudio",
+   "glyphs": 15,
+   "lift_off_s": [
+    21.51,
+    22.01
+   ],
+   "becomes_leaf_s": [
+    29.19,
+    34.22
+   ],
+   "flower_radius": [
+    1693.52,
+    1712.48
+   ]
+  },
+  {
+   "node": 196,
+   "element": "blockquote",
+   "depth": 7,
+   "text": "“Ourweeklymeetingwentfromanhourtofifteenminutes,andnobodymissestheotherfortyfive.”",
+   "glyphs": 82,
+   "lift_off_s": [
+    21.22,
+    21.81
+   ],
+   "becomes_leaf_s": [
+    28.77,
+    34.52
+   ],
+   "flower_radius": [
+    687.22,
+    762.48
+   ]
+  },
+  {
+   "node": 201,
+   "element": "b",
+   "depth": 9,
+   "text": "Operationsmanager",
+   "glyphs": 17,
+   "lift_off_s": [
+    21.38,
+    21.91
+   ],
+   "becomes_leaf_s": [
+    29.08,
+    34.07
+   ],
+   "flower_radius": [
+    1376.85,
+    1395.81
+   ]
+  },
+  {
+   "node": 203,
+   "element": "span.small",
+   "depth": 9,
+   "text": "Logisticscompany",
+   "glyphs": 16,
+   "lift_off_s": [
+    21.42,
+    21.93
+   ],
+   "becomes_leaf_s": [
+    28.98,
+    33.44
+   ],
+   "flower_radius": [
+    1700.56,
+    1733.59
+   ]
+  },
+  {
+   "node": 206,
+   "element": "blockquote",
+   "depth": 7,
+   "text": "“Newpeoplefindtheirfeetindays.Theyreadthedocs,followthelinksandgetgoing.”",
+   "glyphs": 73,
+   "lift_off_s": [
+    21.3,
+    21.87
+   ],
+   "becomes_leaf_s": [
+    28.81,
+    34.51
+   ],
+   "flower_radius": [
+    743.52,
+    804.7
+   ]
+  },
+  {
+   "node": 211,
+   "element": "b",
+   "depth": 9,
+   "text": "Engineeringmanager",
+   "glyphs": 18,
+   "lift_off_s": [
+    21.45,
+    21.96
+   ],
+   "becomes_leaf_s": [
+    28.86,
+    34.22
+   ],
+   "flower_radius": [
+    1376.85,
+    1416.93
+   ]
+  },
+  {
+   "node": 213,
+   "element": "span.small",
+   "depth": 9,
+   "text": "Softwareteam",
+   "glyphs": 12,
+   "lift_off_s": [
+    21.46,
+    21.96
+   ],
+   "becomes_leaf_s": [
+    28.98,
+    34.32
+   ],
+   "flower_radius": [
+    1714.63,
+    1733.59
+   ]
+  },
+  {
+   "node": 218,
+   "element": "h2",
+   "depth": 6,
+   "text": "Simple,fairpricing",
+   "glyphs": 18,
+   "lift_off_s": [
+    19.74,
+    20.15
+   ],
+   "becomes_leaf_s": [
+    29,
+    33.98
+   ],
+   "flower_radius": [
+    511.3,
+    530.26
+   ]
+  },
+  {
+   "node": 220,
+   "element": "p",
+   "depth": 6,
+   "text": "Startfree.Upgradewhenyourteamisready.",
+   "glyphs": 37,
+   "lift_off_s": [
+    21.78,
+    22.32
+   ],
+   "becomes_leaf_s": [
+    29.25,
+    34.33
+   ],
+   "flower_radius": [
+    827.96,
+    868.04
+   ]
+  },
+  {
+   "node": 223,
+   "element": "span#lbl-m.lbl.on",
+   "depth": 6,
+   "text": "Monthly",
+   "glyphs": 7,
+   "lift_off_s": [
+    21.98,
+    22.24
+   ],
+   "becomes_leaf_s": [
+    29.06,
+    33.89
+   ],
+   "flower_radius": [
+    1236.11,
+    1236.11
+   ]
+  },
+  {
+   "node": 227,
+   "element": "span#lbl-y.lbl",
+   "depth": 6,
+   "text": "Yearly",
+   "glyphs": 6,
+   "lift_off_s": [
+    21.99,
+    22.25
+   ],
+   "becomes_leaf_s": [
+    29.01,
+    34.09
+   ],
+   "flower_radius": [
+    1236.11,
+    1269.15
+   ]
+  },
+  {
+   "node": 229,
+   "element": "span.save",
+   "depth": 6,
+   "text": "Save20%",
+   "glyphs": 7,
+   "lift_off_s": [
+    21.9,
+    22.3
+   ],
+   "becomes_leaf_s": [
+    29.14,
+    33.75
+   ],
+   "flower_radius": [
+    1796.93,
+    1796.93
+   ]
+  },
+  {
+   "node": 233,
+   "element": "h3",
+   "depth": 7,
+   "text": "Starter",
+   "glyphs": 7,
+   "lift_off_s": [
+    22.08,
+    22.62
+   ],
+   "becomes_leaf_s": [
+    28.88,
+    33.87
+   ],
+   "flower_radius": [
+    856.11,
+    856.11
+   ]
+  },
+  {
+   "node": 235,
+   "element": "p.for",
+   "depth": 7,
+   "text": "Forsmallteamsgettinggoing",
+   "glyphs": 25,
+   "lift_off_s": [
+    22.06,
+    22.58
+   ],
+   "becomes_leaf_s": [
+    28.8,
+    34.34
+   ],
+   "flower_radius": [
+    1397.96,
+    1416.93
+   ]
+  },
+  {
+   "node": 238,
+   "element": "b",
+   "depth": 8,
+   "text": "$0",
+   "glyphs": 2,
+   "lift_off_s": [
+    19.85,
+    19.99
+   ],
+   "becomes_leaf_s": [
+    28.97,
+    31.44
+   ],
+   "flower_radius": [
+    469.07,
+    469.07
+   ]
+  },
+  {
+   "node": 240,
+   "element": "span",
+   "depth": 8,
+   "text": "perperson/month",
+   "glyphs": 15,
+   "lift_off_s": [
+    22.19,
+    22.71
+   ],
+   "becomes_leaf_s": [
+    28.94,
+    33.63
+   ],
+   "flower_radius": [
+    1405,
+    1438.04
+   ]
+  },
+  {
+   "node": 246,
+   "element": "span",
+   "depth": 9,
+   "text": "Uptofivemembers",
+   "glyphs": 15,
+   "lift_off_s": [
+    22.24,
+    22.68
+   ],
+   "becomes_leaf_s": [
+    29.05,
+    34.26
+   ],
+   "flower_radius": [
+    1250.19,
+    1269.15
+   ]
+  },
+  {
+   "node": 251,
+   "element": "span",
+   "depth": 9,
+   "text": "Unlimiteddocuments",
+   "glyphs": 18,
+   "lift_off_s": [
+    22.24,
+    22.81
+   ],
+   "becomes_leaf_s": [
+    29.48,
+    34.39
+   ],
+   "flower_radius": [
+    1250.19,
+    1257.22
+   ]
+  },
+  {
+   "node": 256,
+   "element": "span",
+   "depth": 9,
+   "text": "Basictimelines",
+   "glyphs": 14,
+   "lift_off_s": [
+    22.36,
+    22.84
+   ],
+   "becomes_leaf_s": [
+    29.13,
+    34.13
+   ],
+   "flower_radius": [
+    1271.3,
+    1290.26
+   ]
+  },
+  {
+   "node": 261,
+   "element": "span",
+   "depth": 9,
+   "text": "Communitysupport",
+   "glyphs": 16,
+   "lift_off_s": [
+    22.33,
+    22.89
+   ],
+   "becomes_leaf_s": [
+    28.93,
+    34.47
+   ],
+   "flower_radius": [
+    1271.3,
+    1278.33
+   ]
+  },
+  {
+   "node": 263,
+   "element": "a.btn.btn-ghost",
+   "depth": 7,
+   "text": "Startfree",
+   "glyphs": 9,
+   "lift_off_s": [
+    22.42,
+    22.71
+   ],
+   "becomes_leaf_s": [
+    29.94,
+    33.42
+   ],
+   "flower_radius": [
+    954.63,
+    973.59
+   ]
+  },
+  {
+   "node": 266,
+   "element": "span.badge",
+   "depth": 7,
+   "text": "Mostpopular",
+   "glyphs": 11,
+   "lift_off_s": [
+    21.92,
+    22.41
+   ],
+   "becomes_leaf_s": [
+    28.75,
+    34.1
+   ],
+   "flower_radius": [
+    1777.96,
+    1796.93
+   ]
+  },
+  {
+   "node": 268,
+   "element": "h3",
+   "depth": 7,
+   "text": "Team",
+   "glyphs": 4,
+   "lift_off_s": [
+    22.11,
+    22.41
+   ],
+   "becomes_leaf_s": [
+    29.51,
+    34.37
+   ],
+   "flower_radius": [
+    856.11,
+    856.11
+   ]
+  },
+  {
+   "node": 270,
+   "element": "p.for",
+   "depth": 7,
+   "text": "Forteamsthatshiptogether",
+   "glyphs": 24,
+   "lift_off_s": [
+    22.02,
+    22.51
+   ],
+   "becomes_leaf_s": [
+    29.1,
+    34.32
+   ],
+   "flower_radius": [
+    1419.07,
+    1438.04
+   ]
+  },
+  {
+   "node": 273,
+   "element": "b",
+   "depth": 8,
+   "text": "$12",
+   "glyphs": 3,
+   "lift_off_s": [
+    19.76,
+    20.18
+   ],
+   "becomes_leaf_s": [
+    29.08,
+    34.24
+   ],
+   "flower_radius": [
+    469.07,
+    469.07
+   ]
+  },
+  {
+   "node": 275,
+   "element": "span",
+   "depth": 8,
+   "text": "perperson/month",
+   "glyphs": 15,
+   "lift_off_s": [
+    22.12,
+    22.6
+   ],
+   "becomes_leaf_s": [
+    28.98,
+    33.89
+   ],
+   "flower_radius": [
+    1426.11,
+    1459.15
+   ]
+  },
+  {
+   "node": 281,
+   "element": "span",
+   "depth": 9,
+   "text": "Unlimitedmembers",
+   "glyphs": 16,
+   "lift_off_s": [
+    22.19,
+    22.67
+   ],
+   "becomes_leaf_s": [
+    28.96,
+    33.35
+   ],
+   "flower_radius": [
+    1278.33,
+    1311.37
+   ]
+  },
+  {
+   "node": 286,
+   "element": "span",
+   "depth": 9,
+   "text": "Sharedplansandtimelines",
+   "glyphs": 23,
+   "lift_off_s": [
+    22.23,
+    22.74
+   ],
+   "becomes_leaf_s": [
+    29.09,
+    34.13
+   ],
+   "flower_radius": [
+    1292.41,
+    1311.37
+   ]
+  },
+  {
+   "node": 291,
+   "element": "span",
+   "depth": 9,
+   "text": "Gentleautomations",
+   "glyphs": 17,
+   "lift_off_s": [
+    22.26,
+    22.78
+   ],
+   "becomes_leaf_s": [
+    28.91,
+    34.02
+   ],
+   "flower_radius": [
+    1299.44,
+    1332.48
+   ]
+  },
+  {
+   "node": 296,
+   "element": "span",
+   "depth": 9,
+   "text": "Prioritysupport",
+   "glyphs": 15,
+   "lift_off_s": [
+    22.34,
+    22.82
+   ],
+   "becomes_leaf_s": [
+    28.76,
+    34.27
+   ],
+   "flower_radius": [
+    1313.52,
+    1320.56
+   ]
+  },
+  {
+   "node": 298,
+   "element": "a.btn.btn-primary",
+   "depth": 7,
+   "text": "Startafreetrial",
+   "glyphs": 15,
+   "lift_off_s": [
+    22.44,
+    22.87
+   ],
+   "becomes_leaf_s": [
+    28.75,
+    33.83
+   ],
+   "flower_radius": [
+    954.63,
+    961.67
+   ]
+  },
+  {
+   "node": 301,
+   "element": "h3",
+   "depth": 7,
+   "text": "Business",
+   "glyphs": 8,
+   "lift_off_s": [
+    22.08,
+    22.42
+   ],
+   "becomes_leaf_s": [
+    29.12,
+    34.24
+   ],
+   "flower_radius": [
+    856.11,
+    889.15
+   ]
+  },
+  {
+   "node": 303,
+   "element": "p.for",
+   "depth": 7,
+   "text": "Forlargerorganisations",
+   "glyphs": 22,
+   "lift_off_s": [
+    22.1,
+    22.59
+   ],
+   "becomes_leaf_s": [
+    28.74,
+    34.12
+   ],
+   "flower_radius": [
+    1440.19,
+    1447.22
+   ]
+  },
+  {
+   "node": 306,
+   "element": "b",
+   "depth": 8,
+   "text": "$24",
+   "glyphs": 3,
+   "lift_off_s": [
+    20.08,
+    20.13
+   ],
+   "becomes_leaf_s": [
+    30.32,
+    33.72
+   ],
+   "flower_radius": [
+    469.07,
+    476.11
+   ]
+  },
+  {
+   "node": 308,
+   "element": "span",
+   "depth": 8,
+   "text": "perperson/month",
+   "glyphs": 15,
+   "lift_off_s": [
+    22.21,
+    22.7
+   ],
+   "becomes_leaf_s": [
+    29.18,
+    33.95
+   ],
+   "flower_radius": [
+    1447.22,
+    1480.26
+   ]
+  },
+  {
+   "node": 314,
+   "element": "span",
+   "depth": 9,
+   "text": "Singlesign-on",
+   "glyphs": 13,
+   "lift_off_s": [
+    22.35,
+    22.72
+   ],
+   "becomes_leaf_s": [
+    28.76,
+    34.4
+   ],
+   "flower_radius": [
+    1320.56,
+    1353.59
+   ]
+  },
+  {
+   "node": 319,
+   "element": "span",
+   "depth": 9,
+   "text": "Fullaudithistory",
+   "glyphs": 16,
+   "lift_off_s": [
+    22.24,
+    22.76
+   ],
+   "becomes_leaf_s": [
+    29.12,
+    34.39
+   ],
+   "flower_radius": [
+    1334.63,
+    1353.59
+   ]
+  },
+  {
+   "node": 324,
+   "element": "span",
+   "depth": 9,
+   "text": "Advancedpermissions",
+   "glyphs": 19,
+   "lift_off_s": [
+    22.27,
+    22.81
+   ],
+   "becomes_leaf_s": [
+    29.36,
+    34.53
+   ],
+   "flower_radius": [
+    1334.63,
+    1374.7
+   ]
+  },
+  {
+   "node": 329,
+   "element": "span",
+   "depth": 9,
+   "text": "Adedicatedcontact",
+   "glyphs": 17,
+   "lift_off_s": [
+    22.36,
+    22.82
+   ],
+   "becomes_leaf_s": [
+    28.82,
+    34.17
+   ],
+   "flower_radius": [
+    1355.74,
+    1374.7
+   ]
+  },
+  {
+   "node": 331,
+   "element": "a.btn.btn-ghost",
+   "depth": 7,
+   "text": "Talktosales",
+   "glyphs": 11,
+   "lift_off_s": [
+    22.49,
+    22.87
+   ],
+   "becomes_leaf_s": [
+    29.29,
+    34.53
+   ],
+   "flower_radius": [
+    961.67,
+    994.7
+   ]
+  },
+  {
+   "node": 336,
+   "element": "h2",
+   "depth": 6,
+   "text": "Questions,answered",
+   "glyphs": 18,
+   "lift_off_s": [
+    19.8,
+    20.24
+   ],
+   "becomes_leaf_s": [
+    28.76,
+    34.48
+   ],
+   "flower_radius": [
+    511.3,
+    551.37
+   ]
+  },
+  {
+   "node": 341,
+   "element": "span",
+   "depth": 8,
+   "text": "CanIbringinourexistingprojects?",
+   "glyphs": 31,
+   "lift_off_s": [
+    22.84,
+    23.37
+   ],
+   "becomes_leaf_s": [
+    28.77,
+    34.52
+   ],
+   "flower_radius": [
+    870.19,
+    910.26
+   ]
+  },
+  {
+   "node": 349,
+   "element": "span",
+   "depth": 8,
+   "text": "Istherereallyafreeplan?",
+   "glyphs": 23,
+   "lift_off_s": [
+    22.93,
+    23.46
+   ],
+   "becomes_leaf_s": [
+    28.88,
+    34.42
+   ],
+   "flower_radius": [
+    891.3,
+    910.26
+   ]
+  },
+  {
+   "node": 357,
+   "element": "span",
+   "depth": 8,
+   "text": "Howdoesbillingwork?",
+   "glyphs": 19,
+   "lift_off_s": [
+    23.02,
+    23.57
+   ],
+   "becomes_leaf_s": [
+    29.31,
+    34.44
+   ],
+   "flower_radius": [
+    898.33,
+    931.37
+   ]
+  },
+  {
+   "node": 365,
+   "element": "span",
+   "depth": 8,
+   "text": "Canguestsseeourworkspace?",
+   "glyphs": 25,
+   "lift_off_s": [
+    23.21,
+    23.62
+   ],
+   "becomes_leaf_s": [
+    28.85,
+    34.53
+   ],
+   "flower_radius": [
+    912.41,
+    931.37
+   ]
+  },
+  {
+   "node": 373,
+   "element": "span",
+   "depth": 8,
+   "text": "Whathappensifweleave?",
+   "glyphs": 21,
+   "lift_off_s": [
+    23.22,
+    23.73
+   ],
+   "becomes_leaf_s": [
+    28.85,
+    34.25
+   ],
+   "flower_radius": [
+    919.44,
+    952.48
+   ]
+  },
+  {
+   "node": 383,
+   "element": "h2",
+   "depth": 7,
+   "text": "Productnotes,onceamonth",
+   "glyphs": 23,
+   "lift_off_s": [
+    19.87,
+    20.24
+   ],
+   "becomes_leaf_s": [
+    28.74,
+    34.12
+   ],
+   "flower_radius": [
+    532.41,
+    551.37
+   ]
+  },
+  {
+   "node": 385,
+   "element": "p",
+   "depth": 7,
+   "text": "Smallimprovementsandideasforcalmerteamwork.",
+   "glyphs": 43,
+   "lift_off_s": [
+    23.57,
+    24.09
+   ],
+   "becomes_leaf_s": [
+    28.76,
+    34.52
+   ],
+   "flower_radius": [
+    975.74,
+    1015.81
+   ]
+  },
+  {
+   "node": 390,
+   "element": "label",
+   "depth": 8,
+   "text": "Yourworkemail",
+   "glyphs": 13,
+   "lift_off_s": [
+    23.54,
+    23.99
+   ],
+   "becomes_leaf_s": [
+    28.9,
+    34.44
+   ],
+   "flower_radius": [
+    1207.96,
+    1215
+   ]
+  },
+  {
+   "node": 392,
+   "element": "button.btn.btn-primary",
+   "depth": 7,
+   "text": "Subscribe",
+   "glyphs": 9,
+   "lift_off_s": [
+    23.58,
+    24.04
+   ],
+   "becomes_leaf_s": [
+    30.6,
+    33.59
+   ],
+   "flower_radius": [
+    996.85,
+    996.85
+   ]
+  },
+  {
+   "node": 405,
+   "element": "span",
+   "depth": 7,
+   "text": "Quillmere",
+   "glyphs": 9,
+   "lift_off_s": [
+    23.94,
+    24.4
+   ],
+   "becomes_leaf_s": [
+    29.5,
+    34.46
+   ],
+   "flower_radius": [
+    595.74,
+    595.74
+   ]
+  },
+  {
+   "node": 407,
+   "element": "p.tag",
+   "depth": 6,
+   "text": "Calmtoolsforbusyteams,designedtomakethenextstepobvious.",
+   "glyphs": 55,
+   "lift_off_s": [
+    23.93,
+    24.46
+   ],
+   "becomes_leaf_s": [
+    28.76,
+    34.53
+   ],
+   "flower_radius": [
+    1461.3,
+    1501.37
+   ]
+  },
+  {
+   "node": 422,
+   "element": "h4",
+   "depth": 6,
+   "text": "Product",
+   "glyphs": 7,
+   "lift_off_s": [
+    23.9,
+    24.35
+   ],
+   "becomes_leaf_s": [
+    29.61,
+    34.34
+   ],
+   "flower_radius": [
+    1651.3,
+    1658.33
+   ]
+  },
+  {
+   "node": 426,
+   "element": "a",
+   "depth": 8,
+   "text": "Features",
+   "glyphs": 8,
+   "lift_off_s": [
+    23.88,
+    24.39
+   ],
+   "becomes_leaf_s": [
+    28.78,
+    33.6
+   ],
+   "flower_radius": [
+    1489.44,
+    1522.48
+   ]
+  },
+  {
+   "node": 429,
+   "element": "a",
+   "depth": 8,
+   "text": "Pricing",
+   "glyphs": 7,
+   "lift_off_s": [
+    24.05,
+    24.36
+   ],
+   "becomes_leaf_s": [
+    29.07,
+    33.81
+   ],
+   "flower_radius": [
+    1522.48,
+    1522.48
+   ]
+  },
+  {
+   "node": 432,
+   "element": "a",
+   "depth": 8,
+   "text": "Integrations",
+   "glyphs": 12,
+   "lift_off_s": [
+    24.06,
+    24.47
+   ],
+   "becomes_leaf_s": [
+    28.98,
+    33.89
+   ],
+   "flower_radius": [
+    1503.52,
+    1522.48
+   ]
+  },
+  {
+   "node": 435,
+   "element": "a",
+   "depth": 8,
+   "text": "Changelog",
+   "glyphs": 9,
+   "lift_off_s": [
+    24.02,
+    24.5
+   ],
+   "becomes_leaf_s": [
+    28.84,
+    32.63
+   ],
+   "flower_radius": [
+    1503.52,
+    1510.56
+   ]
+  },
+  {
+   "node": 438,
+   "element": "a",
+   "depth": 8,
+   "text": "Roadmap",
+   "glyphs": 7,
+   "lift_off_s": [
+    24.09,
+    24.55
+   ],
+   "becomes_leaf_s": [
+    28.95,
+    34.38
+   ],
+   "flower_radius": [
+    1510.56,
+    1543.59
+   ]
+  },
+  {
+   "node": 441,
+   "element": "h4",
+   "depth": 6,
+   "text": "Company",
+   "glyphs": 7,
+   "lift_off_s": [
+    23.83,
+    24.25
+   ],
+   "becomes_leaf_s": [
+    29.58,
+    34.18
+   ],
+   "flower_radius": [
+    1658.33,
+    1658.33
+   ]
+  },
+  {
+   "node": 445,
+   "element": "a",
+   "depth": 8,
+   "text": "Aboutus",
+   "glyphs": 7,
+   "lift_off_s": [
+    23.88,
+    24.24
+   ],
+   "becomes_leaf_s": [
+    29.65,
+    34.15
+   ],
+   "flower_radius": [
+    1543.59,
+    1543.59
+   ]
+  },
+  {
+   "node": 448,
+   "element": "a",
+   "depth": 8,
+   "text": "Careers",
+   "glyphs": 7,
+   "lift_off_s": [
+    23.92,
+    24.42
+   ],
+   "becomes_leaf_s": [
+    29.1,
+    33.34
+   ],
+   "flower_radius": [
+    1524.63,
+    1543.59
+   ]
+  },
+  {
+   "node": 451,
+   "element": "a",
+   "depth": 8,
+   "text": "Presskit",
+   "glyphs": 8,
+   "lift_off_s": [
+    24.19,
+    24.45
+   ],
+   "becomes_leaf_s": [
+    28.79,
+    32.83
+   ],
+   "flower_radius": [
+    1524.63,
+    1531.67
+   ]
+  },
+  {
+   "node": 454,
+   "element": "a",
+   "depth": 8,
+   "text": "Contact",
+   "glyphs": 7,
+   "lift_off_s": [
+    24.02,
+    24.48
+   ],
+   "becomes_leaf_s": [
+    30.08,
+    34.41
+   ],
+   "flower_radius": [
+    1531.67,
+    1531.67
+   ]
+  },
+  {
+   "node": 457,
+   "element": "a",
+   "depth": 8,
+   "text": "Customers",
+   "glyphs": 9,
+   "lift_off_s": [
+    24.08,
+    24.55
+   ],
+   "becomes_leaf_s": [
+    28.78,
+    34.4
+   ],
+   "flower_radius": [
+    1531.67,
+    1564.7
+   ]
+  },
+  {
+   "node": 460,
+   "element": "h4",
+   "depth": 6,
+   "text": "Resources",
+   "glyphs": 9,
+   "lift_off_s": [
+    23.89,
+    24.33
+   ],
+   "becomes_leaf_s": [
+    28.9,
+    33.74
+   ],
+   "flower_radius": [
+    1691.37,
+    1691.37
+   ]
+  },
+  {
+   "node": 464,
+   "element": "a",
+   "depth": 8,
+   "text": "Helpcentre",
+   "glyphs": 10,
+   "lift_off_s": [
+    23.93,
+    24.41
+   ],
+   "becomes_leaf_s": [
+    29.54,
+    33.16
+   ],
+   "flower_radius": [
+    1545.74,
+    1564.7
+   ]
+  },
+  {
+   "node": 467,
+   "element": "a",
+   "depth": 8,
+   "text": "Guides",
+   "glyphs": 6,
+   "lift_off_s": [
+    23.99,
+    24.34
+   ],
+   "becomes_leaf_s": [
+    28.77,
+    34.2
+   ],
+   "flower_radius": [
+    1545.74,
+    1545.74
+   ]
+  },
+  {
+   "node": 470,
+   "element": "a",
+   "depth": 8,
+   "text": "Templates",
+   "glyphs": 9,
+   "lift_off_s": [
+    23.97,
+    24.48
+   ],
+   "becomes_leaf_s": [
+    29.49,
+    33.96
+   ],
+   "flower_radius": [
+    1545.74,
+    1552.78
+   ]
+  },
+  {
+   "node": 473,
+   "element": "a",
+   "depth": 8,
+   "text": "Systemstatus",
+   "glyphs": 12,
+   "lift_off_s": [
+    24.04,
+    24.54
+   ],
+   "becomes_leaf_s": [
+    28.93,
+    33.77
+   ],
+   "flower_radius": [
+    1552.78,
+    1585.81
+   ]
+  },
+  {
+   "node": 476,
+   "element": "a",
+   "depth": 8,
+   "text": "Developers",
+   "glyphs": 10,
+   "lift_off_s": [
+    24.02,
+    24.56
+   ],
+   "becomes_leaf_s": [
+    30.47,
+    34.08
+   ],
+   "flower_radius": [
+    1566.85,
+    1585.81
+   ]
+  },
+  {
+   "node": 479,
+   "element": "h4",
+   "depth": 6,
+   "text": "Legal",
+   "glyphs": 5,
+   "lift_off_s": [
+    24.03,
+    24.31
+   ],
+   "becomes_leaf_s": [
+    30.88,
+    34.14
+   ],
+   "flower_radius": [
+    1672.41,
+    1691.37
+   ]
+  },
+  {
+   "node": 483,
+   "element": "a",
+   "depth": 8,
+   "text": "Privacy",
+   "glyphs": 7,
+   "lift_off_s": [
+    23.93,
+    24.43
+   ],
+   "becomes_leaf_s": [
+    30.09,
+    32.96
+   ],
+   "flower_radius": [
+    1566.85,
+    1566.85
+   ]
+  },
+  {
+   "node": 486,
+   "element": "a",
+   "depth": 8,
+   "text": "Terms",
+   "glyphs": 5,
+   "lift_off_s": [
+    23.94,
+    24.45
+   ],
+   "becomes_leaf_s": [
+    29.4,
+    33.38
+   ],
+   "flower_radius": [
+    1566.85,
+    1573.89
+   ]
+  },
+  {
+   "node": 489,
+   "element": "a",
+   "depth": 8,
+   "text": "Security",
+   "glyphs": 8,
+   "lift_off_s": [
+    24.01,
+    24.51
+   ],
+   "becomes_leaf_s": [
+    29.29,
+    33.5
+   ],
+   "flower_radius": [
+    1573.89,
+    1573.89
+   ]
+  },
+  {
+   "node": 492,
+   "element": "a",
+   "depth": 8,
+   "text": "Cookies",
+   "glyphs": 7,
+   "lift_off_s": [
+    24.22,
+    24.51
+   ],
+   "becomes_leaf_s": [
+    30.14,
+    31.44
+   ],
+   "flower_radius": [
+    1606.93,
+    1606.93
+   ]
+  },
+  {
+   "node": 495,
+   "element": "a",
+   "depth": 8,
+   "text": "Licences",
+   "glyphs": 8,
+   "lift_off_s": [
+    24.03,
+    24.52
+   ],
+   "becomes_leaf_s": [
+    28.83,
+    34.31
+   ],
+   "flower_radius": [
+    1587.96,
+    1606.93
+   ]
+  },
+  {
+   "node": 498,
+   "element": "span",
+   "depth": 5,
+   "text": "©2026QuillmereLabs.Allrightsreserved.",
+   "glyphs": 37,
+   "lift_off_s": [
+    24.03,
+    24.56
+   ],
+   "becomes_leaf_s": [
+    28.75,
+    34.1
+   ],
+   "flower_radius": [
+    1714.63,
+    1754.7
+   ]
+  },
+  {
+   "node": 500,
+   "element": "span",
+   "depth": 5,
+   "text": "Madeforpeoplewholikeatidydesk.",
+   "glyphs": 30,
+   "lift_off_s": [
+    24.05,
+    24.55
+   ],
+   "becomes_leaf_s": [
+    28.99,
+    34.49
+   ],
+   "flower_radius": [
+    1735.74,
+    1775.81
+   ]
+  },
+  {
+   "node": 503,
+   "element": "p",
+   "depth": 3,
+   "text": "Weusecookiestokeepyousignedinandtounderstandhowtheproductisused.",
+   "glyphs": 64,
+   "lift_off_s": [
+    20.35,
+    20.96
+   ],
+   "becomes_leaf_s": [
+    28.78,
+    34.38
+   ],
+   "flower_radius": [
+    1587.96,
+    1649.15
+   ]
+  },
+  {
+   "node": 505,
+   "element": "button#cookie-settings.btn.btn-ghost.btn-sm",
+   "depth": 3,
+   "text": "Settings",
+   "glyphs": 8,
+   "lift_off_s": [
+    20.56,
+    20.91
+   ],
+   "becomes_leaf_s": [
+    28.83,
+    34.17
+   ],
+   "flower_radius": [
+    1630.19,
+    1649.15
+   ]
+  },
+  {
+   "node": 507,
+   "element": "button#cookie-accept.btn.btn-primary.btn-sm",
+   "depth": 3,
+   "text": "Accept",
+   "glyphs": 6,
+   "lift_off_s": [
+    20.47,
+    20.87
+   ],
+   "becomes_leaf_s": [
+    29.53,
+    34.14
+   ],
+   "flower_radius": [
+    1630.19,
+    1630.19
+   ]
+  }
+ ]
+}

@@ -1,0 +1,150 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "The Page That Woke Up",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 139.6,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 307.2,
+    "gpu_queue_wait_minutes": 167.5,
+    "gpu_turn_minutes": 42.3,
+    "gpu_turns": 92,
+    "end_point": "the agent's final reply (18:32:50Z), sent a minute and a half after the coordinating session asked it to wrap up because the owner was posting the film",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "up to eight builds shared one RTX 5090 through a first-come-first-served GPU queue that allowed one job at a time until 17:46Z, then two from different builds while the machine was cool"
+  },
+  "build_time_minutes": 139.6,
+  "build_time_note": "set to the generation time (GPU queue waits excluded) at the owner's request; the wall clock is time.wall_clock_minutes",
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T13:24:56Z",
+    "routing_probe_answered": "2026-12-07T13:25:00Z",
+    "task_sent": "2026-12-07T13:25:40Z",
+    "first_full_capture_finished": "2026-12-07T17:45:47Z",
+    "master_video_written": "2026-12-07T18:09:07Z",
+    "wrap_up_message_sent": "2026-12-07T18:31:25Z",
+    "final_reply": "2026-12-07T18:32:50Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090 (32 GB)",
+  "three_js": "0.180.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "the page is real HTML and CSS until it wakes, then a three.js world built only from the page's measured parts (glyphs via Range.getClientRects, boxes via getBoundingClientRect, the screenshot's pixel tiles, its gradients, its source text and its DOM tree). Film frames captured as full-viewport screenshots through renderAt at device scale factor 1.5 with 24 sub-frames each, in headless Edge on the GPU, piped to x264 in six resumable 600-frame chunks (agent's description)",
+  "html_bytes": 377222,
+  "mind": {
+    "model": "echo-state network, 112 units, 12% connected, spectral radius 0.9, leak 0.32, seed 7, learning online by normalised least mean squares to predict the cursor and its own layout 0.1 s ahead",
+    "stages": {
+      "notices": [
+        0.5376,
+        4
+      ],
+      "looks_inward": [
+        1.1162,
+        11.93
+      ],
+      "breaks_out": [
+        2.0941,
+        20.07
+      ],
+      "builds_a_world": [
+        3.3199,
+        32.13
+      ],
+      "blooms": [
+        4.4012,
+        46.28
+      ]
+    },
+    "stages_format": "[wakefulness threshold, time in the film in seconds]",
+    "note": "the thresholds were calibrated from the film's own scripted-cursor run so the stages land on the beats; the action inside each stage is choreographed (agent's note)"
+  },
+  "ledger": {
+    "parts": {
+      "boxes": 61,
+      "grid": 1,
+      "icons": 35,
+      "image": 1,
+      "total": 98
+    },
+    "glyphs": 2263,
+    "dom_nodes": 510,
+    "dom_depth": 9,
+    "distinct_glyph_shapes": 192,
+    "pixel_tiles": 30624,
+    "note": "the same counts at the start and the end of the film",
+    "handoff_mean_diff_rgb_of_255": {
+      "dom_to_webgl_4s": [
+        0.26,
+        0.29,
+        0.2
+      ],
+      "webgl_to_dom_58s": [
+        0.22,
+        0.25,
+        0.18
+      ]
+    },
+    "loop_mean_diff_rgb_of_255_mp4": [
+      0.53,
+      0.49,
+      0.69
+    ]
+  },
+  "code": {
+    "src_js": {
+      "files": 28,
+      "lines": 6493
+    },
+    "tools": {
+      "files": 20,
+      "lines": 1091
+    },
+    "note": "line counts include comments and blank lines; the-page-that-woke-up.html is built from src/ by tools/build.mjs; mind/mind_model.js is a copy of src/04_mind.js"
+  },
+  "video": {
+    "file": "the-page-that-woke-up_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 12.3 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 231 kbps, copied unchanged from the master; -14.1 LUFS integrated, true peak -1.4 dBTP (as measured by the agent)",
+    "size_bytes": 93811888,
+    "quality_vs_master": {
+      "ssim": 0.968,
+      "psnr_avg_db": 38.2,
+      "psnr_worst_frame_db": 33.2
+    },
+    "not_in_repo": "the master the-page-that-woke-up.mp4 (h264 High CRF 16, about 31 Mbit/s, 234602981 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 340,
+      "total": 79344604,
+      "input_uncached": 722,
+      "input_cache_read": 76647236,
+      "input_cache_write": 1927194,
+      "output_incl_reasoning": 769452
+    }
+  },
+  "estimated_api_price_usd": 23.07,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "print reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"The Page That Woke Up\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X.\n\n- **Brief:** read `C:\\demos\\_prompts\\the-page-that-woke-up.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `C:\\demos\\the-page-that-woke-up`.\n- **Output:** everything goes in `C:\\demos\\the-page-that-woke-up`. Create the folder if it doesn't exist.\n- The heart of the brief is \"The law\":\n  - It begins as a real, working, well-designed website.\n  - After it wakes, everything visible is made of the page's own measured parts, with a ledger to prove it: glyphs, boxes, pixels, colours, its source code and its true DOM tree.\n  - A real learning model drives the awakening.\n  - The last frame equals the first, so the film loops.\n- It must grow wilder and more visually insane right up to the bloom, and stay beautiful, never creepy.\n- The money shot is the bloom: every part of the page arranged into one overwhelming flower around a tiny cursor.\n- **Words:** the website's own short, bland copy is the only text allowed.\n- There are no captions or overlays, the page never writes new words, and the readable text is gone from the moment the letters lift off until the page reassembles. The owner asked for no text on screen in this batch; a website's own copy is the only exception.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up published physics figures. Cite your sources in NOTES.md.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with other build agents. Read `C:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node C:/demos/_gpu/turn.mjs --name the-page-that-woke-up -- <command>`. `--status` shows the queue.\n  - Usually only one render runs at a time, so expect to wait for your turn, and don't bypass the queue.\n- **Keep each turn under 10 minutes.** There is a 15-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** keep your page within about 12 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder, never write whole uncompressed frame sequences, and delete temporary files. Free disk on this PC is limited (about 65 GB on C:, shared by three builds), so keep your folder's peak size under about 12 GB.\n- **Processes:**\n  - Launch Chrome or Edge with its own `--user-data-dir` inside your folder.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [],
+  "follow_up_messages": [
+    {
+      "sent_utc": "2026-12-07T18:31:25Z",
+      "message": "Wrap up now. The owner has watched it, says it's good enough, and is posting it.\n\n- **The film is final.** Don't change, re-render or re-encode `the-page-that-woke-up.mp4` or `the-page-that-woke-up.html` again, and don't start any new queue turns.\n- **Within about 10 minutes, finish the paperwork with what you already have:**\n  - make sure `stills/`, `audio_report/` and `NOTES.md` are complete and consistent with the final video\n  - list any remaining known issues in NOTES.md rather than fixing them\n- **Stop only background processes you started.**\n- **Then send your final reply** as the task asks."
+    }
+  ],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as C:\\demos\\_prompts\\the-page-that-woke-up.md, unchanged since before the build started) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers. It received one follow-up message, asking it to wrap up because the owner was posting the film; it changed neither the film nor the page after that. Up to eight builds shared the PC, so more than half of the wall-clock time was spent waiting in the GPU queue; see time. The agent's source, tools, mind/, ledger/, audio_report/ (without the 22 MB soundtrack WAV), stills and NOTES.md are copied unchanged, except for one marked note added to NOTES.md about the generation time. contact_sheet.jpg (one frame every 2 s) and thumbnail.png (the agent's still 10_the_great_tree.png) were made from the agent's files afterwards.",
+  "not_in_repo": "the-page-that-woke-up.mp4 (master, 234.6 MB), audio_report/soundtrack.wav (22 MB), tools/node_modules and the deleted tmp/ working folder"
+}
