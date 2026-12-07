@@ -57,6 +57,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [World Slices XL](prompts/world-slices-xl/) | The world as a true-scale, 4.5 km disc floating above the clouds in one three.js HTML file: eight country wedges from Japan to Kenya breathing apart around a molten core, with real landmarks, cut faces showing each country's geology and a buried secret, detail to zoom into in every wedge, and a 100-second one-take drone flight around the world | 1 |
 | [Music Box City](prompts/music-box-city/) | A 45-second 1080p60 three.js film, all in code with synthesized sound, of a living city at 1:10,000 scale on the brass cylinder of a music box, whose towers pluck a 50-tooth steel comb to play an original waltz, ending on a pull-back to the box on a child's windowsill at dusk | 1 |
 | [Ouroboros](prompts/ouroboros/) | A 30-second 1080p60 three.js infinite zoom that loops with no seam, all in code with a synthesized Shepard-tone score: from a marble in a child's palm through a galaxy, a solar system, a blue world, a coastline, a harbour city and one lit window into the child's bedroom, where the same marble is held up to the lamp | 1 |
+| [Inside One Token](prompts/inside-one-token/) | A 60-second 1080p60 three.js film through a real 7-million-parameter language model that the agent trains from scratch on fairy tales: one forward pass built as a megastructure 1.5 km tall and lit only by its own activations, following the token " ever" up through eight layers until the model chooses " after". The live page runs the model on any sentence you type | 1 |
 
 ## Layout
 
@@ -67,7 +68,7 @@ prompts/
     README.md              what the prompt asks for, and a gallery of results
     generations/
       <model>-<harness>/
-        generation.json    model, harness, reasoning effort, date, build time, GPU
+        generation.json    model, harness, reasoning effort, date, generation time, GPU
         NOTES.md           the agent's own notes on what it built and how
         ...                the files the prompt asks for
 ```
@@ -77,6 +78,19 @@ prompts/
 1. Start a fresh agent session and give it `prompt.md` exactly as written. If the prompt has a `{{FOLDER}}` placeholder, replace it with an empty output folder.
 2. Copy the delivered files into `prompts/<prompt-name>/generations/<model>-<harness>/`. If that name is taken, add `-2`, `-3` and so on.
 3. Add a `generation.json` (copy one from another generation) and a row in the prompt's README.
+
+## Generation time
+
+Some builds share one machine and take turns on its GPU through a queue, so their wall-clock time is mostly waiting.
+
+From Inside One Token on, the time in the tables is the **generation time**: the wall-clock time from the prompt to the agent's final reply, minus the time the build sat in the GPU queue with none of its own jobs running.
+
+`generation.json` keeps the full breakdown:
+- the wall-clock time, also kept as `build_time_minutes`
+- the time spent waiting in the queue
+- the time spent running GPU jobs
+
+Earlier entries report wall-clock build time.
 
 ## Adding a prompt
 

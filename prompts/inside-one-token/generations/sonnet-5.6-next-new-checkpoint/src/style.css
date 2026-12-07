@@ -1,0 +1,44 @@
+html, body { margin: 0; padding: 0; background: #060606; overflow: hidden; height: 100%; }
+body { color: #ece6da; font: 15px/1.45 "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; }
+#view { display: block; position: fixed; left: 0; top: 0; outline: none; touch-action: none; }
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: none; }
+.load-title { font: 600 30px/1 "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: .02em; color: #f3dfb8; }
+.load-track { width: 260px; height: 2px; background: #2a241b; }
+#load-bar { height: 2px; width: 0; background: #e9c17c; transition: width .25s ease; }
+#load-text { font-size: 13px; color: #9b9283; }
+
+[hidden] { display: none !important; }
+.veil { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px;
+  background: radial-gradient(ellipse at 50% 46%, rgba(6,5,4,.34), rgba(6,5,4,.74) 78%); }
+#title h1 { font: 600 clamp(34px, 6vw, 72px)/1.05 "Palatino Linotype", Palatino, Georgia, serif; margin: 0 0 14px; color: #fbeed2; text-shadow: 0 2px 30px #000; }
+#title p { margin: 0 0 30px; font-size: clamp(15px, 1.6vw, 19px); color: #d9d0bf; text-shadow: 0 1px 12px #000; max-width: 44em; text-wrap: balance; }
+#play { font: 600 18px/1 "Segoe UI", sans-serif; color: #17120a; background: #f2d49a; border: 0; border-radius: 3px; padding: 16px 38px; cursor: pointer; }
+#play:hover { background: #ffe5ad; }
+.small { margin-top: 18px; font-size: 13px; color: #a69d8c; }
+.key { display: inline-block; min-width: 1.1em; padding: 0 5px; border: 1px solid rgba(236,230,218,.3); border-radius: 3px; font-size: 11px; text-align: center; color: #ece6da; }
+#say { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; text-shadow: 0 1px 8px #000; }
+/* a soft shade under the sentence bar, so words standing in the city behind it do not fight it */
+#say::before { content: ""; position: absolute; z-index: -1; inset: -26px -110px -30px; pointer-events: none;
+  background: radial-gradient(ellipse closest-side, rgba(7,6,5,.82) 30%, rgba(7,6,5,.55) 65%, rgba(7,6,5,0) 100%); }
+#answer { text-align: center; transition: opacity .2s; }
+#answer.busy { opacity: .35; }
+#answer .tail { font: 18px/1.4 "Palatino Linotype", Palatino, Georgia, serif; color: #e8dfcd; white-space: nowrap; overflow: hidden; direction: rtl; unicode-bidi: plaintext; }
+#answer .tail i { font-style: normal; color: #f2d49a; }
+#answer .next { font-size: 13px; color: #9f9685; }
+#answer .next span { margin-left: 12px; color: #cfc7b6; }
+#answer .next span.best { color: #ffe0a3; font-size: 17px; }
+#answer .next b { font-weight: 600; }
+#text { width: 100%; box-sizing: border-box; font: 15px "Segoe UI", sans-serif; color: #f3ede0; background: rgba(14,12,10,.72); border: 1px solid rgba(242,212,154,.28); border-radius: 3px; padding: 11px 14px; outline: none; }
+#text:focus { border-color: #f2d49a; }
+#help { position: fixed; left: 14px; top: 12px; font-size: 12px; line-height: 1.9; color: #b3aa99; text-shadow: 0 1px 6px #000; }
+#mode { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); font-size: 13px; color: #f2d49a; text-shadow: 0 1px 6px #000; white-space: nowrap; }
+.dim { color: #9f9685; font-size: 12px; }
+.big { font: 600 24px/1.25 "Segoe UI", sans-serif; color: #ffe0a3; }
+#tip, #card { position: fixed; background: rgba(13,11,9,.9); border: 1px solid rgba(242,212,154,.22); border-radius: 4px; padding: 10px 13px; pointer-events: none; }
+#card { right: 16px; top: 16px; width: min(420px, calc(100vw - 32px)); pointer-events: auto; max-height: calc(100vh - 170px); overflow: auto; }
+#card ul { list-style: none; margin: 12px 0 8px; padding: 0; font: 13px/1.5 Consolas, "Cascadia Mono", monospace; }
+#card li { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.07); }
+#card em { font-style: normal; background: rgba(242,212,154,.25); color: #ffe9bd; }
+#card .act { color: #9f9685; min-width: 3em; }
+#close { position: absolute; right: 8px; top: 6px; background: none; border: 0; color: #b3aa99; font-size: 20px; cursor: pointer; }
+@media (max-width: 760px) { #help { display: none; } }

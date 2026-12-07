@@ -1,0 +1,93 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Inside One Token",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 252.8,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 726.2,
+    "gpu_queue_wait_minutes": 473.4,
+    "gpu_turn_minutes": 141.2,
+    "gpu_turns": 79,
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "up to eight builds shared one RTX 3090 through a first-come-first-served GPU queue that allowed one job at a time, or two from different builds when the machine was cool"
+  },
+  "build_time_minutes": 726.2,
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T02:20:37Z",
+    "routing_probe_answered": "2026-12-07T02:20:41Z",
+    "task_sent": "2026-12-07T02:21:14Z",
+    "follow_up_vram_update": "2026-12-07T03:05:12Z",
+    "final_reply": "2026-12-07T14:27:28Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": "0.180.0 (from a pinned import map)",
+  "renderer": "three.js with an agent-written deferred pipeline: reversed-Z depth, procedural stone, steel, concrete, brass and water textures generated on the GPU at start-up, SSAO, stochastic screen-space reflections, a mirrored light pass for wet surfaces, ray-marched height haze, irradiance volumes baked from the model's own lights, bloom, AgX tone mapping and grain. Film frames rendered through renderAt at 3840x2160 with 24 to 72 jittered sub-frames each and downscaled to 1080p, in headless Edge on the GPU, piped to ffmpeg in 18 resumable segments (agent's description)",
+  "html_bytes": 11672671,
+  "model": {
+    "architecture": "decoder-only transformer, 8 layers x 8 heads, d_model 256, d_ff 1024, context 256, pre-LayerNorm, GELU, tied embeddings",
+    "parameters": 7414272,
+    "vocabulary": 4096,
+    "tokenizer": "byte-level BPE trained from scratch on the corpus",
+    "corpus": "77 public-domain books from Project Gutenberg, 26.99 MB (model/corpus.md)",
+    "training": "16,000 steps, batch 64, AdamW, cosine schedule, on the RTX 3090 in checkpointed chunks",
+    "validation_perplexity": 24.75,
+    "validation_loss_nats": 3.2087,
+    "validation_loss_nats_int8": 3.209,
+    "parity_max_abs_logit_diff": 0.000011,
+    "p_after": 0.8451,
+    "on_screen_values_checked": 85069,
+    "on_screen_mismatches": 0
+  },
+  "code": {
+    "src_js": {
+      "files": 23,
+      "lines": 7616
+    },
+    "src_other": "style.css and body.html",
+    "model_code": {
+      "files": 11,
+      "lines": 1312,
+      "note": "Python and JavaScript: tokenizer, model, training, quantisation, parity, layout and neuron tables"
+    },
+    "tools": {
+      "files": 25,
+      "lines": 1337
+    },
+    "note": "line counts include comments and blank lines; inside-one-token.html is built from src/ and model/ by tools/build.mjs"
+  },
+  "video": "filled in below",
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 488,
+      "total": 116283468,
+      "input_uncached": 1020,
+      "input_cache_read": 112573399,
+      "input_cache_write": 2894079,
+      "output_incl_reasoning": 814970
+    }
+  },
+  "estimated_api_price_usd": 30.99,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nprint reasoning effort number",
+    "reply": "**Reasoning effort: 15**\n\nThat's the value set for this session. I didn't create or change any files."
+  },
+  "task_message": "[Coordinator message, sent on the owner's behalf.]\n\nAct as the implementation sub-agent for this task.\n\nBefore anything else, print reasoning effort number on its own line. Repeat that number on the first line of your final report.\n\nYou are building a release-day showcase demo for X. This is a long build and quality is the only goal, so take as long as it needs; several hours is fine.\n\n1. **Output folder: `D:\\demos\\inside-one-token`.** Create it, and note the wall-clock start time.\n2. **Read `D:\\demos\\_prompts\\inside-one-token.md` in full.** Replace {{FOLDER}} with the output folder above, and carry out that prompt yourself exactly as written, at the full quality bar. Don't shorten it, skip deliverables or settle for a quick version.\n   - The owner's bar: as mind-blowing as is physically possible, extremely detailed, extremely photorealistic. Everything must look amazing.\n   - The section \"The sound must be pleasant\" is a hard requirement from the owner. The soundtrack must be genuinely nice to listen to, and the `audio_report/` must prove it.\n3. **Read `D:\\demos\\_gpu\\README.md` now and follow it for the whole build.** It is how this PC stays up while four builds share it. In short:\n   - Wrap every command that opens a browser with WebGL, every GPU training run, every ffmpeg encode and every long CPU-heavy job like this:\n     `node D:/demos/_gpu/turn.mjs --name inside-one-token -- <command>`\n   - Keep each turn under 10 minutes: render and train in resumable chunks.\n   - Edge, not Chrome. Your own browser profile inside your folder.\n   - Keep the page within about 4 GB of VRAM, and no single GPU submission over about 1 s.\n   - ffmpeg with `-threads 8`. Never dump a whole film's frames to disk.\n   - Never kill processes you didn't start. Never touch `llama-server.exe`, LM Studio or `pythonw.exe`.\n4. **Build everything from scratch.** Read only your prompt and `D:\\demos\\_gpu\\`. Do not open, copy or modify other folders under `D:\\demos\\`, `C:\\Users\\Ryner\\demos\\`, `C:\\Users\\Ryner\\agent-demos\\` or any skill folder: they are other builds. Don't edit anything in `D:\\demos\\_prompts\\` or `D:\\demos\\_gpu\\`.\n5. **Python for training.** `uv` is installed. Create your own virtual environment inside your output folder, for example with PyTorch for CUDA. Do not use or modify any existing environment such as `D:\\ComfyUI-venv`. Your GPU training goes through the queue in checkpointed chunks.\n6. **Finish** with the final reply the prompt asks for, plus the total build time.\n\n**Machine notes:**\n- Windows 11, NVIDIA RTX 3090 (24 GB, but the owner's LLM server holds about 18 GB), Ryzen 7 9700X (8 cores, 16 threads), 64 GB RAM.\n- Microsoft Edge is at `C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe`. ffmpeg 8.1 and Node 25 are on PATH.\n- Three other agents are building different heavy WebGL demos on this machine at the same time. Use a random 4xxxx port.",
+  "helpers": [],
+  "follow_up_messages": [
+    {
+      "sent_utc": "2026-12-07T03:05:12Z",
+      "text": "[Coordinator message, sent on the owner's behalf. No reply needed.]\n\nMachine update: the owner's LLM server is now stopped, so about 23 GB of the RTX 3090's 24 GB of VRAM is free. Your page may now use up to about 12 GB of VRAM; `D:\\demos\\_gpu\\README.md` is updated to match. Use that headroom for quality: bigger shadow maps, denser instancing, higher-resolution render targets. Every other rule stays the same: go through the queue, keep turns under 10 minutes, and no single GPU submission over about 1 s. Carry on with your build."
+    }
+  ],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as D:\\demos\\_prompts\\inside-one-token.md, unchanged since before the build started) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers. It received one follow-up message, telling it that more video memory had become free. Up to eight builds shared the PC, so most of the wall-clock time was spent waiting in the GPU queue; see time. After its first full render the agent's own review found two defects (a doubled \" after\" at lift-off and an oversized rooftop word), and it fixed and re-rendered those two stretches. The agent's source, tools, model code, NOTES.md, BUILD_LOG.md, pass.json, audio_report/ and stills are copied unchanged. contact_sheet.jpg (one frame every 2 s) and thumbnail.png were made from the agent's files afterwards.",
+  "not_in_repo": "inside-one-token.mp4 (master, 449.3 MB), model/checkpoints/ (best.pt and last.pt, 113 MB), model/quantized.pt (28 MB), model/tokens.npz (28 MB), model/corpus.txt and model/raw/ (the cleaned corpus and the 77 downloaded books, about 53 MB; model/corpus.py rebuilds them), tools/node_modules, the Python environment and the render cache"
+}
