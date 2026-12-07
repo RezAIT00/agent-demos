@@ -1,0 +1,10 @@
+{
+  "cipher": "TLS_AES_128_GCM_SHA256 record protection (AES-128-GCM)",
+  "key_hex": "6a1f3c8e2b9d4705e8c1a94f0d72b536",
+  "iv_hex": "c4d9e0715a2f8b6c3e90a1d2",
+  "record_sequence_number": 7,
+  "nonce_hex": "c4d9e0715a2f8b6c3e90a1d5",
+  "additional_data_hex": "17030300d8",
+  "auth_tag_hex": "f4dd46983e797d18d5bfdccce5e1e482",
+  "note": "Fixed demonstration values. Nonce = IV XOR sequence number (RFC 8446 5.3); inner plaintext = request || 0x17 (RFC 8446 5.2)."
+}

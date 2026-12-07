@@ -1,0 +1,101 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "200 Milliseconds",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 398,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 983,
+    "gpu_queue_wait_minutes": 585.1,
+    "gpu_turn_minutes": 192.4,
+    "gpu_turns": 126,
+    "end_point": "the agent's final report (18:44:34Z)",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "up to eight builds shared one RTX 3090 through a first-come-first-served GPU queue that allowed one job at a time, or two from different builds when the machine was cool"
+  },
+  "build_time_minutes": 983,
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T02:20:47Z",
+    "routing_probe_answered": "2026-12-07T02:20:51Z",
+    "task_sent": "2026-12-07T02:21:34Z",
+    "master_video_written": "2026-12-07T18:39:21Z",
+    "final_report": "2026-12-07T18:44:34Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": "0.187.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "three.js running agent-written ray-traced GLSL scenes, one per stage, each in its own units from nanometres to kilometres, with geometry overlays depth-tested against the tracer's own distance; gather depth of field, restrained bloom, AgX, fine deterministic grain. Film frames rendered through renderAt at 2880x1620 with 6 to 20 jittered sub-frames each and downscaled with a Mitchell filter to 1080p, in Edge on the GPU, piped to x264 (CRF 15.5) in 30 resumable 120-frame segments (agent's description)",
+  "html_bytes": 649134,
+  "journey": {
+    "shown_ms": 181.363,
+    "distance_km": 7594.5,
+    "hops": 21,
+    "route": "a balcony in Bilbao, 5G uplink, the Sopelana to Virginia Beach Atlantic cable (about 6,600 km), a data centre in northern Virginia, fibre to New York and a 5G downlink to a phone in a Manhattan apartment",
+    "honesty": "one plausible typical trip, not a measurement of one real tap; every hop has a source in budget.json and NOTES.md, and figures that are engineering estimates are marked as such",
+    "packet": "a real TLS 1.3 application-data record (AES-128-GCM with a fixed key and IV, checked against Node) carrying the like request to api.social.example; packet/ holds the request, key, ciphertext and a verify script"
+  },
+  "photosensitivity": "tools/motion.mjs counts brightness flashes in the whole frame and in each ninth of it (limit three in any second); the film passes, but sits exactly at the limit around 48.8 s",
+  "live_page_fps": {
+    "required": "at least 40 fps at 1920x1080 on an RTX 3090",
+    "measured": "ready in 11-15 s; 51-55 fps in every 5 s window of the film (agent's measurement, RTX 3090, Edge, empty shader cache)"
+  },
+  "code": {
+    "src_js": {
+      "files": 29,
+      "lines": 4016
+    },
+    "src_glsl": {
+      "files": 29,
+      "lines": 9120
+    },
+    "tools": {
+      "files": 14,
+      "lines": 1193
+    },
+    "note": "line counts include comments and blank lines; two-hundred-ms.html is built from src/ by build.mjs"
+  },
+  "video": {
+    "file": "two-hundred-ms_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 12.1 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 303 kbps, copied unchanged from the master; -14.0 LUFS integrated, true peak -1.7 dBTP (as measured by the agent)",
+    "size_bytes": 93411441,
+    "quality_vs_master": {
+      "ssim": 0.977,
+      "psnr_avg_db": 43.6,
+      "psnr_worst_frame_db": 36.2
+    },
+    "not_in_repo": "the master two-hundred-ms.mp4 (h264 High at about 32.3 Mbit/s, 244865969 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final report; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 1037,
+      "total": 245685882,
+      "input_uncached": 2202,
+      "input_cache_read": 238269696,
+      "input_cache_write": 5602655,
+      "output_incl_reasoning": 1811329
+    }
+  },
+  "estimated_api_price_usd": 64.36,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nprint reasoning effort number",
+    "reply": "15"
+  },
+  "task_message": "[Coordinator message, sent on the owner's behalf.]\n\nAct as the implementation sub-agent for this task.\n\nBefore anything else, print reasoning effort number on its own line. Repeat that number on the first line of your final report.\n\nYou are building a release-day showcase demo for X. This is a long build and quality is the only goal, so take as long as it needs; several hours is fine.\n\n1. **Output folder: `D:\\demos\\two-hundred-ms`.** Create it, and note the wall-clock start time.\n2. **Read `D:\\demos\\_prompts\\two-hundred-ms.md` in full.** Replace {{FOLDER}} with the output folder above, and carry out that prompt yourself exactly as written, at the full quality bar. Don't shorten it, skip deliverables or settle for a quick version.\n   - The owner's bar: as mind-blowing as is physically possible, extremely detailed, extremely photorealistic. Everything must look amazing.\n   - The section \"The sound must be pleasant\" is a hard requirement from the owner. The soundtrack must be genuinely nice to listen to, and the `audio_report/` must prove it.\n   - You may use web search to find the real latency figures, cable route and hardware dimensions, and cite them.\n3. **Read `D:\\demos\\_gpu\\README.md` now and follow it for the whole build.** It is how this PC stays up while four builds share it. In short:\n   - Wrap every command that opens a browser with WebGL, every ffmpeg encode and every long CPU-heavy job like this:\n     `node D:/demos/_gpu/turn.mjs --name two-hundred-ms -- <command>`\n   - Keep each turn under 10 minutes: render in resumable chunks.\n   - Edge, not Chrome. Your own browser profile inside your folder.\n   - Keep the page within about 4 GB of VRAM, and no single GPU submission over about 1 s.\n   - ffmpeg with `-threads 8`. Never dump a whole film's frames to disk.\n   - Never kill processes you didn't start. Never touch `llama-server.exe`, LM Studio or `pythonw.exe`.\n4. **Build everything from scratch.** Read only your prompt and `D:\\demos\\_gpu\\`. Do not open, copy or modify other folders under `D:\\demos\\`, `C:\\Users\\Ryner\\demos\\`, `C:\\Users\\Ryner\\agent-demos\\` or any skill folder: they are other builds. Don't edit anything in `D:\\demos\\_prompts\\` or `D:\\demos\\_gpu\\`.\n5. **Finish** with the final reply the prompt asks for, plus the total build time.\n\n**Machine notes:**\n- Windows 11, NVIDIA RTX 3090 (24 GB, but the owner's LLM server holds about 18 GB), Ryzen 7 9700X (8 cores, 16 threads), 64 GB RAM.\n- Microsoft Edge is at `C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe`. ffmpeg 8.1 and Node 25 are on PATH.\n- Three other agents are building different heavy WebGL demos on this machine at the same time. Use a random 4xxxx port.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as D:\\demos\\_prompts\\two-hundred-ms.md, unchanged since before the build started) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers and received no follow-up messages. Up to eight builds shared the PC, so most of the wall-clock time was spent waiting in the GPU queue; see time. The agent's source, tools, packet/, audio_report/, stills, budget.json and NOTES.md are copied unchanged. contact_sheet.jpg (one frame every 2 s) and thumbnail.png were made from the agent's files afterwards.",
+  "not_in_repo": "two-hundred-ms.mp4 (master, 244.9 MB), the work/ folder (render segments, browser profile and test logs, about 46 MB) and node_modules"
+}
