@@ -1,0 +1,64 @@
+name: Publish demos to GitHub Pages
+
+# Builds a small site with every playable demo page (see .github/pages/build_site.py)
+# and publishes it to https://rezait00.github.io/agent-demos/ on every push to main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push waits instead of cancelling a deploy halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # The repo is several GB of videos and stills. Check out everything except those;
+      # the build script fetches the few images it needs for thumbnails on demand.
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !*.mp4
+            !*.mov
+            !*.webm
+            !*.mkv
+            !*.png
+            !*.jpg
+            !*.jpeg
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - run: pip install pillow
+
+      - name: Build site
+        run: python .github/pages/build_site.py _site
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
