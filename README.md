@@ -56,6 +56,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Sonnet 5.6 Trailer](prompts/sonnet-5.6-trailer/) | An open, one-line request for the most mind-bending concept trailer for Sonnet 5.6, all in code with sound, and with no invented benchmarks, prices or specs | 1 |
 | [World Slices XL](prompts/world-slices-xl/) | The world as a true-scale, 4.5 km disc floating above the clouds in one three.js HTML file: eight country wedges from Japan to Kenya breathing apart around a molten core, with real landmarks, cut faces showing each country's geology and a buried secret, detail to zoom into in every wedge, and a 100-second one-take drone flight around the world | 1 |
 | [Music Box City](prompts/music-box-city/) | A 45-second 1080p60 three.js film, all in code with synthesized sound, of a living city at 1:10,000 scale on the brass cylinder of a music box, whose towers pluck a 50-tooth steel comb to play an original waltz, ending on a pull-back to the box on a child's windowsill at dusk | 1 |
+| [Ouroboros](prompts/ouroboros/) | A 30-second 1080p60 three.js infinite zoom that loops with no seam, all in code with a synthesized Shepard-tone score: from a marble in a child's palm through a galaxy, a solar system, a blue world, a coastline, a harbour city and one lit window into the child's bedroom, where the same marble is held up to the lamp | 1 |
 
 ## Layout
 

@@ -1,0 +1,106 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Ouroboros",
+  "date": "2026-12-04",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 429,
+  "build_time_breakdown_minutes": {
+    "film": 353,
+    "arm_fix": 76,
+    "note": "wall-clock from each request to the agent's reply; the 4 h 51 min between the first reply and the arm-fix request, while the owner reviewed the video, is not counted"
+  },
+  "timeline_utc": {
+    "task_sent": "2026-12-05T03:30:08Z",
+    "routing_probe_answered": "2026-12-05T03:30:10Z",
+    "pc_crash_auto_resume": "2026-12-05T04:20:12Z",
+    "gpu_queue_rule_sent": "2026-12-05T05:20:22Z",
+    "first_final_reply": "2026-12-05T09:23:10Z",
+    "arm_fix_requested": "2026-12-05T14:14:10Z",
+    "final_reply": "2026-12-05T15:30:30Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "cpu": "Intel Core i7-13700K",
+  "three_js": "0.170.0 (from jsDelivr, through an import map)",
+  "renderer": "seven nested worlds, each drawn with its own origin, unit and near/far planes, with the depth buffer cleared between nesting levels and one shared camera orientation; ray-traced glass marble with dispersion and a ray-marched ribbon, about 840,000 galaxy star particles over a ray-marched glow, procedural planet with atmospheric scattering, terrain, city and room built in code, with signed-distance meshes for the child and hand. HDR targets rendered at 1.5x and Mitchell-filtered down, 4 to 10 deterministic motion-blur sub-frames per frame, depth of field for the macro and interior shots, restrained bloom, ACES, grain and dither. Film frames captured through renderAt(f / 60) in installed headless Chrome on the GPU, driven by playwright-core and piped to ffmpeg in resumable chunks of 240 frames. Soundtrack synthesised sample by sample in code and exposed as renderAudio (agent's description)",
+  "html_bytes": 381929,
+  "code": {
+    "src_js": {
+      "files": 14,
+      "lines": 7268
+    },
+    "src_head_html": {
+      "lines": 32
+    },
+    "tools": {
+      "files": 14,
+      "lines": 824,
+      "note": "13 .mjs and render-all.sh: bundler, capture, audio, checks for determinism, the seam, pops and the live page, frame comparison and contact sheets"
+    },
+    "note": "line counts include comments and blank lines; tools/build.mjs bundles src/ into the single HTML"
+  },
+  "video": {
+    "file": "ouroboros_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 1800,
+    "duration_seconds": 30.0,
+    "codec": "h264 High, yuv420p, BT.709, two-pass libx264 slow at about 24.0 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session (SSIM 0.984 average, 45.8 dB average and 40.1 dB worst-frame PSNR against the master)",
+    "audio": "AAC-LC 48 kHz stereo, 320 kb/s, copied unchanged from the master; -14.1 LUFS integrated, true peak -1.8 dBFS (measured by the agent with ffmpeg ebur128)",
+    "size_bytes": 91210975,
+    "not_in_repo": "the master ouroboros.mp4 (libx264 CRF 15, about 35.4 Mbit/s, 133909885 bytes, too large for GitHub) and loop-check.mp4 (the film three times, 401726547 bytes)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the task message to the final reply, with one synthetic entry left out; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 360,
+      "total": 83922714,
+      "input_uncached": 770,
+      "input_cache_read": 80777853,
+      "input_cache_write": 2220932,
+      "output_incl_reasoning": 923159
+    },
+    "by_phase": {
+      "film": {
+        "api_responses": 281,
+        "total": 65251120,
+        "output_incl_reasoning": 731352,
+        "estimated_api_price_usd": 20.18
+      },
+      "arm_fix": {
+        "api_responses": 79,
+        "total": 18671594,
+        "output_incl_reasoning": 191807,
+        "estimated_api_price_usd": 6.01
+      }
+    }
+  },
+  "estimated_api_price_usd": 26.19,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-05. The run went through a subscription plan, so nothing was billed per token.",
+  "helpers": [],
+  "task_message": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nAct as the implementation sub-agent for this task.\n\nprint reasoning effort (number)\n\nAnswer that line first: your first message must be just that number. Then, without waiting for a reply, carry out the job below. Repeat the same number as the first line of your final report.\n\nJob: run the demo skill at <agent-skills>\\skills\\demo-ouroboros\\SKILL.md. Read SKILL.md and PROMPT.md in that folder in full and follow them. PROMPT.md is the brief, word for word.\n\n- Output folder ({{FOLDER}}): <this folder>\n- You are Claude Sonnet 5.5.\n- Build it from scratch. Don't open other folders under ~\\demos; they hold other demos' work.\n\nMachine notes (not part of the brief):\n- Other builds share this PC and its single GPU right now. Pick your own random high port for any local server, and cap ffmpeg at -threads 16.\n- Rendering will be slower than usual because the GPU is shared, so make the capture resumable as PROMPT.md says.",
+  "skill_md_as_read": "---\nname: demo-ouroboros\ndescription: Release-day showcase demo - \"Ouroboros\": a 30 s seamlessly looping infinite zoom through seven nested 3D worlds (a marble in a child's palm, a galaxy, a solar system, a blue world, a coastline, a city, a child's room holding the same marble) with a looping Shepard-tone score, in one self-contained three.js HTML file plus a 1920x1080 60 fps MP4 and a loop-check MP4. Use when the user types /demo-ouroboros or $demo-ouroboros, or asks to run the infinite zoom, ouroboros or marble loop demo on a model.\n---\n\n# Demo: Ouroboros\n\n`PROMPT.md` next to this file is a fixed benchmark prompt used to compare models on X. It must reach the builder word for word. The \"Delivery\" section is the capture contract.\n\n## Run it\n1. Output folder: `~/demos/ouroboros/<YYYY-MM-DD>-<model-slug>` (the model you are running as, e.g. `opus-5.5`; add `-2`, `-3` if it exists). Create it.\n2. Note the wall-clock start time.\n3. Read `PROMPT.md` in full, replace `{{FOLDER}}` with the absolute folder path, and carry out the task yourself exactly as written, at the full quality bar. Don't shorten it, skip deliverables or settle for a quick version: this run is the model's public showcase.\n4. Finish with the final reply the prompt asks for, plus the total build time.\n\n## Comparing models\nIf the user asks for several models, give each one the identical `PROMPT.md` text with its own folder, through this harness's subagent or delegate mechanism, at the effort the user names. Add no hints and never show one model another's work. Then use the `demo-compare` skill to stitch the videos.\n\nWords after the command (folder, model list, effort) steer the run; they never change the prompt text unless the user explicitly says so.\n",
+  "follow_up_messages": [
+    {
+      "sent_utc": "2026-12-05T04:20:12Z",
+      "why": "the PC crashed with several builds rendering at once; T3 Code resumed the session automatically after the reboot",
+      "text": "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it."
+    },
+    {
+      "sent_utc": "2026-12-05T05:20:22Z",
+      "why": "after the crash, every build on the PC was moved onto one shared GPU queue",
+      "text": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nMachine rule, effective immediately. This PC crashed at 10:10 pm tonight with several builds rendering at once, so heavy work now takes turns through one shared queue. Read <agent-skills>\\skills\\gpu-turns\\SKILL.md and follow it for the rest of this build. In short:\n- Wrap every command that opens a browser with WebGL (screenshots, test renders, live-page checks, the final capture) and every ffmpeg encode:\n  node <agent-skills>/skills/gpu-turns/turn.mjs --name ouroboros -- <command>\n- Only one job runs at a time across all five builds. The wrapper waits for your turn and runs your command at below-normal priority.\n- Keep every turn under about 10 minutes. Render the final video in resumable chunks of a few hundred frames, one wrapped command per chunk, so the other builds get turns in between.\n- Each wrapped command launches its own browser and closes it before it exits. Don't keep a browser or capture running outside the queue; if one is running now, stop it and rerun it through the queue. A plain local HTTP server is fine outside the queue.\n- Cap ffmpeg at -threads 8. This replaces the earlier 16.\n- Waiting is expected. Run long waits in the background rather than killing and retrying, or you lose your place. Check the queue with: node <agent-skills>/skills/gpu-turns/turn.mjs --status\nNote in NOTES.md that renders went through the queue. Then carry on with your build."
+    },
+    {
+      "sent_utc": "2026-12-05T14:14:10Z",
+      "why": "the owner reviewed the finished video and asked for one fix to the child's arm and hand pose; the coordinating session wrote the message and a contact sheet of 26.0-29.5 s for it",
+      "text": "[T3 Code: the agent in T3 thread \"<coordinator thread>\" sent this message, not the user.]\n\nBefore anything else, print your reasoning effort (number) as the very first line of your reply.\n\nThe user reviewed ouroboros.mp4 and wants one fix: **the child's arm and hand pose looks broken and unnatural.** The elbow is bent out of place and the hand sits in the wrong spot. See the contact sheet of 26.0–29.5 s at 2 fps: <coordinator scratchpad>/ouro/hand_sheet.png\n\n**What's wrong:**\n- **About 26.0–26.5 s (wide shot from behind):** the elbow hangs low and out to the side. The forearm rises almost vertically, and the wrist is bent back about 90°, so the hand sits flat on top of a vertical forearm like a tray. No real arm holds a marble up to a lamp like that.\n- **About 27.0–27.5 s (moving in):** the forearm enters from the bottom-right corner and climbs nearly straight up, again with a hard 90° wrist break. It doesn't line up with where the child sits (left of frame), so it reads like a detached arm.\n- **28–29.5 s close-up:** keep the look of the hand and the marble. Only the pose and the arm's direction need fixing.\n\n**What it should look like:**\nA child about 7–8 years old sits on the bed, holding the marble up toward the lamp in a gently cupped palm.\n- **Arm chain:** shoulder → elbow → wrist → hand is one continuous chain attached to the child's real shoulder in every frame.\n  - The upper arm angles forward and up from the shoulder.\n  - The elbow is bent about 90–120° and sits below and in front of the shoulder, not flared out.\n  - The forearm angles up toward the lamp.\n  - The wrist stays near neutral: at most about 25° extension and slight ulnar deviation, never a 90° break.\n- **Proportions:** child proportions, with upper arm ≈ forearm and hand ≈ 0.75 × forearm length.\n  - Use a proper two-bone IK, or explicit joint angles, with joint limits and a sensible elbow pole (down and slightly out).\n- **Camera:** as the camera moves into the palm, the forearm should come into frame from the direction of the child's body. Adjust the arm pose, the camera path, or both, so the arm always reads as attached to the child.\n\n**Constraints:**\n1. **Keep the loop seamless.** If the hand changes, frame 0 (marble in the cupped hand) and the last frames before the seam must still match. Re-check the seam and regenerate loop-check.mp4.\n2. **Re-render only what changed:** the chunks where the arm or hand is visible, including the opening frames if the hand there changes. Keep every other chunk and the existing soundtrack. Remux the new video with the same audio and confirm the audio is unchanged.\n3. **Update the live page** (ouroboros.html) with the same fix.\n4. **Run heavy work through the GPU queue:** `node <agent-skills>/skills/gpu-turns/turn.mjs --name ouroboros -- <cmd>`. Up to 3 jobs can now run at once while the PC has room. ffprobe, frame grabs and `-c:v copy` muxes don't need the queue.\n5. **Verify before re-rendering anything:**\n   - Render test stills at 26.0, 26.5, 27.0, 27.5 and 28.0 s, plus frame 0 and frame 1799. Look at them yourself and make sure the arm reads as natural.\n   - Make a before/after contact sheet of 26–29.5 s.\n6. **Change nothing else.**\n\nWhen done, send a short report: first line the effort number, then the before/after contact sheet path, the ffprobe numbers, the seam check, and what changed."
+    }
+  ],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and every response in the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The prompt was not pasted: the task message (task_message above, with paths shortened) told the agent to answer \"print reasoning effort (number)\" first, which it answered with \"15\" (the owner's check that the session is routed), then to read the demo skill's SKILL.md (skill_md_as_read above, the version the agent read; a shared-machine section was added to it later) and PROMPT.md and follow them. PROMPT.md is prompt.md here word for word, and the agent replaced {{FOLDER}} itself. The message and all follow-ups were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. Three follow-ups were sent (see follow_up_messages): an automatic resume after the PC crashed, a rule to put every render through a shared GPU queue, and, after the owner reviewed the first finished video, a request to fix the child's arm and hand pose in 26-29.5 s. The arm fix is the one change to the film after its first delivery; the camera path, the marble and the soundtrack are unchanged, and the agent re-rendered chunks 0 and 4-7 only. build/pose_before_after.png is the agent's before/after sheet of that fix. Other demo builds shared the PC and GPU for the whole run, renders waited in the queue, and the PC crashed and rebooted once, so the build time is not a clean speed measure. The agent used no subagents, skills or web search. Outside its output folder and its own temporary files it read only the skill's SKILL.md and PROMPT.md, the GPU queue's SKILL.md and the coordinator's contact sheet. Its context was compacted 5 times. NOTES.md, ouroboros.html, src/, tools/ (scripts, package.json and package-lock.json), stills/ and the four images in build/ are the agent's files, copied unchanged except that the queue path in NOTES.md and tools/render-all.sh is shortened to <agent-skills>. thumbnail.png (from stills/0000_marble_frame0.png), contact_sheet.jpg and ouroboros_share.mp4 were made from the agent's files afterwards.",
+  "not_in_repo": "ouroboros.mp4 (master, 133.9 MB), loop-check.mp4 (401.7 MB), build/score.wav (the soundtrack master; node tools/audio.mjs renders it again), build/chunks/ (127 MB of render chunks), build/v1/ (129 MB, the version before the agent's late fixes), build/before_pose/ (the version before the arm fix, including its own copies of the MP4s), the build logs and check outputs, build/video_every_second.png, and tools/node_modules (npm install in tools/ restores three and playwright-core)"
+}

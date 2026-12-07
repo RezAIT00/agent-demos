@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ouroboros</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;background:#000}
+  #ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;
+      color:#cfc8bd;font:300 15px/1.4 system-ui,Segoe UI,sans-serif;letter-spacing:.18em;pointer-events:none;
+      text-shadow:0 0 12px rgba(0,0,0,.9)}
+  #bar{width:180px;height:2px;background:#2a2723;overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:#e8d6b4;transition:width .2s}
+  .hide{display:none!important}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="ui"><div id="msg">loading</div><div id="bar"><i></i></div></div>
+<script type="module">
+/*__SCRIPT__*/
+</script>
+</body>
+</html>
