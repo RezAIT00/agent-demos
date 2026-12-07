@@ -84,5 +84,6 @@ All 13 stills are in [`stills/`](generations/sonnet-5.6-next-new-checkpoint/stil
 - **Two re-rendered stretches.** Review found a doubled " after" at lift-off and an oversized rooftop word. Both stretches were fixed and re-rendered; the rest of the film comes from the build frozen when the final render started, and differs from the final build by at most one grey level on 145 pixels or fewer.
 
 `inside-one-token_share.mp4` is the agent's film re-encoded to fit GitHub's 100 MB limit.
+- It is 91.9 MB, two-pass H.264 at about 11.9 Mbit/s, with the sound copied unchanged. Against the master it measures SSIM 0.946 and PSNR 36.8 dB on average (33.4 dB on the worst frame).
 - The master `inside-one-token.mp4` (449.3 MB) is not here.
 - The training checkpoints, the tokenised corpus and the raw Gutenberg books aren't here either. `model/corpus.py` and `model/train.py` rebuild them.

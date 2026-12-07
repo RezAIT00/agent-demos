@@ -61,7 +61,23 @@
     },
     "note": "line counts include comments and blank lines; inside-one-token.html is built from src/ and model/ by tools/build.mjs"
   },
-  "video": "filled in below",
+  "video": {
+    "file": "inside-one-token_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 11.9 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 320 kbps, copied unchanged from the master; -13.9 LUFS integrated, true peak -1.6 dBTP (as measured by the agent)",
+    "size_bytes": 91854618,
+    "quality_vs_master": {
+      "ssim": 0.946,
+      "psnr_avg_db": 36.8,
+      "psnr_worst_frame_db": 33.4
+    },
+    "not_in_repo": "the master inside-one-token.mp4 (h264 High at about 59.6 Mbit/s, 449342309 bytes, too large for GitHub)"
+  },
   "tokens": {
     "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the final reply; the coordinating session is not counted",
     "build_session": {
