@@ -1,0 +1,151 @@
+{
+  "note": "Mix fed to the cutting lathe versus audio decoded from the groove geometry (RIAA, 45/45, elliptical tracing, velocity pickup, de-emphasis) at 1x.",
+  "seconds": 25.95,
+  "sample_rate": 48000,
+  "left": {
+    "all": {
+      "snr_db": 45.92,
+      "lag_samples": -0.05,
+      "gain": 0.99995,
+      "residual_percent": 0.506
+    },
+    "without_dust_clicks": {
+      "snr_db": 45.99,
+      "lag_samples": -0.05,
+      "gain": 0.99995,
+      "residual_percent": 0.502
+    }
+  },
+  "right": {
+    "all": {
+      "snr_db": 47.48,
+      "lag_samples": -0.05,
+      "gain": 0.99997,
+      "residual_percent": 0.422
+    },
+    "without_dust_clicks": {
+      "snr_db": 47.54,
+      "lag_samples": -0.05,
+      "gain": 0.99997,
+      "residual_percent": 0.42
+    }
+  },
+  "per_4s_left": [
+    {
+      "from_s": 0,
+      "snr_db": 45.68,
+      "lag_samples": -0.1,
+      "gain": 0.99997,
+      "residual_percent": 0.52
+    },
+    {
+      "from_s": 4,
+      "snr_db": 46.18,
+      "lag_samples": -0.05,
+      "gain": 0.99999,
+      "residual_percent": 0.491
+    },
+    {
+      "from_s": 8,
+      "snr_db": 46.43,
+      "lag_samples": -0.05,
+      "gain": 0.99993,
+      "residual_percent": 0.477
+    },
+    {
+      "from_s": 12,
+      "snr_db": 47.04,
+      "lag_samples": -0.05,
+      "gain": 0.9999,
+      "residual_percent": 0.445
+    },
+    {
+      "from_s": 16,
+      "snr_db": 45.9,
+      "lag_samples": -0.05,
+      "gain": 0.99994,
+      "residual_percent": 0.507
+    },
+    {
+      "from_s": 20,
+      "snr_db": 45.7,
+      "lag_samples": -0.05,
+      "gain": 1.00001,
+      "residual_percent": 0.519
+    }
+  ],
+  "test_tones": [
+    {
+      "where": "outer groove, r = 146.05 mm (where the film plays)",
+      "tone_hz": 315,
+      "velocity_cm_s": 5,
+      "thd_percent": 0.011,
+      "thd_plus_noise_db": -61.4
+    },
+    {
+      "where": "outer groove, r = 146.05 mm (where the film plays)",
+      "tone_hz": 1000,
+      "velocity_cm_s": 5,
+      "thd_percent": 0.137,
+      "thd_plus_noise_db": -55.8
+    },
+    {
+      "where": "outer groove, r = 146.05 mm (where the film plays)",
+      "tone_hz": 3150,
+      "velocity_cm_s": 5,
+      "thd_percent": 1.628,
+      "thd_plus_noise_db": -35.8
+    },
+    {
+      "where": "outer groove, r = 146.05 mm (where the film plays)",
+      "tone_hz": 10000,
+      "velocity_cm_s": 1.6,
+      "thd_percent": 3.825,
+      "thd_plus_noise_db": -28.3
+    },
+    {
+      "where": "outer groove, r = 146.05 mm (where the film plays)",
+      "tones_hz": [
+        60,
+        7000
+      ],
+      "imd_percent": 0.008
+    },
+    {
+      "where": "inner limit, r = 60.3 mm (worst case)",
+      "tone_hz": 315,
+      "velocity_cm_s": 5,
+      "thd_percent": 0.309,
+      "thd_plus_noise_db": -49.8
+    },
+    {
+      "where": "inner limit, r = 60.3 mm (worst case)",
+      "tone_hz": 1000,
+      "velocity_cm_s": 5,
+      "thd_percent": 1.984,
+      "thd_plus_noise_db": -34
+    },
+    {
+      "where": "inner limit, r = 60.3 mm (worst case)",
+      "tone_hz": 3150,
+      "velocity_cm_s": 5,
+      "thd_percent": 8.19,
+      "thd_plus_noise_db": -21.7
+    },
+    {
+      "where": "inner limit, r = 60.3 mm (worst case)",
+      "tone_hz": 10000,
+      "velocity_cm_s": 1.6,
+      "thd_percent": 18.302,
+      "thd_plus_noise_db": -14.7
+    },
+    {
+      "where": "inner limit, r = 60.3 mm (worst case)",
+      "tones_hz": [
+        60,
+        7000
+      ],
+      "imd_percent": 3.246
+    }
+  ]
+}

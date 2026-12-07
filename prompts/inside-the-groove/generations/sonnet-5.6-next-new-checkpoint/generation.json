@@ -1,0 +1,109 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Inside the Groove",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 225.9,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 727.4,
+    "gpu_queue_wait_minutes": 501.6,
+    "gpu_turn_minutes": 98,
+    "gpu_turns": 43,
+    "end_point": "the agent's last message (15:20:48Z). It never sent a final report: it was stopped while waiting for one more frame-rate test after the owner had already posted the film. It had reported the film and page finished and verified at 14:25:52Z",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "up to eight builds shared one RTX 3090 through a first-come-first-served GPU queue that allowed one job at a time, or two from different builds when the machine was cool"
+  },
+  "build_time_minutes": 727.4,
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T03:11:30Z",
+    "routing_probe_answered": "2026-12-07T03:11:35Z",
+    "task_sent": "2026-12-07T03:13:22Z",
+    "master_video_written": "2026-12-07T14:15:28Z",
+    "reported_finished_pending_fps_test": "2026-12-07T14:25:52Z",
+    "last_message": "2026-12-07T15:20:48Z",
+    "stopped_by_owner": "2026-12-07T15:47:37Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": "0.180.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "three.js with an agent-written deferred renderer: MRT G-buffer, reversed float depth, its own cascaded and room shadows, SSAO, thousands of deferred lantern lights, screen-space reflections, bloom, AgX, deterministic sub-frame motion blur, lens blur and anti-aliasing. Double-precision model-view matrices on the CPU with the needle at the world origin, groove walls in 1 m steps near the camera and an analytic disc shader beyond. Film frames rendered through renderAt at 2880x1620 with 4 to 44 sub-frames each (about 70,000 in all) and downscaled to 1080p, in headless Edge on the GPU, piped to x264 in 24 resumable 150-frame segments (agent's description)",
+  "html_bytes": 467559,
+  "record": {
+    "song": "'Lamp Over the Land', an original instrumental ballad in F major at 80 bpm (piano, upright bass, brushed drums, vibraphone, soft strings), synthesized in code",
+    "cut": "upsampled to 384 kHz, RIAA pre-emphasis (plus a 3.18 us cutter pole), integrated to wall displacement and cut 45/45 on a variable-pitch spiral; walls move at most 41 um (left) and 35 um (right)",
+    "playback": "each wall traced by a 7.6 um elliptical tip radius, velocity pickup, exact inverse RIAA de-emphasis, low-passed to 48 kHz; the film plays only what is decoded from the walls from the Edge of the Song on",
+    "decoded_vs_original_snr_db": {
+      "left": 45.92,
+      "right": 47.48
+    },
+    "decoded_vs_original_residual_percent": {
+      "left": 0.506,
+      "right": 0.422
+    },
+    "thd_1khz_percent": {
+      "outer_groove": 0.137,
+      "inner_limit": 1.984
+    },
+    "scale": "1:1,000,000 (1 um of record = 1 m of city); dimensions and sources in NOTES.md"
+  },
+  "live_page_fps": {
+    "required": "at least 40 fps at 1920x1080 on an RTX 3090",
+    "final_build_tests": "three passes, all with another build sharing the GPU: film median 45.4, 39.5 and 44 fps, with 11, 30 and 24 of 58 one-second windows below 40 fps; explore mode 35-56 fps; ready in 12-18 s; no console errors",
+    "status": "unconfirmed: the agent was stopped before it could test on an idle GPU. NOTES.md quotes 52-56 fps from earlier tests"
+  },
+  "code": {
+    "src_js": {
+      "files": 26,
+      "lines": 7924
+    },
+    "tools": {
+      "files": 15,
+      "lines": 1041
+    },
+    "note": "line counts include comments and blank lines; inside-the-groove.html is built from src/ by tools/build.mjs; record/code/ is a copy of src/22_record.js"
+  },
+  "video": {
+    "file": "inside-the-groove_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 11.9 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 312 kbps, copied unchanged from the master; -14 LUFS integrated, true peak -1.7 dBTP (as measured by the agent)",
+    "size_bytes": 91416905,
+    "quality_vs_master": {
+      "ssim": 0.966,
+      "psnr_avg_db": 39.4,
+      "psnr_worst_frame_db": 33.7
+    },
+    "not_in_repo": "the master inside-the-groove.mp4 (h264 High at about 41.8 Mbit/s, 315984375 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's last message; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 415,
+      "total": 97555810,
+      "input_uncached": 880,
+      "input_cache_read": 93800892,
+      "input_cache_write": 2776900,
+      "output_incl_reasoning": 977138
+    }
+  },
+  "estimated_api_price_usd": 30.26,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nprint reasoning effort number",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below.\n\n# Task: build \"Inside the Groove\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It is the sequel to the owner's viral \"Music Box City\" demo, and it will be posted on X.\n\n- **Brief:** read `D:\\demos\\_prompts\\inside-the-groove.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `D:\\demos\\inside-the-groove`.\n- **Output:** everything goes in `D:\\demos\\inside-the-groove`. Create the folder if it doesn't exist.\n- **The heart of the brief is the section \"The record is real\".**\n  - The canyon walls must be the song's real cut waveform, at true scale, in 45/45 stereo with RIAA.\n  - Every note heard in the film must be decoded from that same groove geometry.\n  - The music must start at true pitch exactly when the needle reaches the Edge of the Song, as time reaches 1×.\n  - Do not fake any of this. If something can't be done honestly, write down why in NOTES.md.\n- **The song must be beautiful.** Make it a warm, hummable, bittersweet ballad that sounds like a lovingly made vintage record. The owner has told us that every generation must have pleasant sound, so follow \"The sound must be pleasant\" to the letter and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up real LP groove, pitch and stylus dimensions, and RIAA and 45/45 details. Cite your sources in NOTES.md. Don't download any assets.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with five other build agents. Read `D:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode or heavy CPU job.\n  - Command: `node D:/demos/_gpu/turn.mjs --name inside-the-groove -- <command>`. `--status` shows the queue.\n  - Only one render runs at a time, so expect to wait for your turn, and don't bypass the queue.\n- **Keep each turn under 10 minutes.** There is a 15-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** the owner's local LLM server is stopped, so about 23 GB of 24 GB is free. Keep your page within about 12 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work on D:, never write whole uncompressed frame sequences, and delete temporary files.\n- **Processes:**\n  - Launch Edge or Chromium with its own `--user-data-dir` inside your folder.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch llama-server, LM Studio or pythonw.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for:\n- the absolute paths to the HTML and MP4\n- the ffprobe results\n- the loudness and true peak\n- the decoded-versus-original signal-to-noise and distortion\n- the controls\n- the summary\n\nAlso list the stills you're proudest of, and any compromises you made.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as D:\\demos\\_prompts\\inside-the-groove.md, unchanged since before the build started) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers and received no follow-up messages. Up to eight builds shared the PC, so most of the wall-clock time was spent waiting in the GPU queue; see time. The agent reported the film and page finished and verified at 14:25 UTC, then kept waiting to re-test the live page's frame rate on an idle GPU; it was stopped at the owner's request after the owner had posted the film, so it never sent a final report. The agent's source, tools, record/, audio_report/ and stills are copied unchanged. In NOTES.md the coordinating session filled in the two blanks the agent left for its end time and GPU minutes, and added two marked notes (the stop, and the final-build frame-rate results). contact_sheet.jpg (one frame every 2 s) and thumbnail.png were made from the agent's files afterwards.",
+  "not_in_repo": "inside-the-groove.mp4 (master, 316.0 MB), the .tmp/ working folder (render segments, browser profile and test logs, about 1.8 GB), tools/node_modules and the render cache"
+}
