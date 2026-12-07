@@ -1,0 +1,35 @@
+html, body { margin: 0; padding: 0; background: #000; overflow: hidden; height: 100%; }
+body { font-family: system-ui, -apple-system, "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #fff; }
+#view { display: block; }
+html:not(.render) #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+html:not(.render) #view { width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); cursor: default; touch-action: none; }
+html.render #ui { display: none !important; }
+[hidden] { display: none !important; }
+
+#loading { position: fixed; left: 50%; top: 50%; width: 168px; height: 2px; margin: -1px 0 0 -84px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+#loading i { display: block; height: 100%; width: 0; background: rgba(255,255,255,.75); transition: width .25s ease-out; }
+#play { position: fixed; inset: 0; width: 100%; border: 0; background: transparent; color: #fff; font-family: inherit; font-size: 22px; font-weight: 450; letter-spacing: .02em; cursor: pointer; }
+#play:focus-visible { outline: 2px solid rgba(255,255,255,.5); outline-offset: -8px; }
+
+#explore { position: fixed; left: 0; right: 0; bottom: 0; padding: 40px 18px 10px; background: linear-gradient(transparent, rgba(0,0,0,.72) 38%, rgba(0,0,0,.86)); user-select: none; }
+#hops { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+.hop { appearance: none; border: 0; border-top: 2px solid rgba(255,255,255,.18); background: rgba(255,255,255,.055); color: rgba(255,255,255,.72); padding: 6px 2px 7px; font: inherit; font-size: 11px; line-height: 1.35; text-align: center; cursor: pointer; border-radius: 0 0 4px 4px; overflow: hidden; }
+.hop b { display: block; color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hop span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hop:hover { background: rgba(255,255,255,.13); }
+.hop.done { border-top-color: rgba(255,176,80,.55); }
+.hop.now { border-top-color: #ffb050; background: rgba(255,176,80,.16); color: #fff; }
+.hop:focus-visible { outline: 2px solid #ffb050; outline-offset: -2px; }
+#scrub { position: relative; height: 20px; margin-top: 8px; cursor: pointer; touch-action: none; }
+#scrub::before, #fill { content: ""; position: absolute; left: 0; top: 8px; height: 3px; border-radius: 2px; }
+#scrub::before { right: 0; background: rgba(255,255,255,.2); }
+#fill { background: #ffb050; width: 0; }
+#head { position: absolute; top: 3px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(0,0,0,.6); left: 0; }
+#ticks i { position: absolute; top: 5px; width: 1px; height: 9px; background: rgba(255,255,255,.32); }
+#keys { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,.55); text-align: center; }
+#keys b { color: rgba(255,255,255,.85); font-weight: 600; }
+#card { position: absolute; bottom: calc(100% - 34px); left: 18px; max-width: min(560px, calc(100vw - 36px)); padding: 12px 16px 13px; border-radius: 10px; background: rgba(14,16,20,.9); border: 1px solid rgba(255,255,255,.12); font-size: 13px; line-height: 1.45; user-select: text; }
+#card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+#card .ms { color: #ffb050; font-variant-numeric: tabular-nums; font-weight: 600; }
+#card p { margin: 6px 0 0; color: rgba(255,255,255,.72); }
+#card a { color: #9cc4ff; word-break: break-all; }

@@ -1,0 +1,513 @@
+{
+  "total_ms": 181.363,
+  "route_km": 7594.5,
+  "last_line_in_film": "181.363 milliseconds. 7,595 kilometres.",
+  "light_in_glass": {
+    "group_index": 1.4682,
+    "us_per_km": 4.8974
+  },
+  "hops": [
+    {
+      "n": 1,
+      "id": "touch",
+      "name": "Touch controller scan",
+      "latency_ms": 6.25,
+      "distance_km": 0,
+      "start_ms": 0,
+      "end_ms": 6.25,
+      "film_time_s": 3.75,
+      "film_frame": 225,
+      "counter_on_that_frame": "6.250",
+      "source": "240 Hz touch controller: one frame 4.17 ms, plus filtering and bus transfer (about 2 ms)",
+      "url": "https://versus.com/en/news/screen-refresh-rate-vs-touch-sampling",
+      "kind": "published figure"
+    },
+    {
+      "n": 2,
+      "id": "app",
+      "name": "OS and app: build, encrypt, hand to modem",
+      "latency_ms": 10,
+      "distance_km": 0,
+      "start_ms": 6.25,
+      "end_ms": 16.25,
+      "film_time_s": 12,
+      "film_frame": 720,
+      "counter_on_that_frame": "16.250",
+      "source": "Android input dispatch and app handling; Google WALT touch latency method and device figures",
+      "url": "https://android-developers.googleblog.com/2016/04/a-new-method-to-measure-touch-and-audio.html",
+      "kind": "published figure"
+    },
+    {
+      "n": 3,
+      "id": "ul",
+      "name": "5G uplink: scheduling request, grant, transmit",
+      "latency_ms": 11,
+      "distance_km": 0,
+      "start_ms": 16.25,
+      "end_ms": 27.25,
+      "film_time_s": 14,
+      "film_frame": 840,
+      "counter_on_that_frame": "27.250",
+      "source": "Rohde & Schwarz one-way latency on a public 5G network: under 7 ms downlink best case, about 18 ms uplink worst case",
+      "url": "https://www.rfglobalnet.com/doc/g-nr-and-lte-latency-analysis-in-a-public-network-part-0001",
+      "kind": "published figure"
+    },
+    {
+      "n": 4,
+      "id": "air1",
+      "name": "Radio flight to the mast (300 m)",
+      "latency_ms": 0.001,
+      "distance_km": 0.3,
+      "start_ms": 27.25,
+      "end_ms": 27.251,
+      "film_time_s": 17.2,
+      "film_frame": 1032,
+      "counter_on_that_frame": "27.251",
+      "source": "Speed of light, 299,792 km/s",
+      "url": null,
+      "kind": "physical constant"
+    },
+    {
+      "n": 5,
+      "id": "backhaul",
+      "name": "Backhaul and operator core (12 km)",
+      "latency_ms": 1.8,
+      "distance_km": 12,
+      "start_ms": 27.251,
+      "end_ms": 29.051,
+      "film_time_s": 19.3,
+      "film_frame": 1158,
+      "counter_on_that_frame": "29.051",
+      "source": "Estimate: gNB processing, aggregation routers and mobile user-plane function",
+      "url": null,
+      "kind": "estimate"
+    },
+    {
+      "n": 6,
+      "id": "toshore",
+      "name": "Fibre to the landing station (20 km)",
+      "latency_ms": 0.15,
+      "distance_km": 20,
+      "start_ms": 29.051,
+      "end_ms": 29.201,
+      "film_time_s": 19.75,
+      "film_frame": 1185,
+      "counter_on_that_frame": "29.201",
+      "source": "Corning SMF-28 Ultra datasheet: group index 1.4682 at 1550 nm (4.897 µs/km)",
+      "url": "https://www.corning.com/media/worldwide/coc/documents/Fiber/product-information-sheets/PI-1424-AEN.pdf",
+      "kind": "published figure"
+    },
+    {
+      "n": 7,
+      "id": "termEs",
+      "name": "Submarine terminal, Spain",
+      "latency_ms": 0.05,
+      "distance_km": 0,
+      "start_ms": 29.201,
+      "end_ms": 29.251,
+      "film_time_s": 20,
+      "film_frame": 1200,
+      "counter_on_that_frame": "29.251",
+      "source": "Estimate: coherent transponder DSP and forward error correction",
+      "url": null,
+      "kind": "estimate"
+    },
+    {
+      "n": 8,
+      "id": "sea",
+      "name": "Atlantic seabed, 6,600 km of glass",
+      "latency_ms": 32.323,
+      "distance_km": 6600,
+      "start_ms": 29.251,
+      "end_ms": 61.574,
+      "film_time_s": 33.75,
+      "film_frame": 2025,
+      "counter_on_that_frame": "61.574",
+      "source": "Transatlantic Bilbao (Sopelana) – Virginia Beach system, 6,600 km, 8 fibre pairs",
+      "url": "https://www.submarinenetworks.com/en/systems/trans-atlantic/marea/marea-cable-lands-in-spain",
+      "kind": "published figure"
+    },
+    {
+      "n": 9,
+      "id": "termUs",
+      "name": "Submarine terminal, Virginia Beach",
+      "latency_ms": 0.05,
+      "distance_km": 0,
+      "start_ms": 61.574,
+      "end_ms": 61.624,
+      "film_time_s": 34.25,
+      "film_frame": 2055,
+      "counter_on_that_frame": "61.624",
+      "source": "Estimate: coherent transponder DSP and forward error correction",
+      "url": null,
+      "kind": "estimate"
+    },
+    {
+      "n": 10,
+      "id": "inland",
+      "name": "Fibre to northern Virginia (400 km)",
+      "latency_ms": 2.359,
+      "distance_km": 400,
+      "start_ms": 61.624,
+      "end_ms": 63.983,
+      "film_time_s": 37,
+      "film_frame": 2220,
+      "counter_on_that_frame": "63.983",
+      "source": "Fibre route estimate Virginia Beach – Richmond – Ashburn, about 400 km, plus routers",
+      "url": "https://www.silicon.co.uk/press-release/windstream-wholesale-announces-enhancements-of-two-key-routes-elevating-connectivity-from-ashburn-to-virginia-beach",
+      "kind": "published figure"
+    },
+    {
+      "n": 11,
+      "id": "lb",
+      "name": "Load balancer",
+      "latency_ms": 1,
+      "distance_km": 0,
+      "start_ms": 63.983,
+      "end_ms": 64.983,
+      "film_time_s": 38.3,
+      "film_frame": 2298,
+      "counter_on_that_frame": "64.983",
+      "source": "Google Cloud measurement: slightly over 1 ms to the nearest front end of an external application load balancer; 1 ms taken as its share (estimate)",
+      "url": "https://docs.cloud.google.com/compute/docs/load-balancing/optimize-app-latency",
+      "kind": "published figure"
+    },
+    {
+      "n": 12,
+      "id": "api",
+      "name": "Application server",
+      "latency_ms": 15,
+      "distance_km": 0,
+      "start_ms": 64.983,
+      "end_ms": 79.983,
+      "film_time_s": 40.5,
+      "film_frame": 2430,
+      "counter_on_that_frame": "79.983",
+      "source": "Estimate: session check, rate limit, spam checks and validation in the application tier",
+      "url": null,
+      "kind": "estimate"
+    },
+    {
+      "n": 13,
+      "id": "db",
+      "name": "Durable database write",
+      "latency_ms": 12.1,
+      "distance_km": 0,
+      "start_ms": 79.983,
+      "end_ms": 92.083,
+      "film_time_s": 43.6,
+      "film_frame": 2616,
+      "counter_on_that_frame": "92.083",
+      "source": "Facebook TAO (USENIX ATC 2013): average write latency 12.1 ms in the master region; the flash page program inside it is about 0.22 ms (Micron SLC)",
+      "url": "https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf",
+      "kind": "published figure"
+    },
+    {
+      "n": 14,
+      "id": "fan",
+      "name": "Fan-out and push to the open connection",
+      "latency_ms": 35,
+      "distance_km": 0,
+      "start_ms": 92.083,
+      "end_ms": 127.083,
+      "film_time_s": 45,
+      "film_frame": 2700,
+      "counter_on_that_frame": "127.083",
+      "source": "Fan-out to the author's open connection: measured commit-to-broadcast median of 27–32 ms in a pub/sub service, plus queueing",
+      "url": "https://github.com/ebbjs/ebbjs/issues/583",
+      "kind": "published figure"
+    },
+    {
+      "n": 15,
+      "id": "toNy",
+      "name": "Fibre to New York (547 km)",
+      "latency_ms": 3.079,
+      "distance_km": 547,
+      "start_ms": 127.083,
+      "end_ms": 130.162,
+      "film_time_s": 46,
+      "film_frame": 2760,
+      "counter_on_that_frame": "130.162",
+      "source": "Ashburn – New York dark fibre route, 340 miles (547 km), plus routers",
+      "url": "https://lightwaveonline.com/network-design/high-speed-networks/article/14033527/www.broadbandtechreport.com",
+      "kind": "published figure"
+    },
+    {
+      "n": 16,
+      "id": "nyCore",
+      "name": "New York core and backhaul (15 km)",
+      "latency_ms": 1.8,
+      "distance_km": 15,
+      "start_ms": 130.162,
+      "end_ms": 131.962,
+      "film_time_s": 47,
+      "film_frame": 2820,
+      "counter_on_that_frame": "131.962",
+      "source": "Estimate: gNB processing, aggregation routers and mobile user-plane function",
+      "url": null,
+      "kind": "estimate"
+    },
+    {
+      "n": 17,
+      "id": "drx",
+      "name": "Wait for the phone to listen (DRX)",
+      "latency_ms": 20,
+      "distance_km": 0,
+      "start_ms": 131.962,
+      "end_ms": 151.962,
+      "film_time_s": 48.2,
+      "film_frame": 2892,
+      "counter_on_that_frame": "151.962",
+      "source": "3GPP connected-mode DRX short cycle: wait until the phone next listens (40 ms cycle assumed, average half)",
+      "url": "https://arxiv.org/pdf/2204.00834",
+      "kind": "published figure"
+    },
+    {
+      "n": 18,
+      "id": "dl",
+      "name": "5G downlink scheduling and transmit",
+      "latency_ms": 7,
+      "distance_km": 0,
+      "start_ms": 151.962,
+      "end_ms": 158.962,
+      "film_time_s": 49.2,
+      "film_frame": 2952,
+      "counter_on_that_frame": "158.962",
+      "source": "Rohde & Schwarz one-way latency on a public 5G network: under 7 ms downlink best case, about 18 ms uplink worst case",
+      "url": "https://www.rfglobalnet.com/doc/g-nr-and-lte-latency-analysis-in-a-public-network-part-0001",
+      "kind": "published figure"
+    },
+    {
+      "n": 19,
+      "id": "air2",
+      "name": "Radio flight to the apartment (200 m)",
+      "latency_ms": 0.001,
+      "distance_km": 0.2,
+      "start_ms": 158.962,
+      "end_ms": 158.963,
+      "film_time_s": 49.6,
+      "film_frame": 2976,
+      "counter_on_that_frame": "158.963",
+      "source": "Speed of light, 299,792 km/s",
+      "url": null,
+      "kind": "physical constant"
+    },
+    {
+      "n": 20,
+      "id": "rx",
+      "name": "Phone: modem, OS and app",
+      "latency_ms": 9,
+      "distance_km": 0,
+      "start_ms": 158.963,
+      "end_ms": 167.963,
+      "film_time_s": 51,
+      "film_frame": 3060,
+      "counter_on_that_frame": "167.963",
+      "source": "Estimate: modem, network stack and app handling of the pushed message",
+      "url": null,
+      "kind": "estimate"
+    },
+    {
+      "n": 21,
+      "id": "scan",
+      "name": "Render and display scan-out",
+      "latency_ms": 13.4,
+      "distance_km": 0,
+      "start_ms": 167.963,
+      "end_ms": 181.363,
+      "film_time_s": 52.5,
+      "film_frame": 3150,
+      "counter_on_that_frame": "181.363",
+      "source": "120 Hz display: 8.33 ms per frame; wait for vsync, render, then scan out down to the heart's row",
+      "url": "https://source.android.com/docs/core/graphics/multiple-refresh-rate",
+      "kind": "published figure"
+    }
+  ],
+  "moments_inside_hops": [
+    {
+      "film_time_s": 3,
+      "event_ms": 0,
+      "what": "thumb meets glass"
+    },
+    {
+      "film_time_s": 4.05,
+      "event_ms": 14.583,
+      "what": "tapper's own heart turns red, one 120 Hz frame after the touch registers"
+    },
+    {
+      "film_time_s": 10.2,
+      "event_ms": 15.9,
+      "what": "request sealed with TLS 1.3 AES-128-GCM"
+    },
+    {
+      "film_time_s": 25.2,
+      "event_ms": 29.545,
+      "what": "continental slope, 60 km along the cable"
+    },
+    {
+      "film_time_s": 27,
+      "event_ms": 31.455,
+      "what": "abyssal plain, 450 km along the cable"
+    },
+    {
+      "film_time_s": 29,
+      "event_ms": 31.602,
+      "what": "repeater, 480 km along the cable"
+    },
+    {
+      "film_time_s": 31.5,
+      "event_ms": 45.412,
+      "what": "Mid-Atlantic Ridge, 3300 km along the cable"
+    },
+    {
+      "film_time_s": 42.2,
+      "event_ms": 84.583,
+      "what": "flash page program begins"
+    },
+    {
+      "film_time_s": 43.1,
+      "event_ms": 84.803,
+      "what": "electrons trapped; like count 41,999 -> 42,000"
+    }
+  ],
+  "time_map": {
+    "interpolation": "monotone piecewise cubic Hermite (PCHIP) through these knots",
+    "counter": "eventAt(t).toFixed(3)",
+    "knots_film_s_to_event_ms": [
+      [
+        0,
+        0
+      ],
+      [
+        3,
+        0
+      ],
+      [
+        3.75,
+        6.25
+      ],
+      [
+        4.05,
+        14.583
+      ],
+      [
+        10.2,
+        15.9
+      ],
+      [
+        12,
+        16.25
+      ],
+      [
+        14,
+        27.25
+      ],
+      [
+        17.2,
+        27.251
+      ],
+      [
+        19.3,
+        29.051
+      ],
+      [
+        19.75,
+        29.201
+      ],
+      [
+        20,
+        29.251
+      ],
+      [
+        25.2,
+        29.545
+      ],
+      [
+        27,
+        31.455
+      ],
+      [
+        29,
+        31.602
+      ],
+      [
+        31.5,
+        45.412
+      ],
+      [
+        33.75,
+        61.574
+      ],
+      [
+        34.25,
+        61.624
+      ],
+      [
+        37,
+        63.983
+      ],
+      [
+        38.3,
+        64.983
+      ],
+      [
+        40.5,
+        79.983
+      ],
+      [
+        42.2,
+        84.583
+      ],
+      [
+        43.1,
+        84.803
+      ],
+      [
+        43.6,
+        92.083
+      ],
+      [
+        45,
+        127.083
+      ],
+      [
+        46,
+        130.162
+      ],
+      [
+        47,
+        131.962
+      ],
+      [
+        48.2,
+        151.962
+      ],
+      [
+        49.2,
+        158.962
+      ],
+      [
+        49.6,
+        158.963
+      ],
+      [
+        51,
+        167.963
+      ],
+      [
+        52.5,
+        181.363
+      ],
+      [
+        60,
+        181.363
+      ]
+    ]
+  },
+  "checks": {
+    "counter_equals_budget_at_every_hop": true,
+    "time_map_monotonic_over_all_3600_frames": true,
+    "frames_on_which_counter_advances": 3003,
+    "total_within_150_250_ms": true
+  }
+}
