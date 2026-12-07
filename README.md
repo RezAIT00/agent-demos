@@ -2,6 +2,8 @@
 
 Fixed prompts for coding agents, and what different models built from them. Every model gets the same prompt, word for word, so the results can be compared side by side.
 
+**▶ Play the demos in your browser: [rezait00.github.io/agent-demos](https://rezait00.github.io/agent-demos/)**. No clone needed. The site is rebuilt automatically on every push to `main` and holds only the playable pages; the videos and full-size stills stay here in the repo.
+
 ## Prompts
 
 | Prompt | What it builds | Generations |
@@ -78,6 +80,8 @@ prompts/
 1. Start a fresh agent session and give it `prompt.md` exactly as written. If the prompt has a `{{FOLDER}}` placeholder, replace it with an empty output folder.
 2. Copy the delivered files into `prompts/<prompt-name>/generations/<model>-<harness>/`. If that name is taken, add `-2`, `-3` and so on.
 3. Add a `generation.json` (copy one from another generation) and a row in the prompt's README.
+
+After the push to `main`, the new generation appears on the [demo site](https://rezait00.github.io/agent-demos/) within a few minutes. Its card uses the `label` from `generation.json` and the first image in its README row. [`.github/pages/build_site.py`](.github/pages/build_site.py) builds the site: it publishes every HTML page in the generation folder (but not ones in `src/`, `build/` or `tools/`), plus the local files those pages load. Run it locally with `python .github/pages/build_site.py` to preview the result in `_site/`.
 
 ## Generation time
 
