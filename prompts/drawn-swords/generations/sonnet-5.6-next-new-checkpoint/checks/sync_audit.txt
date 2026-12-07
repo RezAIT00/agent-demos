@@ -1,0 +1,42 @@
+Blows are found in the sound track of the finished MP4 (steepest rise in level above 150 Hz).
+Changes of orchestra are found in the music-only stem (strongest spectral onset).
+Allowed offset: one frame (41.7 ms).
+
+  clash  C1   picture frame   264   sound   264.05   offset +0.05   ok
+  clash  t1   picture frame   288   sound   288.00   offset +0.00   ok
+  clash  t2   picture frame   300   sound   300.05   offset +0.05   ok
+  clash  t3   picture frame   312   sound   312.05   offset +0.05   ok
+  clash  C2   picture frame   336   sound   336.00   offset +0.00   ok
+  clash  C3   picture frame   552   sound   552.00   offset +0.00   ok
+  clash  C4   picture frame   768   sound   768.00   offset +0.00   ok
+  clash  C5   picture frame   948   sound   948.00   offset +0.00   ok
+  clash  C6   picture frame  1104   sound  1104.00   offset +0.00   ok
+  clash  C7   picture frame  1128   sound  1128.00   offset +0.00   ok
+  clash  C8   picture frame  1146   sound  1146.00   offset +0.00   ok
+  clash  C9   picture frame  1160   sound  1159.97   offset -0.03   ok
+  clash  C10  picture frame  1172   sound  1172.02   offset +0.02   ok
+  clash  C11  picture frame  1184   sound  1184.06   offset +0.06   ok
+  clash  C12  picture frame  1272   sound  1272.00   offset +0.00   ok
+  switch      picture frame    46   music    45.94   offset -0.06   ok
+  switch      picture frame   266   music   265.97   offset -0.03   ok
+  switch      picture frame   338   music   337.92   offset -0.08   ok
+  switch      picture frame   452   music   451.92   offset -0.08   ok
+  switch      picture frame   556   music   555.94   offset -0.06   ok
+  switch      picture frame   680   music   679.92   offset -0.08   ok
+  switch      picture frame   770   music   769.92   offset -0.08   ok
+  switch      picture frame   918   music   917.95   offset -0.05   ok
+  switch      picture frame   954   music   953.90   offset -0.10   ok
+  switch      picture frame  1105   music  1104.91   offset -0.09   ok
+  switch      picture frame  1129   music  1128.96   offset -0.04   ok
+  switch      picture frame  1147   music  1146.91   offset -0.09   ok
+  switch      picture frame  1161   music  1160.93   offset -0.07   ok
+  switch      picture frame  1173   music  1172.98   offset -0.02   ok
+  switch      picture frame  1185   music  1184.98   offset -0.02   ok
+  switch      picture frame  1325   music  1324.99   offset -0.01   ok
+
+largest offset: 0.10 frames
+
+Control: the same audit on a copy of the sound delayed by 2 frames must fail.
+  delayed copy: 31 of 31 events out of tolerance, largest offset 2.13 frames -> FAILS as it should
+
+RESULT: PASS

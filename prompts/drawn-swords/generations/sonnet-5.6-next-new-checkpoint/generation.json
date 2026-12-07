@@ -1,0 +1,147 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Drawn Swords",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 133.2,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 281.6,
+    "gpu_queue_wait_minutes": 148.4,
+    "gpu_turn_minutes": 30.6,
+    "gpu_turns": 54,
+    "after_direction_change": {
+      "wall_clock_minutes": 240.5,
+      "gpu_queue_wait_minutes": 141.8,
+      "generation_time_minutes": 98.7
+    },
+    "after_direction_change_note": "about 35 minutes of the generation time went on the flat 2D version before the owner asked for full 3D; that work was set aside",
+    "end_point": "the agent's final reply (19:11:28Z)",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high. Between its turns the session was idle only while its own queued GPU jobs waited or ran",
+    "context": "up to eight builds shared one RTX 5090 through a first-come-first-served GPU queue that allowed one job at a time until 17:46Z, then two from different builds while the machine was cool"
+  },
+  "build_time_minutes": 133.2,
+  "build_time_note": "set to the generation time (GPU queue waits excluded) at the owner's request; the wall clock is time.wall_clock_minutes",
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T14:28:47Z",
+    "routing_probe_answered": "2026-12-07T14:28:51Z",
+    "task_sent": "2026-12-07T14:29:53Z",
+    "brief_updated_for_full_3d": "2026-12-07T15:07:33Z",
+    "direction_change_sent": "2026-12-07T15:07:50Z",
+    "direction_change_reached_agent": "2026-12-07T15:10:58Z",
+    "first_full_capture_finished": "2026-12-07T17:49:19Z",
+    "master_video_written": "2026-12-07T19:00:45Z",
+    "final_reply": "2026-12-07T19:11:28Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090 (32 GB)",
+  "three_js": "0.170.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "a real three.js scene (ridge, instanced grass, boulders, stone gate, pine, peaks and two procedurally built 3D fighters with cloth, hair, scarf and swords). Each of the seven looks renders its own G-buffer at 2x supersampling, ray-marches its own sky and cloud sea, and shades and lines it with its own NPR shader (the painted look adds a brush-dab pass; ink makes screentone and hatching; woodblock makes flat blocks, bokashi and grain), then world-space effects, a 2D overlay of bursts and focus lines, and depth of field and bloom where the look has them. A style switch renders both looks live, divided by a real plane through the contact point or an ink edge growing from the iris. Eye close-ups use their own stage with a refracting cornea, individual lashes and the opponent drawn into the reflection. Frames captured through renderAt in headless Edge over the DevTools protocol, piped to ffmpeg in six resumable chunks (agent's description)",
+  "html_bytes": 334904,
+  "film": {
+    "fps": 24,
+    "frames": 1440,
+    "duration_seconds": 60,
+    "looks": [
+      "painted",
+      "sakuga (modern TV anime)",
+      "ink manga",
+      "Western cartoon",
+      "deadpan doodle",
+      "serious (gekiga)",
+      "Edo woodblock"
+    ],
+    "clashes": 15,
+    "hero_clashes": {
+      "C3": [
+        552,
+        23
+      ],
+      "C5": [
+        948,
+        39.5
+      ],
+      "C12": [
+        1272,
+        53
+      ]
+    },
+    "hero_clashes_format": "[contact frame, time in seconds]",
+    "eye_openings": {
+      "E1": 33,
+      "E2": 444,
+      "E3": 677,
+      "E4": 866,
+      "E4b": 912,
+      "E5": 1214
+    },
+    "eye_openings_format": "frame where the lids start to move",
+    "style_switches": 19
+  },
+  "checks_by_agent": {
+    "sync": "15 clashes and 16 orchestra changes within 0.10 frames of the picture; a copy delayed by 2 frames fails 31 of 31",
+    "flashes": "at most 3 general flashes in any second (at the limit, around C3), at most 1 red; not a certified photosensitivity tool",
+    "luma": "no blank or black frames outside the impact frames",
+    "decode": "both MP4s decode cleanly; 1,440 frames; video and audio 60.000 s",
+    "text_and_assets": "no text calls, fonts or asset loading in the code; no lettering seen in full-size frames",
+    "determinism": "9 of 10 sampled frames bit-identical across render order; the shatter (frames 1272-1324) varies by up to 8 of 255 on under 0.1% of pixels along shard edges"
+  },
+  "code": {
+    "src_js": {
+      "files": 16,
+      "lines": 6421
+    },
+    "tools": {
+      "files": 10,
+      "lines": 1664
+    },
+    "note": "line counts include comments and blank lines; index.html is built from src/ by tools/build.mjs; tools/ holds the DevTools-protocol capture, the numpy synthesiser, the checks and the sheet renderers"
+  },
+  "video": {
+    "file": "drawn-swords_x.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 1440,
+    "duration_seconds": 60,
+    "codec": "h264 High, yuv420p, about 7.9 Mbit/s video; the agent's own copy for X, unchanged",
+    "audio": "AAC 48 kHz stereo, about 284 kbps; -14.1 LUFS integrated, true peak -1.6 dBTP (measured by the coordinating session)",
+    "size_bytes": 61659888,
+    "quality_vs_master": {
+      "ssim": 0.962,
+      "psnr_avg_db": 35.4,
+      "psnr_worst_frame_db": 21.5
+    },
+    "not_in_repo": "the master drawn-swords.mp4 (h264 High CRF 16, about 29.6 Mbit/s, 222175953 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 271,
+      "total": 63532507,
+      "input_uncached": 564,
+      "input_cache_read": 60822609,
+      "input_cache_write": 1848840,
+      "output_incl_reasoning": 860494
+    }
+  },
+  "estimated_api_price_usd": 22.08,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "print reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"Drawn Swords\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X.\n\n- **Brief:** read `C:\\demos\\_prompts\\next\\drawn-swords.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `C:\\demos\\drawn-swords`.\n- **Output:** everything goes in `C:\\demos\\drawn-swords`. Create the folder if it doesn't exist.\n- The heart of the brief is, in order: the impacts, the eyes, and the style switches. The law of the styles: the style changes only on a clash or an eye-opening; a clash cuts the frame with the next style already on the far side; an eye-opening radiates the new style out from the iris. Every style is redrawn by hand, on model, never a filter, and never cel-shaded 3D.\n- The money shots are E5 (both fighters opening their eyes, each iris reflecting the other in a different style) and the final clash shattering the frame into shards of every style.\n- **No text on screen, anywhere:** no captions, titles, labels, numbers, logos, speech bubbles, onomatopoeia or sound-effect lettering, and no seals or signatures on the woodblock prints. The owner was explicit about this.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`. Heavy clashes, but no harsh ringing.\n- **Quality bar:** as mind-blowing as is physically possible: hand-drawn anime at its very best, extremely detailed, with impacts that make people flinch and eyes that make them gasp. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up the art traditions (anime, manga, Western cartoons, ukiyo-e) for reference, but download nothing and copy no existing work, character or shot. Note your references in NOTES.md.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with other build agents. Read `C:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node C:/demos/_gpu/turn.mjs --name drawn-swords -- <command>`. `--status` shows the queue.\n  - Usually only one render runs at a time, so expect to wait for your turn, and don't bypass the queue.\n- **Keep each turn under 10 minutes.** There is a 15-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** keep your page within about 12 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder, never write whole uncompressed frame sequences, and delete temporary files. Free disk on this PC is limited (about 63 GB on C:, shared by eight builds, and the queue pauses below 25 GB), so keep your folder's peak size under about 5 GB.\n- **Processes:**\n  - Launch Chrome or Edge with its own `--user-data-dir` inside your folder.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [],
+  "follow_up_messages": [
+    {
+      "sent_utc": "2026-12-07T15:07:50Z",
+      "message": "Change of direction from the owner. This overrides the brief's old \"Hand-drawn, not 3D\" section.\n\nThe owner looked at your work in progress (`.tmp/char.jpg` and the `w_*.jpg` wides) and rejected it: \"IT NEEDS TO BE WAY MORE 3D, this is not it.\" Right now it is flat and side-on, like a 2D Flash game. The mistake is in the brief, not your execution: it told you to avoid 3D.\n\nThe brief `C:\\demos\\_prompts\\next\\drawn-swords.md` has been updated. Re-read it now, especially:\n- the new \"Full 3D, not flat\" section under \"The styles\"\n- the 3D eyes line under \"The eyes\"\n- the 180° screen-direction rule under \"The law of the styles\"\n- \"Rules\", which now uses three.js at an exact pinned version via an import map\n- step 2 of \"Process and checks\", the 3D character sheet\n\nWhat this means:\n- **Rebuild the film as a real 3D scene in three.js.**\n  - A modelled ridge with real grass, the gate, the tree and a volumetric cloud sea.\n  - Rigged and skinned 3D fighters with 3D cloth, hair, scarf and cord.\n  - A 3D camera that orbits, cranes, dives and spins through the fight with real perspective, parallax, depth of field and shadows. Almost never side-on.\n- **The six styles become six complete non-photoreal 3D renderers of that world,** in the spirit of Arcane, Into the Spider-Verse and Ufotable's 3D-camera fights.\n  - Each has its own shading, outlines, textures, lighting, effects and rig behaviour.\n  - None is a post filter over one render.\n  - The style cut is a real 3D plane through the world.\n- **Keep what works:**\n  - the two designs, their colours and silhouettes\n  - TREATMENT.md's beats and hit list, the five eye-openings\n  - the six-style plan and the sound plan\n\n  Update TREATMENT.md with the 3D approach and a camera plan for every beat.\n- **Show the new direction before animating the full film.** Render a 3D character sheet and three test frames from dramatic 3D camera angles:\n  - a low angle past a blade\n  - an orbit mid-clash\n  - an eye close-up\n\n  Critique them against \"way more 3D\".\n- **Everything else is unchanged:**\n  - the GPU queue and every machine-safety rule; VRAM within about 12 GB\n  - every GPU submission under about 1 s, so tile heavy NPR passes\n  - no text, pleasant sound, 60.0 s at 24 fps\n\nCarry on without asking questions."
+    }
+  ],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at the brief (C:\\demos\\_prompts\\next\\drawn-swords.md) and adds the machine's GPU-queue rules. The first version of the brief asked for a hand-drawn look and told the agent to avoid 3D. About 40 minutes in, the owner saw the flat, side-on work in progress and asked for it to be \"WAY MORE 3D\"; the coordinating session rewrote the brief for full 3D in three.js and sent the follow-up message above, and the agent rebuilt the film in 3D, keeping its designs, beats, palettes and sound plan. prompt.md is the updated brief, unchanged since 15:07:33Z; the original wording is not kept here. The prompt and both messages were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers. Up to eight builds shared the PC, so more than half of the wall-clock time was spent waiting in the GPU queue; see time. The agent's index.html, src/, tools/, checks/, tests_3d/, audio_report/, TREATMENT.md, NOTES.md, thumbnail.png and X copy of the film are copied unchanged, except for one marked note added to NOTES.md about the generation time. The five sheets were converted from the agent's PNGs to JPEG at full size to keep the repo small, and stills/ holds the six frames the agent named as its proudest, taken from the master by frame number.",
+  "not_in_repo": "drawn-swords.mp4 (master, 222.2 MB), soundtrack.wav (17.3 MB), the original PNG sheets (contact, character, eyes, impact and style-switch, 94.6 MB in all) and the .tmp/ working folder"
+}

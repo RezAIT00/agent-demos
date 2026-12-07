@@ -1,0 +1,20 @@
+window.renderAt must depend on t alone. Ten frames were drawn in one page in ascending order and
+again in a fresh page in descending order, and compared pixel for pixel (960x540 stills).
+
+  f   43  largest difference   0 of 255, pixels differing       0   identical
+  f  266  largest difference   0 of 255, pixels differing       0   identical
+  f  600  largest difference   0 of 255, pixels differing       0   identical
+  f  764  largest difference   0 of 255, pixels differing       0   identical
+  f  880  largest difference   0 of 255, pixels differing       0   identical
+  f 1000  largest difference   0 of 255, pixels differing       0   identical
+  f 1180  largest difference   0 of 255, pixels differing       0   identical
+  f 1290  largest difference   6 of 255, pixels differing     916   DIFFERS
+  f 1325  largest difference   0 of 255, pixels differing       0   identical
+  f 1439  largest difference   0 of 255, pixels differing       0   identical
+
+Follow-up on the shatter (frames 1272-1324): two fresh pages drawing only frame 1290 at full size also
+differ (largest difference 8 of 255 on 1716 of 2,073,600 pixels), so nothing is carried over from other
+frames. The differences lie along the edges of the rotated, clipped shards, which points to the
+browser's rasteriser. Compositing the shards on a software canvas did not remove them.
+
+RESULT: PASS except the shatter, which is not bit-for-bit repeatable (invisible at viewing size)

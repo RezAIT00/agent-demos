@@ -1,0 +1,36 @@
+Sound of the delivered videos (ffmpeg ebur128=peak=true on the AAC streams):
+drawn-swords.mp4
+    I:         -14.1 LUFS
+    LRA:         5.6 LU
+    Peak:       -1.6 dBFS
+drawn-swords_x.mp4
+    I:         -14.1 LUFS
+    LRA:         5.6 LU
+    Peak:       -1.6 dBFS
+
+soundtrack.wav (tools/audio_report.py; plots in audio_report/):
+short-term (3 s) loudness: min -20.5, median -15.0, max -9.6 LUFS
+largest rise of short-term loudness within 1 s: 4.3 dB at 29.3 s
+largest fall within 1 s: -4.2 dB at 27.6 s
+sample peak: -1.71 dBFS, clipped samples: 0
+DC offset: L +0.000000  R +0.000000
+L/R correlation: 0.776
+mono fold-down level against stereo: -0.52 dB
+side energy below mid: -9.0 dB
+
+octave bands, dB relative to the mean of 125 Hz - 1 kHz (pink noise would read 0 in every band):
+      63 Hz    +1.0
+     125 Hz    +0.3
+     250 Hz    +0.9
+     500 Hz    +1.0
+    1000 Hz    -2.3
+    2000 Hz   -10.1
+    4000 Hz   -16.9
+    8000 Hz   -27.9
+   16000 Hz   -47.8
+energy below 60 Hz: -15.9 dB below the whole
+longest steady tone above 2 kHz (18 dB over its neighbourhood, louder than -66 dBFS): 0.73 s (about 2086 Hz ending 19.6 s)
+longest steady tone above 2 kHz (18 dB over its neighbourhood, louder than -48 dBFS): 0.32 s (about 2930 Hz ending 42.3 s)
+third-octave bands 2-5 kHz: largest bump over its two neighbours +1.3 dB (at 5040 Hz)
+
+RESULT: PASS (integrated -14 +/- 1 LUFS, true peak under -1 dBTP, no clipping, no DC)
