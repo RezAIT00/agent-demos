@@ -33,9 +33,9 @@ Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty ou
 
 | Generation | Still | Harness | Effort | Generation time | Files |
 |---|---|---|---|---|---|
-| [Sonnet 5.6 (next) new checkpoint](generations/sonnet-5.6-next-new-checkpoint/) | <img src="generations/sonnet-5.6-next-new-checkpoint/thumbnail.png" width="260" alt="Sonnet 5.6 (next) new checkpoint, hanging raindrops each holding the bolt as it strikes the clock tower"> | Claude Code (T3 Code) | xhigh | 9 h 31 min | [html](generations/sonnet-5.6-next-new-checkpoint/the-strike.html) · [notes](generations/sonnet-5.6-next-new-checkpoint/NOTES.md) |
+| [Sonnet 5.6 (next) new checkpoint](generations/sonnet-5.6-next-new-checkpoint/) | <img src="generations/sonnet-5.6-next-new-checkpoint/thumbnail.png" width="260" alt="Sonnet 5.6 (next) new checkpoint, hanging raindrops each holding the bolt as it strikes the clock tower"> | Claude Code (T3 Code) | xhigh | 2 h 5 min | [html](generations/sonnet-5.6-next-new-checkpoint/the-strike.html) · [notes](generations/sonnet-5.6-next-new-checkpoint/NOTES.md) |
 
-**Generation time** is the wall-clock time from the prompt to the agent's final reply, minus the time the build sat waiting in the shared GPU queue with none of its own jobs running.
+**Generation time** is the time the agent spent working: the wall-clock time from the prompt to its final reply, minus every stretch in which it was only waiting on the GPU, either for a turn in the shared GPU queue or for its own renders to finish.
 
 ### Sonnet 5.6 (next) new checkpoint
 
@@ -48,8 +48,10 @@ Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty ou
 All 13 stills are in [`stills/`](generations/sonnet-5.6-next-new-checkpoint/stills/).
 
 **Time and cost.**
-- The generation time is 9 h 31 min. Most of it was rendering: the build ran 145 GPU jobs totalling 7 h 6 min. Each frame is drawn at 2880×1620 with four sub-frames, and up to 40 rays per pixel are traced through each near raindrop.
-- The wall-clock time was 13 h 34 min, of which 4 h 3 min was spent waiting for turns in a GPU queue shared by up to eight builds on one RTX 5090.
+- The generation time is 2 h 5 min.
+- The wall-clock time was 13 h 34 min. For 11 h 29 min of it, the agent was only waiting on the GPU:
+  - **The queue.** It waited for turns in a GPU queue shared by up to eight builds on one RTX 5090.
+  - **Its own renders.** The build ran 145 GPU jobs totalling 7 h 6 min. Each frame is drawn at 2880×1620 with four sub-frames, and up to 40 rays per pixel are traced through each near raindrop.
 - The session used 146,876,801 tokens (948,376 output), about $33.91 at Sonnet 5.5 list prices.
 - The agent worked alone and received no follow-up messages.
 - See [`generation.json`](generations/sonnet-5.6-next-new-checkpoint/generation.json) for the timeline, the task message and how the time was measured.

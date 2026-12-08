@@ -11,7 +11,7 @@ no words on screen.
 | Machine | NVIDIA GeForce RTX 5090 (ANGLE, Direct3D 11), Edge, Windows 11 |
 | Build time | about 13 h 28 min of wall-clock time on 2026-12-07, much of it waiting in the shared GPU queue |
 
-> *Added by the coordinating session:* without the time this build sat waiting in the shared GPU queue with none of its own jobs running, the generation time is **9 h 31 min** (13 h 34 min wall clock from the task message to the final reply, minus 4 h 3 min of queue waits). See [`generation.json`](generation.json).
+> *Added by the coordinating session:* not counting the time the agent was only waiting on the GPU, for a turn in the shared GPU queue or for its own renders, the generation time is **2 h 5 min** (13 h 34 min wall clock from the task message to the final reply, minus 11 h 29 min of waiting on the GPU). See [`generation.json`](generation.json).
 
 ## What is in it
 - A town built entirely in code: cobbled street and square, a stone clock tower (hands at ten
