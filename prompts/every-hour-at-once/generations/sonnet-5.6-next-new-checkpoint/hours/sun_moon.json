@@ -1,0 +1,3180 @@
+{
+ "site": {
+  "name": "Hong Kong",
+  "lat": 22.3,
+  "lon": 114.17,
+  "tz": 8
+ },
+ "date": "2026-09-22 05:00 to 2026-09-23 05:00, Hong Kong time (UTC+8)",
+ "sampled_at": "each wedge is lit for hh:15",
+ "angles": "degrees; azimuth clockwise from true north; altitude is apparent (refraction included, Moon topocentric)",
+ "frames": "inside every wedge, radially outward is north and the clockwise tangent is east, so each wedge casts its own correct shadows",
+ "colours": "linear = scene-referred linear RGB in the renderer's exposed units; preview = that value through a simple tone curve, for reading only",
+ "method": "Sun and Moon from the algorithms in J. Meeus, Astronomical Algorithms (2nd ed.), chapters 25, 47, 40, 48, implemented in src/ephemeris.js. Sky colours from a single-scattering atmosphere (src/atmosphere.js) plus twilight, airglow and city-glow terms (src/hours.js).",
+ "sources": [
+  "Hong Kong Observatory open data, sunrise/sunset (SRS): https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType=SRS&year=2026&month=9&day=22&rformat=json",
+  "Hong Kong Observatory open data, moonrise/moonset (MRS): https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType=MRS&year=2026&month=9&day=22&rformat=json (and day=23)",
+  "Hong Kong Observatory almanac 2026: https://www.hko.gov.hk/en/gts/astron2026/almanac2026_index.htm",
+  "Moon phases, September 2026 (full moon 26 Sep): https://www.moongiant.com/moonphases/september/2026/ and https://www.almanac.com/tool/2026-moon-phase-calendar"
+ ],
+ "check_against_observatory": {
+  "2026-09-22": {
+   "observatory": {
+    "sunrise": "06:12",
+    "sun_transit": "12:16",
+    "sunset": "18:20",
+    "moonrise": "15:35",
+    "moonset": "01:54"
+   },
+   "this_model": {
+    "sun": {
+     "rise": "06:12",
+     "set": "18:21"
+    },
+    "moon": {
+     "set": "01:54",
+     "rise": "15:35"
+    }
+   }
+  },
+  "2026-09-23": {
+   "observatory": {
+    "sunrise": "06:12",
+    "sunset": "18:19",
+    "moonrise": "16:12",
+    "moonset": "02:49"
+   },
+   "this_model": {
+    "sun": {
+     "rise": "06:13",
+     "set": "18:20"
+    },
+    "moon": {
+     "set": "02:50",
+     "rise": "16:12"
+    }
+   }
+  }
+ },
+ "hours": [
+  {
+   "wedge": 0,
+   "clockwise_angle_deg": 0,
+   "local_time": "05:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    6,
+    9.75
+   ],
+   "sun": {
+    "azimuth": 83.65,
+    "altitude": -13.97,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 260.02,
+    "altitude": -43.5,
+    "illuminated": 0.774,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "none (city glow only)",
+    "colour": {
+     "linear": [
+      0,
+      0,
+      0
+     ],
+     "preview": "#000000"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0077,
+      0.0171,
+      0.054
+     ],
+     "preview": "#152340"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.1109,
+      0.0864,
+      0.1417
+     ],
+     "preview": "#595063"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0684,
+      0.0694,
+      0.1253
+     ],
+     "preview": "#48485e"
+    },
+    "haze": {
+     "linear": [
+      0.0716,
+      0.0659,
+      0.1159
+     ],
+     "preview": "#49465b"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.16,
+      0.17,
+      0.36
+     ],
+     "preview": "#686a8d"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.035,
+      0.04,
+      0.11
+     ],
+     "preview": "#343759"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.0595,
+      0.0883,
+      0.1922
+     ],
+     "preview": "#435070"
+    },
+    "from_sides": {
+     "linear": [
+      0.0875,
+      0.0917,
+      0.1609
+     ],
+     "preview": "#505268"
+    },
+    "from_below": {
+     "linear": [
+      0.0793,
+      0.0527,
+      0.0386
+     ],
+     "preview": "#4d3f36"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.55,
+    "cirrus": 0.45,
+    "stars": 0.52
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.12,
+    "shopfronts": 0.18,
+    "office_windows": 0.09,
+    "home_windows": 0.14
+   }
+  },
+  {
+   "wedge": 1,
+   "clockwise_angle_deg": 15,
+   "local_time": "06:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    9.75,
+    13.5
+   ],
+   "sun": {
+    "azimuth": 89.49,
+    "altitude": 0.37,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.1295,
+      0.0019
+     ],
+     "preview": "#bc5f06"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.1068,
+     0.0138,
+     0.0002
+    ]
+   },
+   "moon": {
+    "azimuth": 263.54,
+    "altitude": -56.61,
+    "illuminated": 0.777,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      3.388,
+      1.5585,
+      0.6776
+     ],
+     "preview": "#e4cdaa"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0816,
+      0.1098,
+      0.2316
+     ],
+     "preview": "#4e5978"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      4.7168,
+      1.4205,
+      0.6075
+     ],
+     "preview": "#eac9a5"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.8559,
+      0.456,
+      0.4545
+     ],
+     "preview": "#b59898"
+    },
+    "haze": {
+     "linear": [
+      1.0284,
+      0.5585,
+      0.4685
+     ],
+     "preview": "#bda199"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.25,
+      0.56,
+      0.5
+     ],
+     "preview": "#c5a29c"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.2,
+      0.13,
+      0.26
+     ],
+     "preview": "#715f7d"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.1955,
+      0.2131,
+      0.3785
+     ],
+     "preview": "#70748f"
+    },
+    "from_sides": {
+     "linear": [
+      0.2596,
+      0.2296,
+      0.3459
+     ],
+     "preview": "#7d788b"
+    },
+    "from_below": {
+     "linear": [
+      0.0355,
+      0.032,
+      0.0418
+     ],
+     "preview": "#343138"
+    }
+   },
+   "exposure": 48.3,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 1,
+    "cirrus": 0.75,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0.25,
+    "neon": 0,
+    "shopfronts": 0.35,
+    "office_windows": 0.15,
+    "home_windows": 0.3
+   }
+  },
+  {
+   "wedge": 2,
+   "clockwise_angle_deg": 30,
+   "local_time": "07:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    13.5,
+    17.25
+   ],
+   "sun": {
+    "azimuth": 95.3,
+    "altitude": 13.8,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.721,
+      0.4227
+     ],
+     "preview": "#bcad94"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.7607,
+     0.5484,
+     0.3216
+    ]
+   },
+   "moon": {
+    "azimuth": 267.32,
+    "altitude": -69.8,
+    "illuminated": 0.781,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      4.8215,
+      3.4763,
+      2.0382
+     ],
+     "preview": "#ebe4d6"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0658,
+      0.127,
+      0.2555
+     ],
+     "preview": "#465e7d"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      3.1798,
+      2.6918,
+      1.791
+     ],
+     "preview": "#e2ded2"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      1.0443,
+      1.2906,
+      1.1325
+     ],
+     "preview": "#bdc6c1"
+    },
+    "haze": {
+     "linear": [
+      0.9318,
+      1.0577,
+      0.9395
+     ],
+     "preview": "#b9beb9"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.25,
+      0.82,
+      0.62
+     ],
+     "preview": "#c5b3a6"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.33,
+      0.29,
+      0.42
+     ],
+     "preview": "#888294"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.2744,
+      0.4603,
+      0.8264
+     ],
+     "preview": "#8098b3"
+    },
+    "from_sides": {
+     "linear": [
+      0.3261,
+      0.4772,
+      0.7247
+     ],
+     "preview": "#889aad"
+    },
+    "from_below": {
+     "linear": [
+      0.2573,
+      0.1898,
+      0.1303
+     ],
+     "preview": "#7d6f5f"
+    }
+   },
+   "exposure": 17.61,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.85,
+    "cirrus": 0.5,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 0.8,
+    "office_windows": 0.3,
+    "home_windows": 0.28
+   }
+  },
+  {
+   "wedge": 3,
+   "clockwise_angle_deg": 45,
+   "local_time": "08:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    17.25,
+    21
+   ],
+   "sun": {
+    "azimuth": 101.82,
+    "altitude": 27.48,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.8413,
+      0.6369
+     ],
+     "preview": "#bcb4a8"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.8662,
+     0.7287,
+     0.5517
+    ]
+   },
+   "moon": {
+    "azimuth": 274.31,
+    "altitude": -83.01,
+    "illuminated": 0.784,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      3.9489,
+      3.3223,
+      2.515
+     ],
+     "preview": "#e7e3dc"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0549,
+      0.1112,
+      0.2326
+     ],
+     "preview": "#405978"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      1.1704,
+      1.3448,
+      1.2267
+     ],
+     "preview": "#c2c7c4"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.7475,
+      1.0159,
+      1.0246
+     ],
+     "preview": "#afbcbd"
+    },
+    "haze": {
+     "linear": [
+      0.5935,
+      0.7826,
+      0.8124
+     ],
+     "preview": "#a4b1b3"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.12,
+      0.98,
+      0.86
+     ],
+     "preview": "#c0bbb5"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.4,
+      0.45,
+      0.6
+     ],
+     "preview": "#9297a5"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.2636,
+      0.4669,
+      0.8837
+     ],
+     "preview": "#7e99b6"
+    },
+    "from_sides": {
+     "linear": [
+      0.2711,
+      0.4407,
+      0.7312
+     ],
+     "preview": "#7f96ae"
+    },
+    "from_below": {
+     "linear": [
+      0.4132,
+      0.3281,
+      0.2328
+     ],
+     "preview": "#938878"
+    }
+   },
+   "exposure": 12.66,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.55,
+    "cirrus": 0.3,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.62,
+    "home_windows": 0.14
+   }
+  },
+  {
+   "wedge": 4,
+   "clockwise_angle_deg": 60,
+   "local_time": "09:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    21,
+    24.75
+   ],
+   "sun": {
+    "azimuth": 110.16,
+    "altitude": 40.8,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.8847,
+      0.7266
+     ],
+     "preview": "#bcb6ae"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.9032,
+     0.7991,
+     0.6563
+    ]
+   },
+   "moon": {
+    "azimuth": 83.54,
+    "altitude": -83.64,
+    "illuminated": 0.787,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      3.4904,
+      3.0879,
+      2.5361
+     ],
+     "preview": "#e4e1dc"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0545,
+      0.111,
+      0.2345
+     ],
+     "preview": "#405979"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.7163,
+      0.9368,
+      0.9578
+     ],
+     "preview": "#adb9ba"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.5855,
+      0.8209,
+      0.8732
+     ],
+     "preview": "#a4b3b6"
+    },
+    "haze": {
+     "linear": [
+      0.46,
+      0.6392,
+      0.7037
+     ],
+     "preview": "#98a8ac"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.05,
+      1.03,
+      1
+     ],
+     "preview": "#bebdbc"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.42,
+      0.52,
+      0.72
+     ],
+     "preview": "#949ead"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.2298,
+      0.4167,
+      0.8094
+     ],
+     "preview": "#7894b2"
+    },
+    "from_sides": {
+     "linear": [
+      0.2196,
+      0.3744,
+      0.6491
+     ],
+     "preview": "#768ea8"
+    },
+    "from_below": {
+     "linear": [
+      0.5074,
+      0.4147,
+      0.3024
+     ],
+     "preview": "#9d9384"
+    }
+   },
+   "exposure": 10.73,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.3,
+    "cirrus": 0.2,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.75,
+    "home_windows": 0.07
+   }
+  },
+  {
+   "wedge": 5,
+   "clockwise_angle_deg": 75,
+   "local_time": "10:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    24.75,
+    28.5
+   ],
+   "sun": {
+    "azimuth": 122.54,
+    "altitude": 53.26,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.9048,
+      0.7705
+     ],
+     "preview": "#bcb7b0"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.9203,
+     0.8326,
+     0.7091
+    ]
+   },
+   "moon": {
+    "azimuth": 91.07,
+    "altitude": -70.4,
+    "illuminated": 0.791,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      3.1067,
+      2.8109,
+      2.3938
+     ],
+     "preview": "#e1dfdb"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0566,
+      0.1128,
+      0.2362
+     ],
+     "preview": "#415a79"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.52,
+      0.7152,
+      0.7661
+     ],
+     "preview": "#9eadb0"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.4637,
+      0.6586,
+      0.7188
+     ],
+     "preview": "#99a9ad"
+    },
+    "haze": {
+     "linear": [
+      0.3741,
+      0.5311,
+      0.6007
+     ],
+     "preview": "#8e9fa5"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.06,
+      1.06,
+      1.05
+     ],
+     "preview": "#bebebe"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.44,
+      0.55,
+      0.76
+     ],
+     "preview": "#96a1b0"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.2029,
+      0.3731,
+      0.7363
+     ],
+     "preview": "#728eae"
+    },
+    "from_sides": {
+     "linear": [
+      0.1839,
+      0.3218,
+      0.5726
+     ],
+     "preview": "#6e87a3"
+    },
+    "from_below": {
+     "linear": [
+      0.549,
+      0.4548,
+      0.3367
+     ],
+     "preview": "#a19889"
+    }
+   },
+   "exposure": 9.38,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.18,
+    "cirrus": 0.15,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.72,
+    "home_windows": 0.06
+   }
+  },
+  {
+   "wedge": 6,
+   "clockwise_angle_deg": 90,
+   "local_time": "11:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    28.5,
+    32.25
+   ],
+   "sun": {
+    "azimuth": 143.81,
+    "altitude": 63.47,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.9142,
+      0.7917
+     ],
+     "preview": "#bcb8b1"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.9283,
+     0.8487,
+     0.7349
+    ]
+   },
+   "moon": {
+    "azimuth": 94.85,
+    "altitude": -57.15,
+    "illuminated": 0.794,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      2.9157,
+      2.6657,
+      2.3084
+     ],
+     "preview": "#e0deda"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0644,
+      0.1207,
+      0.2452
+     ],
+     "preview": "#465c7b"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.43,
+      0.6033,
+      0.6598
+     ],
+     "preview": "#95a5a9"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.3985,
+      0.5688,
+      0.6287
+     ],
+     "preview": "#91a2a7"
+    },
+    "haze": {
+     "linear": [
+      0.3308,
+      0.4739,
+      0.5428
+     ],
+     "preview": "#899aa0"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.1,
+      1.1,
+      1.09
+     ],
+     "preview": "#bfbfbf"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.46,
+      0.56,
+      0.77
+     ],
+     "preview": "#98a2b0"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.1892,
+      0.351,
+      0.6991
+     ],
+     "preview": "#6f8bac"
+    },
+    "from_sides": {
+     "linear": [
+      0.1658,
+      0.2944,
+      0.5316
+     ],
+     "preview": "#69839f"
+    },
+    "from_below": {
+     "linear": [
+      0.573,
+      0.4778,
+      0.3563
+     ],
+     "preview": "#a39a8c"
+    }
+   },
+   "exposure": 8.73,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.12,
+    "cirrus": 0.12,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.72,
+    "home_windows": 0.05
+   }
+  },
+  {
+   "wedge": 7,
+   "clockwise_angle_deg": 105,
+   "local_time": "12:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    32.25,
+    36
+   ],
+   "sun": {
+    "azimuth": 179.23,
+    "altitude": 68.03,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.9171,
+      0.7982
+     ],
+     "preview": "#bcb8b2"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.9307,
+     0.8535,
+     0.7429
+    ]
+   },
+   "moon": {
+    "azimuth": 98.3,
+    "altitude": -43.94,
+    "illuminated": 0.797,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      2.8052,
+      2.5727,
+      2.2392
+     ],
+     "preview": "#dfddd9"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0705,
+      0.1256,
+      0.248
+     ],
+     "preview": "#495e7b"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.3947,
+      0.5568,
+      0.6128
+     ],
+     "preview": "#91a1a6"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.3709,
+      0.5299,
+      0.588
+     ],
+     "preview": "#8e9fa4"
+    },
+    "haze": {
+     "linear": [
+      0.3114,
+      0.4473,
+      0.5143
+     ],
+     "preview": "#86979e"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.16,
+      1.15,
+      1.12
+     ],
+     "preview": "#c2c1c0"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.48,
+      0.58,
+      0.78
+     ],
+     "preview": "#9aa3b1"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.1815,
+      0.3377,
+      0.6749
+     ],
+     "preview": "#6d8aaa"
+    },
+    "from_sides": {
+     "linear": [
+      0.1572,
+      0.2804,
+      0.509
+     ],
+     "preview": "#67819d"
+    },
+    "from_below": {
+     "linear": [
+      0.5707,
+      0.4768,
+      0.3564
+     ],
+     "preview": "#a29a8c"
+    }
+   },
+   "exposure": 8.37,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.1,
+    "cirrus": 0.12,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.6,
+    "home_windows": 0.06
+   }
+  },
+  {
+   "wedge": 8,
+   "clockwise_angle_deg": 120,
+   "local_time": "13:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    36,
+    39.75
+   ],
+   "sun": {
+    "azimuth": 215.05,
+    "altitude": 63.76,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.9144,
+      0.7922
+     ],
+     "preview": "#bcb8b1"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.9284,
+     0.849,
+     0.7355
+    ]
+   },
+   "moon": {
+    "azimuth": 101.87,
+    "altitude": -30.8,
+    "illuminated": 0.8,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      2.9122,
+      2.6631,
+      2.307
+     ],
+     "preview": "#e0deda"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0648,
+      0.1211,
+      0.2456
+     ],
+     "preview": "#465c7b"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.4282,
+      0.601,
+      0.6575
+     ],
+     "preview": "#95a5a9"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.3972,
+      0.5669,
+      0.6268
+     ],
+     "preview": "#91a2a7"
+    },
+    "haze": {
+     "linear": [
+      0.3299,
+      0.4727,
+      0.5416
+     ],
+     "preview": "#889aa0"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.12,
+      1.1,
+      1.06
+     ],
+     "preview": "#c0bfbe"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.46,
+      0.55,
+      0.74
+     ],
+     "preview": "#98a1ae"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.189,
+      0.3506,
+      0.6984
+     ],
+     "preview": "#6f8bac"
+    },
+    "from_sides": {
+     "linear": [
+      0.1654,
+      0.2939,
+      0.5308
+     ],
+     "preview": "#69839f"
+    },
+    "from_below": {
+     "linear": [
+      0.5737,
+      0.4784,
+      0.3568
+     ],
+     "preview": "#a39a8c"
+    }
+   },
+   "exposure": 8.71,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.1,
+    "cirrus": 0.15,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.72,
+    "home_windows": 0.05
+   }
+  },
+  {
+   "wedge": 9,
+   "clockwise_angle_deg": 135,
+   "local_time": "14:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    39.75,
+    43.5
+   ],
+   "sun": {
+    "azimuth": 236.76,
+    "altitude": 53.66,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.9053,
+      0.7716
+     ],
+     "preview": "#bcb7b0"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.9207,
+     0.8334,
+     0.7104
+    ]
+   },
+   "moon": {
+    "azimuth": 105.83,
+    "altitude": -17.79,
+    "illuminated": 0.804,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      3.1311,
+      2.8345,
+      2.4159
+     ],
+     "preview": "#e2dfdb"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0574,
+      0.1142,
+      0.239
+     ],
+     "preview": "#425a7a"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.5211,
+      0.7175,
+      0.7694
+     ],
+     "preview": "#9eadb0"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.4656,
+      0.6615,
+      0.7224
+     ],
+     "preview": "#99a9ad"
+    },
+    "haze": {
+     "linear": [
+      0.376,
+      0.5341,
+      0.6045
+     ],
+     "preview": "#8f9fa5"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.08,
+      1.03,
+      0.96
+     ],
+     "preview": "#bfbdba"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.43,
+      0.5,
+      0.68
+     ],
+     "preview": "#959cab"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.2044,
+      0.3761,
+      0.7425
+     ],
+     "preview": "#728faf"
+    },
+    "from_sides": {
+     "linear": [
+      0.185,
+      0.324,
+      0.5768
+     ],
+     "preview": "#6e88a3"
+    },
+    "from_below": {
+     "linear": [
+      0.5562,
+      0.4609,
+      0.3413
+     ],
+     "preview": "#a1988a"
+    }
+   },
+   "exposure": 9.45,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0,
+    "haze": 0.12,
+    "cirrus": 0.2,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.74,
+    "home_windows": 0.05
+   }
+  },
+  {
+   "wedge": 10,
+   "clockwise_angle_deg": 150,
+   "local_time": "15:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    43.5,
+    47.25
+   ],
+   "sun": {
+    "azimuth": 249.35,
+    "altitude": 41.26,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.8857,
+      0.7287
+     ],
+     "preview": "#bcb6ae"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.9041,
+     0.8007,
+     0.6588
+    ]
+   },
+   "moon": {
+    "azimuth": 110.42,
+    "altitude": -4.99,
+    "illuminated": 0.807,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      0.5107,
+      0.4523,
+      0.3722
+     ],
+     "preview": "#9d978e"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.234,
+      0.2594,
+      0.3096
+     ],
+     "preview": "#797d85"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.7137,
+      0.7876,
+      0.8591
+     ],
+     "preview": "#adb1b5"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.6092,
+      0.6808,
+      0.7491
+     ],
+     "preview": "#a5abaf"
+    },
+    "haze": {
+     "linear": [
+      0.5401,
+      0.5999,
+      0.6652
+     ],
+     "preview": "#a0a5aa"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.62,
+      0.66,
+      0.74
+     ],
+     "preview": "#a6a9ae"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.2,
+      0.24,
+      0.34
+     ],
+     "preview": "#717a8a"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.6709,
+      0.746,
+      0.9308
+     ],
+     "preview": "#aaafb8"
+    },
+    "from_sides": {
+     "linear": [
+      0.5028,
+      0.5607,
+      0.6944
+     ],
+     "preview": "#9ca2ab"
+    },
+    "from_below": {
+     "linear": [
+      0.1378,
+      0.1209,
+      0.0987
+     ],
+     "preview": "#625c55"
+    }
+   },
+   "exposure": 9.81,
+   "weather": {
+    "rain": 1,
+    "wet_ground": 1,
+    "haze": 0.35,
+    "cirrus": 0.8,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.8,
+    "home_windows": 0.14
+   }
+  },
+  {
+   "wedge": 11,
+   "clockwise_angle_deg": 165,
+   "local_time": "16:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    47.25,
+    51
+   ],
+   "sun": {
+    "azimuth": 257.77,
+    "altitude": 27.95,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.8435,
+      0.6413
+     ],
+     "preview": "#bcb4a8"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.8681,
+     0.7322,
+     0.5567
+    ]
+   },
+   "moon": {
+    "azimuth": 116,
+    "altitude": 7.56,
+    "illuminated": 0.81,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      4.1294,
+      3.4833,
+      2.6482
+     ],
+     "preview": "#e8e4dd"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0575,
+      0.1167,
+      0.2443
+     ],
+     "preview": "#425b7a"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      1.2021,
+      1.3906,
+      1.2763
+     ],
+     "preview": "#c3c9c5"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.7784,
+      1.0597,
+      1.0716
+     ],
+     "preview": "#b1bebe"
+    },
+    "haze": {
+     "linear": [
+      0.6171,
+      0.816,
+      0.8496
+     ],
+     "preview": "#a6b3b5"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.12,
+      0.96,
+      0.74
+     ],
+     "preview": "#c0baae"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.38,
+      0.4,
+      0.56
+     ],
+     "preview": "#8f92a2"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.2754,
+      0.4884,
+      0.9255
+     ],
+     "preview": "#809bb8"
+    },
+    "from_sides": {
+     "linear": [
+      0.2824,
+      0.4602,
+      0.7651
+     ],
+     "preview": "#8198b0"
+    },
+    "from_below": {
+     "linear": [
+      0.4384,
+      0.3486,
+      0.2477
+     ],
+     "preview": "#968b7b"
+    }
+   },
+   "exposure": 13.21,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.9,
+    "haze": 0.2,
+    "cirrus": 0.45,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.76,
+    "home_windows": 0.07
+   }
+  },
+  {
+   "wedge": 12,
+   "clockwise_angle_deg": 180,
+   "local_time": "17:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    51,
+    54.75
+   ],
+   "sun": {
+    "azimuth": 264.31,
+    "altitude": 14.26,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.7282,
+      0.4342
+     ],
+     "preview": "#bcae95"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.7671,
+     0.5587,
+     0.3331
+    ]
+   },
+   "moon": {
+    "azimuth": 123.08,
+    "altitude": 19.33,
+    "illuminated": 0.813,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      5.1963,
+      3.7841,
+      2.2563
+     ],
+     "preview": "#ece6d9"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0706,
+      0.1369,
+      0.276
+     ],
+     "preview": "#496180"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      3.306,
+      2.8392,
+      1.9212
+     ],
+     "preview": "#e3dfd4"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      1.1191,
+      1.3912,
+      1.2303
+     ],
+     "preview": "#c0c9c4"
+    },
+    "haze": {
+     "linear": [
+      0.9919,
+      1.1355,
+      1.0173
+     ],
+     "preview": "#bbc1bc"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.38,
+      0.86,
+      0.36
+     ],
+     "preview": "#c8b58d"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.34,
+      0.24,
+      0.34
+     ],
+     "preview": "#8a7a8a"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.3009,
+      0.5064,
+      0.9117
+     ],
+     "preview": "#849db8"
+    },
+    "from_sides": {
+     "linear": [
+      0.3547,
+      0.5218,
+      0.7959
+     ],
+     "preview": "#8c9eb2"
+    },
+    "from_below": {
+     "linear": [
+      0.2874,
+      0.2128,
+      0.1461
+     ],
+     "preview": "#827464"
+    }
+   },
+   "exposure": 18.82,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.35,
+    "haze": 0.22,
+    "cirrus": 0.45,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0,
+    "neon": 0,
+    "shopfronts": 1,
+    "office_windows": 0.8,
+    "home_windows": 0.12
+   }
+  },
+  {
+   "wedge": 13,
+   "clockwise_angle_deg": 195,
+   "local_time": "18:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    54.75,
+    58.5
+   ],
+   "sun": {
+    "azimuth": 270.11,
+    "altitude": 0.77,
+    "direct_colour": {
+     "linear": [
+      1,
+      0.1582,
+      0.0038
+     ],
+     "preview": "#bc670c"
+    },
+    "atmospheric_transmittance_rgb": [
+     0.1497,
+     0.0237,
+     0.0006
+    ]
+   },
+   "moon": {
+    "azimuth": 132.41,
+    "altitude": 30.14,
+    "illuminated": 0.817,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "sun",
+    "colour": {
+     "linear": [
+      5.8985,
+      2.7133,
+      1.1797
+     ],
+     "preview": "#eedec2"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0875,
+      0.1192,
+      0.2443
+     ],
+     "preview": "#505c7a"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      5.5939,
+      1.7614,
+      0.6541
+     ],
+     "preview": "#edd1a9"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      1.0123,
+      0.5538,
+      0.4755
+     ],
+     "preview": "#bca19a"
+    },
+    "haze": {
+     "linear": [
+      1.1706,
+      0.646,
+      0.4941
+     ],
+     "preview": "#c2a89c"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      1.4,
+      0.5,
+      0.22
+     ],
+     "preview": "#c99c76"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.26,
+      0.1,
+      0.27
+     ],
+     "preview": "#7d557f"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.2117,
+      0.235,
+      0.4043
+     ],
+     "preview": "#747992"
+    },
+    "from_sides": {
+     "linear": [
+      0.2863,
+      0.2563,
+      0.3702
+     ],
+     "preview": "#827d8e"
+    },
+    "from_below": {
+     "linear": [
+      0.0478,
+      0.039,
+      0.046
+     ],
+     "preview": "#3c373b"
+    }
+   },
+   "exposure": 48.3,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.15,
+    "haze": 0.3,
+    "cirrus": 0.65,
+    "stars": 0
+   },
+   "lights_on": {
+    "street_lamps": 0.75,
+    "neon": 0.12,
+    "shopfronts": 1,
+    "office_windows": 0.82,
+    "home_windows": 0.33
+   }
+  },
+  {
+   "wedge": 14,
+   "clockwise_angle_deg": 210,
+   "local_time": "19:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    58.5,
+    62.25
+   ],
+   "sun": {
+    "azimuth": 275.9,
+    "altitude": -13.53,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 145.03,
+    "altitude": 39.26,
+    "illuminated": 0.82,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1226,
+      0.1716,
+      0.2943
+     ],
+     "preview": "#5d6b83"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0086,
+      0.0194,
+      0.0614
+     ],
+     "preview": "#172644"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.1235,
+      0.0999,
+      0.164
+     ],
+     "preview": "#5d5569"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0741,
+      0.0796,
+      0.1444
+     ],
+     "preview": "#4a4d64"
+    },
+    "haze": {
+     "linear": [
+      0.078,
+      0.075,
+      0.1328
+     ],
+     "preview": "#4c4b60"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.44,
+      0.24,
+      0.68
+     ],
+     "preview": "#967aab"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.08,
+      0.06,
+      0.22
+     ],
+     "preview": "#4d4376"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.081,
+      0.109,
+      0.224
+     ],
+     "preview": "#4d5877"
+    },
+    "from_sides": {
+     "linear": [
+      0.1456,
+      0.1327,
+      0.2006
+     ],
+     "preview": "#646072"
+    },
+    "from_below": {
+     "linear": [
+      0.1328,
+      0.0872,
+      0.0622
+     ],
+     "preview": "#605044"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.15,
+    "haze": 0.22,
+    "cirrus": 0.5,
+    "stars": 0.46
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.75,
+    "shopfronts": 1,
+    "office_windows": 0.6,
+    "home_windows": 0.56
+   }
+  },
+  {
+   "wedge": 15,
+   "clockwise_angle_deg": 225,
+   "local_time": "20:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    62.25,
+    66
+   ],
+   "sun": {
+    "azimuth": 282.43,
+    "altitude": -27.24,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 161.76,
+    "altitude": 45.55,
+    "illuminated": 0.823,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1234,
+      0.1728,
+      0.2962
+     ],
+     "preview": "#5d6b83"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0038,
+      0.0073,
+      0.0205
+     ],
+     "preview": "#0c1527"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0541,
+      0.045,
+      0.0616
+     ],
+     "preview": "#403b44"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0536,
+      0.0444,
+      0.0609
+     ],
+     "preview": "#403a44"
+    },
+    "haze": {
+     "linear": [
+      0.0463,
+      0.0383,
+      0.0532
+     ],
+     "preview": "#3b363f"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.13,
+      0.15,
+      0.44
+     ],
+     "preview": "#5f6596"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.025,
+      0.035,
+      0.13
+     ],
+     "preview": "#2b345f"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.071,
+      0.0907,
+      0.1687
+     ],
+     "preview": "#49516a"
+    },
+    "from_sides": {
+     "linear": [
+      0.1341,
+      0.1148,
+      0.151
+     ],
+     "preview": "#605a65"
+    },
+    "from_below": {
+     "linear": [
+      0.1313,
+      0.0847,
+      0.0561
+     ],
+     "preview": "#604f41"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.2,
+    "haze": 0.16,
+    "cirrus": 0.3,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 1,
+    "shopfronts": 1,
+    "office_windows": 0.74,
+    "home_windows": 0.68
+   }
+  },
+  {
+   "wedge": 16,
+   "clockwise_angle_deg": 240,
+   "local_time": "21:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    66,
+    69.75
+   ],
+   "sun": {
+    "azimuth": 290.81,
+    "altitude": -40.55,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 181.76,
+    "altitude": 47.71,
+    "illuminated": 0.826,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1239,
+      0.1735,
+      0.2974
+     ],
+     "preview": "#5d6b84"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0038,
+      0.0074,
+      0.0205
+     ],
+     "preview": "#0c1527"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.054,
+      0.0449,
+      0.0615
+     ],
+     "preview": "#403a44"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0535,
+      0.0443,
+      0.0608
+     ],
+     "preview": "#403a44"
+    },
+    "haze": {
+     "linear": [
+      0.0463,
+      0.0383,
+      0.0532
+     ],
+     "preview": "#3b363f"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.075,
+      0.11,
+      0.3
+     ],
+     "preview": "#4b5984"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.014,
+      0.022,
+      0.08
+     ],
+     "preview": "#1f284d"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.0711,
+      0.0907,
+      0.1687
+     ],
+     "preview": "#49516a"
+    },
+    "from_sides": {
+     "linear": [
+      0.1341,
+      0.1148,
+      0.1511
+     ],
+     "preview": "#605a65"
+    },
+    "from_below": {
+     "linear": [
+      0.1313,
+      0.0847,
+      0.0561
+     ],
+     "preview": "#604f41"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.4,
+    "haze": 0.14,
+    "cirrus": 0.25,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 1,
+    "shopfronts": 1,
+    "office_windows": 0.6,
+    "home_windows": 0.7
+   }
+  },
+  {
+   "wedge": 17,
+   "clockwise_angle_deg": 255,
+   "local_time": "22:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    69.75,
+    73.5
+   ],
+   "sun": {
+    "azimuth": 303.25,
+    "altitude": -52.95,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 201.58,
+    "altitude": 45.11,
+    "illuminated": 0.829,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1244,
+      0.1741,
+      0.2985
+     ],
+     "preview": "#5d6b84"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0038,
+      0.0073,
+      0.0205
+     ],
+     "preview": "#0c1527"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0542,
+      0.0451,
+      0.0617
+     ],
+     "preview": "#403b44"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0536,
+      0.0444,
+      0.061
+     ],
+     "preview": "#403a44"
+    },
+    "haze": {
+     "linear": [
+      0.0463,
+      0.0384,
+      0.0532
+     ],
+     "preview": "#3b3640"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.06,
+      0.09,
+      0.24
+     ],
+     "preview": "#43517a"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.011,
+      0.018,
+      0.062
+     ],
+     "preview": "#1b2444"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.0711,
+      0.0907,
+      0.1687
+     ],
+     "preview": "#49516a"
+    },
+    "from_sides": {
+     "linear": [
+      0.1341,
+      0.1149,
+      0.1511
+     ],
+     "preview": "#605a65"
+    },
+    "from_below": {
+     "linear": [
+      0.1313,
+      0.0847,
+      0.0561
+     ],
+     "preview": "#604f41"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.75,
+    "haze": 0.14,
+    "cirrus": 0.2,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 1,
+    "shopfronts": 0.95,
+    "office_windows": 0.46,
+    "home_windows": 0.64
+   }
+  },
+  {
+   "wedge": 18,
+   "clockwise_angle_deg": 270,
+   "local_time": "23:15",
+   "date": "2026-09-22",
+   "film_seconds": [
+    73.5,
+    77.25
+   ],
+   "sun": {
+    "azimuth": 324.48,
+    "altitude": -63.08,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 217.98,
+    "altitude": 38.48,
+    "illuminated": 0.832,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1248,
+      0.1748,
+      0.2996
+     ],
+     "preview": "#5e6c84"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0038,
+      0.0073,
+      0.0203
+     ],
+     "preview": "#0c1427"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0546,
+      0.0457,
+      0.0621
+     ],
+     "preview": "#403b44"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0538,
+      0.0447,
+      0.0612
+     ],
+     "preview": "#403a44"
+    },
+    "haze": {
+     "linear": [
+      0.0464,
+      0.0385,
+      0.0533
+     ],
+     "preview": "#3b3640"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.05,
+      0.075,
+      0.2
+     ],
+     "preview": "#3e4b71"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.009,
+      0.015,
+      0.05
+     ],
+     "preview": "#18203e"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.0698,
+      0.0896,
+      0.1673
+     ],
+     "preview": "#48516a"
+    },
+    "from_sides": {
+     "linear": [
+      0.1307,
+      0.1126,
+      0.1492
+     ],
+     "preview": "#5f5a65"
+    },
+    "from_below": {
+     "linear": [
+      0.1281,
+      0.0826,
+      0.0548
+     ],
+     "preview": "#5f4e40"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.45,
+    "haze": 0.16,
+    "cirrus": 0.2,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.95,
+    "shopfronts": 0.72,
+    "office_windows": 0.33,
+    "home_windows": 0.5
+   }
+  },
+  {
+   "wedge": 19,
+   "clockwise_angle_deg": 285,
+   "local_time": "00:15",
+   "date": "2026-09-23",
+   "film_seconds": [
+    77.25,
+    81
+   ],
+   "sun": {
+    "azimuth": 359.36,
+    "altitude": -67.57,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 230.35,
+    "altitude": 29.13,
+    "illuminated": 0.835,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1253,
+      0.1754,
+      0.3007
+     ],
+     "preview": "#5e6c84"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0038,
+      0.0072,
+      0.02
+     ],
+     "preview": "#0c1426"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0557,
+      0.0467,
+      0.0627
+     ],
+     "preview": "#413c45"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.054,
+      0.0449,
+      0.0612
+     ],
+     "preview": "#403a44"
+    },
+    "haze": {
+     "linear": [
+      0.0466,
+      0.0386,
+      0.0532
+     ],
+     "preview": "#3c3640"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.04,
+      0.062,
+      0.165
+     ],
+     "preview": "#374469"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.008,
+      0.012,
+      0.04
+     ],
+     "preview": "#161c37"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.0674,
+      0.0875,
+      0.1645
+     ],
+     "preview": "#475069"
+    },
+    "from_sides": {
+     "linear": [
+      0.1239,
+      0.1081,
+      0.1455
+     ],
+     "preview": "#5d5864"
+    },
+    "from_below": {
+     "linear": [
+      0.1216,
+      0.0784,
+      0.052
+     ],
+     "preview": "#5d4c3f"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.25,
+    "haze": 0.18,
+    "cirrus": 0.2,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.85,
+    "shopfronts": 0.4,
+    "office_windows": 0.22,
+    "home_windows": 0.33
+   }
+  },
+  {
+   "wedge": 20,
+   "clockwise_angle_deg": 300,
+   "local_time": "01:15",
+   "date": "2026-09-23",
+   "film_seconds": [
+    81,
+    84.75
+   ],
+   "sun": {
+    "azimuth": 34.64,
+    "altitude": -63.37,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 239.58,
+    "altitude": 18.17,
+    "illuminated": 0.838,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1257,
+      0.176,
+      0.3018
+     ],
+     "preview": "#5e6c84"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0037,
+      0.0071,
+      0.0197
+     ],
+     "preview": "#0c1426"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0589,
+      0.0492,
+      0.0635
+     ],
+     "preview": "#433d45"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0541,
+      0.0448,
+      0.0602
+     ],
+     "preview": "#403a43"
+    },
+    "haze": {
+     "linear": [
+      0.0469,
+      0.0387,
+      0.0526
+     ],
+     "preview": "#3c363f"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.032,
+      0.046,
+      0.12
+     ],
+     "preview": "#313b5c"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.006,
+      0.009,
+      0.028
+     ],
+     "preview": "#12182e"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.1002,
+      0.1332,
+      0.2543
+     ],
+     "preview": "#55607c"
+    },
+    "from_sides": {
+     "linear": [
+      0.1764,
+      0.1582,
+      0.2206
+     ],
+     "preview": "#6c6776"
+    },
+    "from_below": {
+     "linear": [
+      0.1346,
+      0.0869,
+      0.0577
+     ],
+     "preview": "#615042"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.15,
+    "haze": 0.2,
+    "cirrus": 0.2,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.65,
+    "shopfronts": 0.22,
+    "office_windows": 0.12,
+    "home_windows": 0.18
+   }
+  },
+  {
+   "wedge": 21,
+   "clockwise_angle_deg": 315,
+   "local_time": "02:15",
+   "date": "2026-09-23",
+   "film_seconds": [
+    84.75,
+    88.5
+   ],
+   "sun": {
+    "azimuth": 56.31,
+    "altitude": -53.37,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 246.7,
+    "altitude": 6.3,
+    "illuminated": 0.841,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "moon",
+    "colour": {
+     "linear": [
+      0.1144,
+      0.1601,
+      0.2745
+     ],
+     "preview": "#5a6880"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0037,
+      0.0068,
+      0.0189
+     ],
+     "preview": "#0c1425"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0633,
+      0.0487,
+      0.0581
+     ],
+     "preview": "#453d42"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.053,
+      0.0419,
+      0.0552
+     ],
+     "preview": "#3f3841"
+    },
+    "haze": {
+     "linear": [
+      0.0464,
+      0.0367,
+      0.0489
+     ],
+     "preview": "#3b353d"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.022,
+      0.032,
+      0.082
+     ],
+     "preview": "#28314e"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.004,
+      0.006,
+      0.019
+     ],
+     "preview": "#0d1225"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.1466,
+      0.2015,
+      0.392
+     ],
+     "preview": "#647291"
+    },
+    "from_sides": {
+     "linear": [
+      0.2418,
+      0.2259,
+      0.3302
+     ],
+     "preview": "#7a7789"
+    },
+    "from_below": {
+     "linear": [
+      0.1513,
+      0.0978,
+      0.0648
+     ],
+     "preview": "#655446"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.1,
+    "haze": 0.22,
+    "cirrus": 0.15,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.4,
+    "shopfronts": 0.12,
+    "office_windows": 0.07,
+    "home_windows": 0.09
+   }
+  },
+  {
+   "wedge": 22,
+   "clockwise_angle_deg": 330,
+   "local_time": "03:15",
+   "date": "2026-09-23",
+   "film_seconds": [
+    88.5,
+    92.25
+   ],
+   "sun": {
+    "azimuth": 68.97,
+    "altitude": -41.02,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 252.49,
+    "altitude": -6.37,
+    "illuminated": 0.844,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "none (city glow only)",
+    "colour": {
+     "linear": [
+      0,
+      0,
+      0
+     ],
+     "preview": "#000000"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0035,
+      0.0065,
+      0.018
+     ],
+     "preview": "#0b1324"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0505,
+      0.0387,
+      0.0523
+     ],
+     "preview": "#3e363f"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0505,
+      0.0387,
+      0.0523
+     ],
+     "preview": "#3e363f"
+    },
+    "haze": {
+     "linear": [
+      0.0438,
+      0.0338,
+      0.0462
+     ],
+     "preview": "#3a333b"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.012,
+      0.017,
+      0.044
+     ],
+     "preview": "#1c233a"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.003,
+      0.004,
+      0.011
+     ],
+     "preview": "#0a0d1b"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.1381,
+      0.193,
+      0.3795
+     ],
+     "preview": "#62708f"
+    },
+    "from_sides": {
+     "linear": [
+      0.219,
+      0.2093,
+      0.3146
+     ],
+     "preview": "#767486"
+    },
+    "from_below": {
+     "linear": [
+      0.1384,
+      0.0894,
+      0.0591
+     ],
+     "preview": "#625143"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.08,
+    "haze": 0.26,
+    "cirrus": 0.12,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.28,
+    "shopfronts": 0.08,
+    "office_windows": 0.05,
+    "home_windows": 0.06
+   }
+  },
+  {
+   "wedge": 23,
+   "clockwise_angle_deg": 345,
+   "local_time": "04:15",
+   "date": "2026-09-23",
+   "film_seconds": [
+    92.25,
+    96
+   ],
+   "sun": {
+    "azimuth": 77.47,
+    "altitude": -27.74,
+    "direct_colour": null,
+    "atmospheric_transmittance_rgb": null
+   },
+   "moon": {
+    "azimuth": 257.48,
+    "altitude": -19.25,
+    "illuminated": 0.847,
+    "waxing": true
+   },
+   "key_light": {
+    "from": "none (city glow only)",
+    "colour": {
+     "linear": [
+      0,
+      0,
+      0
+     ],
+     "preview": "#000000"
+    }
+   },
+   "sky": {
+    "zenith": {
+     "linear": [
+      0.0035,
+      0.0065,
+      0.018
+     ],
+     "preview": "#0b1324"
+    },
+    "horizon_towards_sun": {
+     "linear": [
+      0.0505,
+      0.0387,
+      0.0523
+     ],
+     "preview": "#3e363f"
+    },
+    "horizon_away_from_sun": {
+     "linear": [
+      0.0505,
+      0.0387,
+      0.0523
+     ],
+     "preview": "#3e363f"
+    },
+    "haze": {
+     "linear": [
+      0.0438,
+      0.0338,
+      0.0462
+     ],
+     "preview": "#3a333b"
+    },
+    "cloud_sea_tops": {
+     "linear": [
+      0.022,
+      0.03,
+      0.082
+     ],
+     "preview": "#28304e"
+    },
+    "cloud_sea_hollows": {
+     "linear": [
+      0.005,
+      0.007,
+      0.022
+     ],
+     "preview": "#0f1428"
+    }
+   },
+   "ambient": {
+    "from_above": {
+     "linear": [
+      0.1331,
+      0.1887,
+      0.3741
+     ],
+     "preview": "#606f8e"
+    },
+    "from_sides": {
+     "linear": [
+      0.2048,
+      0.1999,
+      0.307
+     ],
+     "preview": "#737185"
+    },
+    "from_below": {
+     "linear": [
+      0.1299,
+      0.0839,
+      0.0555
+     ],
+     "preview": "#5f4f41"
+    }
+   },
+   "exposure": 46,
+   "weather": {
+    "rain": 0,
+    "wet_ground": 0.05,
+    "haze": 0.36,
+    "cirrus": 0.25,
+    "stars": 0.8
+   },
+   "lights_on": {
+    "street_lamps": 1,
+    "neon": 0.2,
+    "shopfronts": 0.16,
+    "office_windows": 0.06,
+    "home_windows": 0.08
+   }
+  }
+ ]
+}

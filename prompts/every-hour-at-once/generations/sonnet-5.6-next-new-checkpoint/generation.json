@@ -1,0 +1,122 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Every Hour at Once",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 172.1,
+  "time": {
+    "definition": "generation time = the time the agent spent working: wall clock from the prompt to the final reply, minus every stretch in which it was only waiting on the GPU (idle between its turns, or blocked in a tool call, while one of its GPU jobs was queued or rendering, or while one of its commands that uses the GPU was pending)",
+    "wall_clock_minutes": 1033.6,
+    "waiting_on_gpu_minutes": 861.5,
+    "of_which_queue_wait_with_no_own_job_running_minutes": 447.6,
+    "gpu_turn_minutes": 420.3,
+    "gpu_turns": 216,
+    "idle_not_waiting_on_gpu_minutes": 2.9,
+    "idle_not_waiting_on_gpu_note": "counted as generation time",
+    "excluding_only_queue_waits_minutes": 586.1,
+    "excluding_only_queue_waits_note": "wall clock minus only the queue waits; it still counts the time the agent waited for its own renders, so it is not used here",
+    "end_point": "the agent's final reply (2026-12-08T07:43:01Z)",
+    "source": "the agent's Claude Code session log (when each turn ended and the next began, and when each tool call started and returned) against the GPU queue's turns.log and the agent's own GPU commands, measured with activetime.mjs",
+    "context": "up to eight builds (and, near the end, a build from another session) shared one RTX 5090 through a first-come-first-served GPU queue. It allowed one job at a time until 17:46Z, then two from different builds while the machine was cool, and one at a time again after a GPU driver reset at 03:54Z, when this build's capture and another session's render were sharing the GPU; the watchdog paused the queue for 10 minutes and nothing crashed. Each frame is drawn at 2880x1620 and the final full capture took 55 minutes, so the agent spent long stretches waiting for its own renders"
+  },
+  "build_time_minutes": 172,
+  "build_time_note": "set to the generation time (all waiting on the GPU excluded), rounded to whole minutes, at the owner's request; the wall clock is time.wall_clock_minutes",
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T14:28:42Z",
+    "routing_probe_answered": "2026-12-07T14:28:43Z",
+    "task_sent": "2026-12-07T14:29:23Z",
+    "master_video_written": "2026-12-08T07:23:26Z",
+    "upload_copy_written": "2026-12-08T07:26:20Z",
+    "live_page_last_built": "2026-12-08T07:42:29Z",
+    "final_reply": "2026-12-08T07:43:01Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090 (32 GB)",
+  "three_js": "0.185.1 (from jsDelivr, via a pinned import map)",
+  "renderer": "a custom deferred renderer on WebGL2 and three.js: a G-buffer that carries each surface's slice number, so every slice is lit from its own row of a per-slice light table (sun or moon direction and colour, sky, haze, exposure, wetness, lamps); a baked 2048x2048 shadow map per slice plus live cascades for the two slices nearest the view, so shadows never cross slices; ambient occlusion, instanced light volumes for thousands of lamps, screen-space reflections on water and wet ground, a single-scattering sky table per slice, a ray-marched sea of cloud, rain, rainbow and light shafts, aerial perspective, bloom, AgX and film grain; a reversed 32-bit float depth buffer. Materials and tower facades with rooms behind the glass are procedural in the shaders. Capture renders each frame at 2880x1620, downsamples to 1920x1080 and pipes it to ffmpeg (H.264 High, CRF 15.5) in 20 resumable 5-second segments, driving Edge with playwright-core (agent's description)",
+  "html_bytes": 666252,
+  "film": {
+    "fps": 60,
+    "frames": 6000,
+    "duration_seconds": 100,
+    "disc": "Hong Kong as a floating disc 5,000 m across, in rings from the hub: the Peak, Hong Kong Island, Victoria Harbour (42 m deep), Kowloon, and the New Territories hills with Lion Rock, plus the Aberdeen fishing harbour. Heights are true metres",
+    "slices": "24 slices of 15 degrees, clockwise from 5 a.m., with gaps of 30-60 m that open and close on a 50-second cycle; the cut faces show the harbour as an aquarium wall, granite, piles, a metro with lit trains, a road tunnel, and a buried secret in every third slice",
+    "buried_secrets": [
+      "porcelain wreck (5 a.m.)",
+      "brick tomb (8 a.m.)",
+      "air-raid shelter (11 a.m.)",
+      "sunken junk (2 p.m.)",
+      "bronze bell (5 p.m.)",
+      "buried sea wall (8 p.m.)",
+      "cannon (11 p.m.)",
+      "rock carvings (2 a.m.)"
+    ],
+    "day": "22-23 September 2026 at 22.3 N, 114.17 E; each slice is lit for hh:15 of its hour, with the Sun and Moon from Meeus' algorithms, checked against the Hong Kong Observatory to within a minute (sunrise 06:12, sunset 18:21, moonrise 15:35); waxing gibbous Moon, 77-85% lit",
+    "flight": "one take: a 3-second hook on the whole disc, a descent into 5 a.m., about 3.75 s per hour, two dives through the gaps past the cut faces, then up to the first frame; monotone cubic keys smoothed with a periodic Gaussian; banks of at most 5.7 degrees; the frame at t = 100 s is identical to t = 0",
+    "sound": "synthesised sample by sample: one theme in D major at 64 bpm, one bar per hour on the camera's grid, re-orchestrated through the day (piano, pads, plucked strings, bells, flute), with quiet city sound under it; no samples, no speech"
+  },
+  "checks_by_agent": {
+    "sound": "-14.0 LUFS integrated, true peak -1.7 dBTP, loudness range 3.9 LU, short-term -18.4 to -11.8 LUFS, largest rise in one second 2.8 dB; no clicks and no steady tones above 2 kHz; stereo correlation 0.948, fold to mono -0.12 dB; step across the loop point 0.005 of full scale",
+    "loop": "t = 100 s renders identical to t = 0; the last-to-first frame step (mean pixel difference 4.52) is an ordinary frame step (4.35 to 4.47)",
+    "determinism": "the same time renders the same picture, in the same session and in a fresh one",
+    "camera": "none of the 6,000 camera positions is inside ground or a building; the closest anything in view comes is about 2 m",
+    "live_page": "ready in 6.9 s; 56-58 fps at native 1920x1080 in headless Edge with the GPU to itself (the browser's cap); a median of 27 fps while another program rendered on the same GPU",
+    "text": "no words on screen; stills reviewed at full size"
+  },
+  "checks_by_coordinating_session": "ffprobe: H.264 High, yuv420p, 1920x1080, 60 fps, 6,000 frames counted, 100.000 s; AAC-LC 48 kHz stereo; loudness -14.0 LUFS, true peak -1.7 dBTP; no text in a 40-frame contact sheet or the stills (signs are pictograms); the last frame returns to the opening shot",
+  "code": {
+    "src_js": {
+      "files": 33,
+      "lines": 14142,
+      "note": "src/ (24 files, 11,074 lines) and src/glsl/ (9 files, 3,068 lines)"
+    },
+    "tools": {
+      "files": 21,
+      "lines": 1045
+    },
+    "note": "line counts include comments and blank lines; tools/build.mjs bundles src/ into every-hour-at-once.html with esbuild"
+  },
+  "video": {
+    "file": "every-hour-at-once_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 6000,
+    "duration_seconds": 100,
+    "codec": "h264 High, yuv420p, two-pass x264 (preset veryslow) at about 7.5 Mbit/s, re-encoded from the master by the coordinating session",
+    "audio": "AAC-LC 48 kHz stereo, about 322 kbps, copied unchanged from the master; -14.0 LUFS integrated, true peak -1.7 dBTP (measured by the coordinating session)",
+    "size_bytes": 97352922,
+    "quality_vs_master": {
+      "ssim": 0.894,
+      "psnr_avg_db": 34.1,
+      "psnr_worst_frame_db": 30.3
+    },
+    "quality_note": "the master runs at about 80.9 Mbit/s, so this copy has about a tenth of its bits; fine texture such as the granite of the cut faces, rain and grain is visibly softer than in the master",
+    "not_in_repo": "the master every-hour-at-once.mp4 (H.264 High CRF 15.5, about 80.9 Mbit/s, 1015183306 bytes) and the agent's every-hour-at-once_x-upload.mp4 (467853568 bytes), both too large for GitHub"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 827,
+      "total": 193778073,
+      "input_uncached": 1730,
+      "input_cache_read": 188163031,
+      "input_cache_write": 4330960,
+      "output_incl_reasoning": 1282352
+    }
+  },
+  "estimated_api_price_usd": 48.97,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "print reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"Every Hour at Once\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X.\n\n- **Brief:** read `C:\\demos\\_prompts\\next\\every-hour-at-once.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `C:\\demos\\every-hour-at-once`.\n- **Output:** everything goes in `C:\\demos\\every-hour-at-once`. Create the folder if it doesn't exist.\n- The heart of the brief is \"Light: every hour is its own\" and \"The 24 hours\": every wedge of Hong Kong is lit by the real sun or moon for that hour and place, computed from an ephemeris, and shows what really happens in the city at that hour. Light never leaks between wedges, and the 100-second film loops seamlessly in picture and sound.\n- The money shot is the whole disc from far away, a clock with no numbers made of light, and the descent into a single wedge where the detail never runs out.\n- **No text on screen, anywhere:** no captions, titles, labels, numbers, clock faces, logos or UI words, and no readable writing in the world. Neon signs are pictograms and abstract strokes only, never real or fake characters. The owner was explicit about this.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up astronomical data and published facts about Hong Kong's daily life. Cite your sources in NOTES.md and `hours/`.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with other build agents. Read `C:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node C:/demos/_gpu/turn.mjs --name every-hour-at-once -- <command>`. `--status` shows the queue.\n  - Usually only one render runs at a time, so expect to wait for your turn, and don't bypass the queue.\n- **Keep each turn under 10 minutes.** There is a 15-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** keep your page within about 12 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder, never write whole uncompressed frame sequences, and delete temporary files. Free disk on this PC is limited (about 63 GB on C:, shared by eight builds, and the queue pauses below 25 GB), so keep your folder's peak size under about 5 GB.\n- **Processes:**\n  - Launch Chrome or Edge with its own `--user-data-dir` inside your folder.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and all 827 API responses of the session (21 runs) reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at the brief (C:\\demos\\_prompts\\next\\every-hour-at-once.md, identical to prompt.md) and adds the machine's GPU-queue rules. It received no follow-up messages; its later runs were started by its own background jobs finishing, and its context was summarised automatically 11 times. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers. The agent's every-hour-at-once.html, src/, tools/, hours/, audio_report/, stills/, package.json, package-lock.json and NOTES.md are copied unchanged, except for one marked note added to NOTES.md about the generation time. thumbnail.png is a copy of stills/01_frame0_the_whole_day.png. every-hour-at-once_share.mp4 and contact_sheet.jpg (one frame every 2.5 s) were made from the master by the coordinating session.",
+  "not_in_repo": "every-hour-at-once.mp4 (master, 1,015.2 MB), every-hour-at-once_x-upload.mp4 (467.9 MB) and node_modules/"
+}
