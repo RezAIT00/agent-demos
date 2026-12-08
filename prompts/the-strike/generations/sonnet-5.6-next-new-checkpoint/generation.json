@@ -1,0 +1,163 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "The Strike",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 570.6,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 813.5,
+    "gpu_queue_wait_minutes": 242.9,
+    "gpu_turn_minutes": 425.8,
+    "gpu_turns": 145,
+    "end_point": "the agent's final reply (2026-12-08T02:58:54Z)",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs. Waits of tickets that never started are not logged, so they count as generation time: about 10 min from 00:01Z, when the queue was paused after GPU driver events and a ticket of this build was later removed as stale. A further 18 min between the agent's turns from 02:31Z had no queue activity of this build and also counts. So the generation time is if anything slightly high",
+    "context": "up to eight builds (and, near the end, a build from another session) shared one RTX 5090 through a first-come-first-served GPU queue that allowed one job at a time until 17:46Z, then two from different builds while the machine was cool. 7 h 6 min of the generation time was this build's own GPU jobs running"
+  },
+  "build_time_minutes": 570.6,
+  "build_time_note": "set to the generation time (GPU queue waits excluded) at the owner's request; the wall clock is time.wall_clock_minutes",
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T13:24:51Z",
+    "routing_probe_answered": "2026-12-07T13:24:52Z",
+    "task_sent": "2026-12-07T13:25:21Z",
+    "first_full_film_muxed": "2026-12-07T22:04:34Z",
+    "live_page_last_built": "2026-12-08T01:33:45Z",
+    "master_video_written": "2026-12-08T02:23:30Z",
+    "final_reply": "2026-12-08T02:58:54Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090 (32 GB)",
+  "three_js": "0.170.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "a custom deferred renderer on three.js: reversed-Z, ray-traced shadows for the lightning through a BVH, baked light probes, clustered lamps, mirrored puddles, volumetric haze and a lit cloud base, depth of field, glare, AgX and grain. Near raindrops are traced per pixel as oblate Pruppacher-Beard 'bun' lenses (up to 40 rays spread over aperture and shutter, two refractions or one total internal reflection, Fresnel reflection, slight dispersion) against a 512x512 cube map drawn each frame from just ahead of the camera; drops too small or defocused to resolve are drawn as bokeh discs. Capture renders each frame at 2880x1620 with four sub-frames across a 180-degree shutter, resolves to 1920x1080 and pipes raw pixels into x264 (High, CRF 15) in 12 resumable chunks, driving Edge with playwright-core (agent's description)",
+  "html_bytes": 477029,
+  "film": {
+    "fps": 60,
+    "frames": 3600,
+    "duration_seconds": 60,
+    "town": "an invented market town: cobbled street and square, a stone clock tower with rod and down-conductor, a turret with a copper rooster, half-timbered houses with picture-only signs, market stalls, an oak, a fountain, forty frozen people, a cat in a window and a dog in a doorway; about 6.6 million triangles",
+    "seed": 431,
+    "seed_note": "picked by search for a rod win and a legible shape",
+    "leader": {
+      "duration_ms": 12.7,
+      "nodes": 418,
+      "branches": 64
+    },
+    "rolling_sphere": {
+      "peak_current_kA": 30,
+      "striking_distance_m": 91.2,
+      "winner": "clock tower lightning rod at 87.2 m",
+      "losers_m": {
+        "weathervane": 99.9,
+        "chimney_cap": 113.2,
+        "ground": 118,
+        "tv_antenna": 122.6,
+        "oak": 127.3
+      }
+    },
+    "subsequent_strokes_ms_after_first": [
+      52,
+      118,
+      176
+    ],
+    "time_map": "about 1,500x slow motion at the start, 20,000x at 28 s, 6.6 million x at the stroke, and real time from about 52 s; log10 of the rate never changes by more than 0.021 between frames"
+  },
+  "leader_stats_by_agent": [
+    [
+      "step length, mean",
+      "46.3 m",
+      "about 50 m (range 3-200 m)"
+    ],
+    [
+      "time between steps, whole leader",
+      "35.8 us",
+      "20-50 us"
+    ],
+    [
+      "time between steps, one path",
+      "199 us",
+      "20-50 us (does not match)"
+    ],
+    [
+      "downward speed",
+      "1.44e5 m/s",
+      "1-2.5e5 m/s"
+    ],
+    [
+      "duration",
+      "12.7 ms",
+      "10-20 ms"
+    ],
+    [
+      "turn between steps",
+      "16.0 deg",
+      "about 16 deg"
+    ],
+    [
+      "tortuosity",
+      "1.08 by steps, 1.24 as drawn",
+      "1.1-1.3"
+    ],
+    [
+      "winning upward leader",
+      "1.08e5 m/s",
+      "about 1e5 m/s"
+    ],
+    [
+      "return stroke near ground",
+      "1.15e8 m/s",
+      "c/3 to c/2"
+    ]
+  ],
+  "leader_stats_format": "[quantity, simulated, published]",
+  "checks_by_agent": {
+    "determinism": "six times rendered in two browser sessions each, bit-identical",
+    "photosensitivity": "at most 0.5 flashes in any second (limit 3); mean frame luminance between 0.012 and 0.127; one transition of 0.10 or more in the whole film",
+    "decode": "no decode errors; 3,600 frames; video and audio 60.000 s",
+    "sound": "-14.1 LUFS integrated, loudness range 8.7 LU, true peak -1.5 dBFS; folded to mono it loses 0.24 dB; fastest rise in short-term loudness 2.2 LU in one second",
+    "live_page": "with the GPU idle: ready in 7-11 s and 56.7 fps at 1920x1080; while another build rendered: 34-46 fps at a lowered internal resolution",
+    "text": "no text seen in the stills at full size"
+  },
+  "code": {
+    "src_js": {
+      "files": 30,
+      "lines": 9662,
+      "note": "src/ (8 files), src/geo/ (10) and src/gl/ (12)"
+    },
+    "strike_js": {
+      "files": 5,
+      "lines": 820,
+      "note": "the leader, streamer, restrike, site, thunder and time-map code, plus stats.md, rolling_sphere.md, thunder.md, timing.json, luma.png and the checks"
+    },
+    "tools": {
+      "files": 16,
+      "lines": 1177
+    },
+    "build_mjs_lines": 78,
+    "note": "line counts include comments and blank lines; build.mjs bundles src/, which imports the strike/ code, into the-strike.html with esbuild"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 634,
+      "total": 146876801,
+      "input_uncached": 1334,
+      "input_cache_read": 143405526,
+      "input_cache_write": 2521565,
+      "output_incl_reasoning": 948376
+    }
+  },
+  "estimated_api_price_usd": 33.91,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "print reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"The Strike\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X.\n\n- **Brief:** read `C:\\demos\\_prompts\\the-strike.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `C:\\demos\\the-strike`.\n- **Output:** everything goes in `C:\\demos\\the-strike`. Create the folder if it doesn't exist.\n- The heart of the brief is \"The physics\": a seeded stepped-leader simulation that matches the published statistics, upward streamers from grounded objects, rolling-sphere attachment, a return stroke at about a third of the speed of light, and thunder synthesised from the simulated channel. All of it runs on one physical clock with a smooth time map.\n- The money shot is the hanging rain: every drop is a real lens, and at the return stroke every drop holds a tiny bolt.\n- The photosensitivity rules are hard limits.\n- **No text on screen, anywhere:** no captions, titles, labels, numbers, logos or UI words, and no writing in the world. Pictograms only. The owner was explicit about this.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up published physics figures. Cite your sources in NOTES.md.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with other build agents. Read `C:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node C:/demos/_gpu/turn.mjs --name the-strike -- <command>`. `--status` shows the queue.\n  - Usually only one render runs at a time, so expect to wait for your turn, and don't bypass the queue.\n- **Keep each turn under 10 minutes.** There is a 15-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** keep your page within about 12 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder, never write whole uncompressed frame sequences, and delete temporary files. Free disk on this PC is limited (about 65 GB on C:, shared by three builds), so keep your folder's peak size under about 12 GB.\n- **Processes:**\n  - Launch Chrome or Edge with its own `--user-data-dir` inside your folder.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and all 25 runs of the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at the brief (C:\\demos\\_prompts\\the-strike.md, identical to prompt.md) and adds the machine's GPU-queue rules. It received no follow-up messages; its later runs were started by its own background jobs finishing. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers. Up to eight builds shared the PC, so the wall clock includes 4 h 3 min of waiting in the GPU queue; see time. The agent's the-strike.html, src/, strike/, tools/, audio_report/, stills/, build.mjs, package.json, package-lock.json and NOTES.md are copied unchanged, except for one marked note added to NOTES.md about the generation time. thumbnail.png is a copy of stills/10_drops_holding_the_bolt.png.",
+  "not_in_repo": "the-strike.mp4 (master, 456.3 MB) and node_modules/"
+}
