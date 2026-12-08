@@ -33,7 +33,7 @@ Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty ou
 
 | Generation | Still | Harness | Effort | Generation time | Files |
 |---|---|---|---|---|---|
-| [Sonnet 5.6 (next) new checkpoint](generations/sonnet-5.6-next-new-checkpoint/) | <img src="generations/sonnet-5.6-next-new-checkpoint/thumbnail.png" width="260" alt="Sonnet 5.6 (next) new checkpoint, hanging raindrops each holding the bolt as it strikes the clock tower"> | Claude Code (T3 Code) | xhigh | 2 h 5 min | [html](generations/sonnet-5.6-next-new-checkpoint/the-strike.html) · [notes](generations/sonnet-5.6-next-new-checkpoint/NOTES.md) |
+| [Sonnet 5.6 (next) new checkpoint](generations/sonnet-5.6-next-new-checkpoint/) | <img src="generations/sonnet-5.6-next-new-checkpoint/thumbnail.png" width="260" alt="Sonnet 5.6 (next) new checkpoint, hanging raindrops each holding the bolt as it strikes the clock tower"> | Claude Code (T3 Code) | xhigh | 2 h 5 min | [video](generations/sonnet-5.6-next-new-checkpoint/the-strike_share.mp4) · [html](generations/sonnet-5.6-next-new-checkpoint/the-strike.html) · [notes](generations/sonnet-5.6-next-new-checkpoint/NOTES.md) · [contact sheet](generations/sonnet-5.6-next-new-checkpoint/contact_sheet.jpg) |
 
 **Generation time** is the time the agent spent working: the wall-clock time from the prompt to its final reply, minus every stretch in which it was only waiting on the GPU, either for a turn in the shared GPU queue or for its own renders to finish.
 
@@ -116,4 +116,7 @@ All 13 stills are in [`stills/`](generations/sonnet-5.6-next-new-checkpoint/stil
 - **Live page.** While another build was rendering on the same GPU, it lowered its resolution and ran at 34–46 fps, below the 40 fps target in places.
 - **Not watched or heard.** The agent checked the film through stills and measurements, never watched it in motion and never heard the sound.
 
-The film is being re-encoded to fit GitHub's 100 MB limit and will be added here. The master `the-strike.mp4` (456 MB) is not here.
+`the-strike_share.mp4` is the agent's film re-encoded to fit GitHub's 100 MB limit.
+- It is 90.8 MB, two-pass H.264 at about 11.8 Mbit/s, with the sound copied unchanged (−14.1 LUFS). Against the master it measures SSIM 0.969 and PSNR 43.5 dB on average (40.0 dB on the worst frame).
+- [`contact_sheet.jpg`](generations/sonnet-5.6-next-new-checkpoint/contact_sheet.jpg) shows one frame every 2 s of the master.
+- The master `the-strike.mp4` (456 MB) is not here.
