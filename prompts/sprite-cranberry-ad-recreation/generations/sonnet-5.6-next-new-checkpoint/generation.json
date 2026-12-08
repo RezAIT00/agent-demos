@@ -1,0 +1,112 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "prompt": "prompt.md",
+  "generation_time_minutes": 108,
+  "time": {
+    "definition": "generation time = the time the agent spent working: wall clock from the task message to the final reply, minus every stretch in which it was only waiting on the GPU (idle between its turns, or blocked in a tool call, while one of its commands that uses the GPU was running)",
+    "wall_clock_minutes": 139.8,
+    "waiting_on_gpu_minutes": 32.0,
+    "of_which_queue_wait_with_no_own_job_running_minutes": 0,
+    "gpu_queue_note": "the machine's GPU queue (C:/demos/_gpu) was first used at 13:24Z that day, after this build, so the build never waited for a turn; all of the 32.0 minutes is the agent waiting for its own renders, captures and encodes",
+    "idle_not_waiting_on_gpu_minutes": 17.1,
+    "idle_not_waiting_on_gpu_note": "counted as generation time",
+    "end_point": "the agent's final reply (2026-12-07T04:47:02Z)",
+    "source": "the agent's Claude Code session log (when each turn ended and the next began, and when each tool call started and returned), measured with the same activetime.mjs used for the other entries; a command counts as GPU work when it runs a render, capture, Playwright/Chromium or ffmpeg",
+    "context": "one RTX 5090. Whether other builds on this PC were rendering at the same time is not known"
+  },
+  "build_time_minutes": 108,
+  "build_time_note": "set to the generation time (all waiting on the GPU excluded) at the owner's request; the wall clock is time.wall_clock_minutes. The agent's own report gave 2 h 19 min of wall clock",
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T02:24:10Z",
+    "routing_probe_answered": "2026-12-07T02:24:14Z",
+    "task_sent": "2026-12-07T02:27:15Z",
+    "waiting_for_final_render": "2026-12-07T04:31:06Z",
+    "final_reply": "2026-12-07T04:47:02Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090 (32 GB)",
+  "three_js": "0.170.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "three.js scenes built by the agent: signed-distance sculpted clay puppets with morphing faces, canvas-painted knits, brick, wood, labels and TV picture, wool fuzz, flame, smoke and snow effects, and a custom post chain (depth of field, sub-frame motion blur, bloom, tone map, grade, grain); characters animate on twos, the camera and effects at 24 fps. render.mjs drives the page in Playwright's headless Chromium (ANGLE/D3D11), averages 24 motion-blur sub-frames per frame and encodes with ffmpeg (agent's description)",
+  "source": {
+    "title": "Sprite Cranberry (4K)",
+    "made_by": "Aardman Nathan Love for Sprite, 2017",
+    "url": "https://www.youtube.com/watch?v=cA0Mad-fTuo",
+    "downloaded": "1080p with yt-dlp on 2026-12-07: AV1 1920x1080, 24 fps, AAC 44.1 kHz stereo, 30.07 s",
+    "in_repo": false
+  },
+  "video": {
+    "file": "sprite_cranberry_recreation.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 720,
+    "duration_seconds": 30.0,
+    "codec": "h264 High, yuv420p, CRF 16 (about 22.4 Mbit/s)",
+    "audio": "the agent's own score and effects, synthesized in WebAudio and rendered offline: AAC 48 kHz stereo, 256 kbit/s, -22.5 LUFS integrated",
+    "size_bytes": 85078737
+  },
+  "video_original_audio": {
+    "file": "sprite_cranberry_recreation_original_audio.mp4",
+    "made_by": "the coordinating session, after delivery, at the owner's request",
+    "how": "the video stream of sprite_cranberry_recreation.mp4 copied unchanged (identical MD5) with the original ad's AAC stream (44.1 kHz stereo, 128 kbit/s) copied unchanged and cut at 30.0 s; nothing was re-rendered, so the picture is still timed to the brief, not to this track",
+    "size_bytes": 84586404
+  },
+  "comparison": {
+    "file": "compare_side_by_side.mp4",
+    "layout": "1920x540, original on the left and recreation on the right, 960x540 each, with a burnt-in timestamp",
+    "frames": 720,
+    "audio": "the agent's synthesized soundtrack",
+    "size_bytes": 18231561
+  },
+  "results_reported_by_agent": {
+    "verification": "three full passes over all 18 shots against the reference's 2 fps frames side by side, with fixes after each, then a check of the finished side by side",
+    "cuts": "cut times follow the reference video frame by frame; they differ from the brief's shot list by up to 0.17 s in places (for example 17.00 s rather than 16.92 s)",
+    "live_playback": "2-15 ms per frame per shot on the RTX 5090, so playback holds 24 fps; first load takes about 25-30 s while the puppets are sculpted",
+    "determinism": "seeded and driven by frame time; reruns are not bit-identical: a few shots differ by at most 8/255 on a handful of pixels, and the audio by about one 16-bit step",
+    "sound": "checked by measuring levels only; the agent did not listen to it"
+  },
+  "deliberate_changes_by_agent": [
+    "the hero is an original character (twisted hair, moustache) with a cranberry-sprig patch, not the original's clay likeness of a real basketball player with his initials on the vest",
+    "the end card's copyright line is replaced by \"Fan recreation made in code. Not affiliated with the brand owner.\""
+  ],
+  "code": {
+    "src": {
+      "files": 22,
+      "lines": 8295,
+      "note": "21 JavaScript files and template.html; build.mjs inlines them in file-name order into the 432 KB index.html. The published src/ rebuilds the published index.html byte for byte"
+    },
+    "tools": {
+      "files": 4,
+      "lines": 151,
+      "note": "build.mjs, render.mjs, capture.mjs and cap.mjs"
+    },
+    "note": "line counts include comments and blank lines"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 358,
+      "total": 81749131,
+      "input_uncached": 792,
+      "input_cache_read": 79025955,
+      "input_cache_write": 1961378,
+      "output_incl_reasoning": 761006
+    }
+  },
+  "estimated_api_price_usd": 23.36,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nPrint reasoning effort number",
+    "reply": "15"
+  },
+  "task_message": "Thanks. Here is your real task. The same text is saved at {{FOLDER}}\\BRIEF.md. Read that file now, in full, and carry it out exactly from start to finish. It is long and every section matters: the reference material in section 0, the deliverables in section 1, the 18-shot list with timings in section 4, and the verification loop in section 7, where you compare your frames against the original and need at least three full passes.\n\nSummary of what's in it: recreate the 2017 Aardman Nathan Love \"Sprite Cranberry\" 30-second holiday ad (a kid's mistletoe drone causes chaos at a family Christmas party, then the athlete hero arrives at the door with Sprite Cranberry, magic transforms the house, and it ends on the logo) purely in code. The output is a three.js `index.html` with a deterministic `renderAt(t)`, plus WebAudio-synthesised music and SFX. Then render it to a 1920x1080 24 fps MP4 with Playwright and ffmpeg, and make a side-by-side comparison against `reference/original_ad_1080p.mp4`. Match the original shot for shot, as closely as you possibly can. The reference video, the audio, 2 fps frames, keyframes and contact sheets are all in the `reference\\` folder next to BRIEF.md. Look at them before and while you build each shot.\n\nWork autonomously until everything in section 1 exists and you've done the verification passes. Then reply with what section 8 asks for.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" to match the repo owner's label for runs that answer the routing probe with 15. The harness requested claude-sonnet-5-5, and all 358 API responses of the session reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The owner asked for a Sonnet 5.5 xhigh agent on a second Claude account, checked with the probe. The session was first sent the probe (T3 Code put \"Act as the implementation sub-agent for this task.\" in front) and answered 15. The same session was then sent the task message above, which points the agent at the brief (BRIEF.md, identical to prompt.md apart from the folder path, here {{FOLDER}}). It received no follow-up messages; its last run was started by its own background render finishing. The brief, the reference frames and contact sheets in its reference folder, and the task message were written and prepared by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers. After delivery, at the owner's request, the coordinating session swapped the ad's original audio into the agent's folder (sprite_cranberry_recreation_original_audio.mp4 here); the agent's own files are published as it delivered them. index.html, src/, NOTES.md, the four .mjs tools, package.json, package-lock.json, sprite_cranberry_recreation.mp4 and compare_side_by_side.mp4 are copied unchanged. thumbnail.png is frame 432 (18.0 s) of sprite_cranberry_recreation.mp4, and contact_sheet.jpg (one frame every 2 s) was made from it by the publishing session.",
+  "not_in_repo": "the reference folder (the original ad, its audio, 2 fps frames, keyframes and contact sheets; see source.url); the coordinating session's audio-swap edits (an index.html with the original audio embedded as base64 MP3, src/29_original_audio.js, an edited render.mjs and 40_main.js, original_audio.mp3, and a side by side with the original audio); the coordinating session's compare_contact_sheet.png; the agent's scratchpad test scripts; node_modules"
+}

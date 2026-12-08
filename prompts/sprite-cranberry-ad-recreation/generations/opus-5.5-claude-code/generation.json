@@ -1,0 +1,111 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-opus-5-5",
+  "model_reported": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "prompt": "prompt-original-audio.md",
+  "generation_time_minutes": 80,
+  "time": {
+    "definition": "generation time = the time the agent spent working: wall clock from the task message to the final reply, minus every stretch in which it was only waiting on the GPU (idle between its turns, or blocked in a tool call, while one of its commands that uses the GPU was running)",
+    "wall_clock_minutes": 166.4,
+    "waiting_on_gpu_minutes": 86.6,
+    "of_which_queue_wait_with_no_own_job_running_minutes": 0,
+    "gpu_queue_note": "the machine's GPU queue (C:/demos/_gpu) was first used at 13:24Z that day, after this build, so the build never waited for a turn; all of the 86.6 minutes is the agent waiting for its own renders, captures and encodes, mostly the full-quality verification stills it rendered in the background",
+    "idle_not_waiting_on_gpu_minutes": 11.1,
+    "idle_not_waiting_on_gpu_note": "counted as generation time",
+    "end_point": "the agent's final reply (2026-12-07T11:04:51Z)",
+    "source": "the agent's Claude Code session log (when each turn ended and the next began, when each tool call started and returned, and when each background command finished), measured with the same activetime.mjs used for the other entries; a command counts as GPU work when it runs a render, capture, Playwright/Chromium or ffmpeg",
+    "context": "one RTX 5090. Whether other builds on this PC were rendering at the same time is not known"
+  },
+  "build_time_minutes": 80,
+  "build_time_note": "set to the generation time (all waiting on the GPU excluded) at the owner's request; the wall clock is time.wall_clock_minutes. The agent's own report gave about 2 h 47 min of wall clock",
+  "timeline_utc": {
+    "task_sent": "2026-12-07T08:18:24Z",
+    "verification_pass_1_rendering": "2026-12-07T09:40:06Z",
+    "final_render_started": "2026-12-07T10:31:59Z",
+    "final_reply": "2026-12-07T11:04:51Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090 (32 GB)",
+  "three_js": "0.170.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "three.js r170 in one index.html: an HDR half-float target with 4x MSAA, then scatter-as-gather depth of field, UnrealBloom and a grade pass (ACES fitted tonemap, lift/gamma/gain, vignette, chromatic aberration, deterministic grain); deterministic per-frame auto-exposure; sub-frame motion blur over a 180-degree shutter on fast shots; characters on twos. All textures are drawn on canvases at load. render.mjs drives the page in Playwright's headless Chromium (ANGLE/D3D11) and encodes with ffmpeg (agent's description)",
+  "source": {
+    "title": "Sprite Cranberry (4K)",
+    "made_by": "Aardman Nathan Love for Sprite, 2017",
+    "url": "https://www.youtube.com/watch?v=cA0Mad-fTuo",
+    "downloaded": "1080p with yt-dlp on 2026-12-07: AV1 1920x1080, 24 fps, AAC 44.1 kHz stereo, 30.07 s",
+    "in_repo": false
+  },
+  "video": {
+    "file": "sprite_cranberry_recreation_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 720,
+    "duration_seconds": 30.0,
+    "codec": "h264 High, yuv420p, two-pass at about 24 Mbit/s, re-encoded from the master by the publishing session",
+    "audio": "the original ad's AAC stream (44.1 kHz stereo, 128 kbit/s), copied unchanged from the master and cut at 30.0 s; -23.2 LUFS integrated, the ad's own level",
+    "size_bytes": 90659073,
+    "quality_vs_master": {
+      "ssim": 0.990,
+      "psnr_avg_db": 47.3,
+      "psnr_worst_frame_db": 41.1
+    },
+    "not_in_repo": "the master sprite_cranberry_recreation.mp4 (H.264 High CRF 15, about 29.7 Mbit/s, 112004384 bytes, too large for GitHub)"
+  },
+  "comparison": {
+    "file": "compare_side_by_side.mp4",
+    "layout": "1920x620, original on the left and recreation on the right, 960x540 each, with a timecode band",
+    "frames": 720,
+    "audio": "the original ad's audio, re-encoded to AAC 192 kbit/s by the agent's render.mjs",
+    "size_bytes": 20013735
+  },
+  "results_reported_by_agent": {
+    "verification": "a bring-up round, then three full passes over all 18 shots (28, 35 and 36 full-quality stills) reviewed in contact sheets for staging, exposure, artefacts and sync",
+    "cuts": "cut points taken from the reference; frames 407/408 cut from the dog to the door on both sides of the side by side",
+    "audio": "the reference AAC stream copied, not re-encoded; MD5 over its 1290 audio packets matches the reference's. The first render had re-encoded it at 256k and was redone",
+    "sync_points_seconds": [1.08, 1.96, 2.83, 3.71, 4.58, 6.33, 7.08, 7.54, 7.875, 8.46, 9.04, 10.29, 11.92, 13.21, 13.875, 14.29, 14.96, 15.58, 16.04, 17.25, 17.79, 19.08, 21.25, 21.92, 22.79, 23.875, 24.75, 26.04, 27.83],
+    "live_playback": "56.8 fps over one full pass in headless Chromium at the live preview's internal scale of 0.6 (rAF cap about 60); slowest shot 56.6 fps, worst frame 21.7 ms",
+    "determinism": "11 frames re-rendered after unrelated renders: 9 bit-identical, 2 differ in 2 of 2,073,600 pixels by 1/255"
+  },
+  "deliberate_changes_by_agent": [
+    "every character redesigned with an original costume, palette and accessories; the hero has no likeness of a real person and no initials",
+    "the drink is an invented brand, \"Frostberry\", with its own ring-and-snowflake emblem, on the cans, the TV graphic and the end card",
+    "the legal line reads \"Unofficial recreation study. Not an advertisement.\"",
+    "framing and blocking are its own: it did not adjust compositions, sets or characters to match reference frames, and its verification checked timing, sync and image quality, not likeness"
+  ],
+  "code": {
+    "src": {
+      "files": 17,
+      "lines": 4160,
+      "note": "15 JavaScript files plus the 00_head.html and 99_tail.html wrappers; build.mjs joins them into the 264 KB index.html. The published src/ rebuilds the published index.html byte for byte"
+    },
+    "tools": {
+      "files": 4,
+      "lines": 249,
+      "note": "build.mjs, render.mjs, perf.mjs and verify_determinism.mjs"
+    },
+    "note": "line counts include comments and blank lines"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the task message to the agent's final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 230,
+      "total": 48628613,
+      "input_uncached": 472,
+      "input_cache_read": 47345048,
+      "input_cache_write": 850690,
+      "output_incl_reasoning": 432403
+    }
+  },
+  "estimated_api_price_usd": 24.92,
+  "price_basis": "Claude Opus 5.5 list prices: $4 / 1M input, $20 / 1M output, $0.20 / 1M cache read, $8 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-07. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": null,
+  "task_message": "Act as the implementation sub-agent for this task.\n\nYour full task is in {{FOLDER}}\\BRIEF_OPUS.md. Read the whole file before you start, then carry it out exactly, from start to finish. It is long and every section matters:\n- Section 0: the reference material.\n- Section 1: the deliverables, which all go in the `recreation_opus\\` folder.\n- Section 4: the 18-shot list with timings.\n- Section 6: use the original audio track and sync the picture to it.\n- Section 7: the verification loop. Compare your frames against the original side by side, and do at least three full passes.\n\nSummary: recreate the 2017 Aardman Nathan Love \"Sprite Cranberry\" 30-second holiday ad, shot for shot, as close to the original as you possibly can. In the story, a kid's mistletoe-carrying drone causes chaos at a family Christmas party. Then the athlete hero arrives at the door with Sprite Cranberry, magic transforms the house, and it ends on the logo. The picture must be made purely in code: a three.js `index.html` with a deterministic `renderAt(t)`. The sound is the original ad's audio track, used unchanged. Render it to a 1920x1080, 24 fps MP4 with Playwright and ffmpeg, then make a side-by-side comparison against `reference/original_ad_1080p.mp4`. The reference video, audio, 2 fps frames, keyframes and contact sheets are in the `reference\\` folder next to the brief. Look at them before and while you build each shot. Don't open the `recreation\\` folder: it's another agent's attempt, and your work must be independent.\n\nWork on your own until everything in section 1 exists and you have done the verification passes. Then reply with what section 8 asks for.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "The harness requested claude-opus-5-5 on the owner's main Claude account, and all 230 API responses of the session reported claude-opus-5-5 as the executed model. No routing probe was sent. The session was sent the task message above (T3 Code put the first line in front), which points the agent at BRIEF_OPUS.md, published here as prompt-original-audio.md with the folder path replaced by {{FOLDER}}. That brief is prompt.md with the sound section swapped for the original audio track, the output folder renamed recreation_opus, and one added line telling it not to open the Sonnet agent's recreation folder. It received no follow-up messages; its later runs were started by its own background renders finishing. The brief, the reference frames and contact sheets, and the task message were written and prepared by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers. It chose on its own not to make a likeness clone (see deliberate_changes_by_agent). index.html, src/, NOTES.md, the four .mjs tools, package.json, package-lock.json, original_audio.m4a (the reference audio stream the brief told it to copy into its folder; index.html plays it) and compare_side_by_side.mp4 are copied unchanged. sprite_cranberry_recreation_share.mp4, thumbnail.png (frame 504, 21.0 s, of the master) and contact_sheet.jpg (one frame every 2 s of the master) were made by the publishing session.",
+  "not_in_repo": "the master sprite_cranberry_recreation.mp4 (112.0 MB); snaps/, snaps2/ and snaps3/ (130 files of verification stills and sheets from passes 1-3, about 407 MB); the reference folder (see source.url); node_modules"
+}
