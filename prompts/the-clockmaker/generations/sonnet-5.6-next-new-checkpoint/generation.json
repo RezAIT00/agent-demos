@@ -1,0 +1,136 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "The Clockmaker",
+  "date": "2026-12-09",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 249.1,
+  "time": {
+    "definition": "generation time = wall clock from the task message to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running; time spent waiting for the GPU is not counted",
+    "gpu_turn_minutes": 144,
+    "gpu_turns": 79,
+    "end_point": "the agent's final report (08:56:35Z)",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "nine builds shared one RTX 3090 through a GPU queue that ran up to three jobs at a time, from different builds, while the machine had the temperature, memory and CPU headroom",
+    "agents_own_figure": "NOTES.md gives 6 h 21 min of wall clock (local time), about half of it waiting in the GPU queue; that is the raw wall clock, not the generation time above"
+  },
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-09T02:34:10Z",
+    "routing_probe_answered": "2026-12-09T02:34:12Z",
+    "task_sent": "2026-12-09T02:34:32Z",
+    "master_video_written": "2026-12-09T08:50:42Z",
+    "final_report": "2026-12-09T08:56:35Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": "0.180.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "a renderer written for this piece on top of three.js: sub-frame accumulation (lens, shutter and pixel jitter, 64 to 96 samples per frame), shadow map, G-buffer, SSAO with bounce, bloom, AgX tone map, vibrance and cool-shadow grade, vignette, chromatic aberration, a Mitchell downscale from 1.5x supersampling (1620x2025 to 1080x1350) and film grain; four lighting domains (the watch, the tower and city under a sky, the planet in space, the outer watch and orrery) with analytic environments; hand-written shaders for rhodium and gold with measured F0, heat-blued steel by thin-film interference, guilloche and perlage, faceted jewels, ray-traced gemstone spheres, engine-turned enamel, aventurine, verdigris copper and sandstone. Frames are rendered in Edge on the GPU by playwright-core, read back and piped to x264 (High, CRF 15, slow) in 15 resumable chunks of 160 frames (agent's description)",
+  "html_bytes": 302875,
+  "the_law": {
+    "watch": "a Swiss lever escapement at 28,800 vibrations per hour: the balance swings at 4 Hz, the 20-tooth escape wheel turns once in 5 s and advances 8 times a second; the train runs escape (5 s), fourth (60 s), third (450 s), centre (3,600 s) and barrel (27,000 s) (horology/train.md, horology/watch.md)",
+    "one_gear_train": "every wheel is a pure function of world time and its period, so the train stays locked in ratio at any speed: watch, then tower centre (3,600 s) and great arbor (10,800 s), city master (21,600 s), planet day wheel (86,400 s), then year steps 13:60, 9:74 and 8:77 to the Earth arm (horology/train.md)",
+    "total_ratio": "1,641,024,000 / 13 = 126,232,615.38 balance vibrations per Earth orbit, giving a year of 410,256,000 / 13 s = 365.2564102564 days against a sidereal year of 365.256355 days (+1.50e-7)",
+    "orrery": "the other planets are geared off the Earth arbor through two- and three-step trains found by exhaustive search (tools/find_ratios.mjs) and checked against JPL planetary physical parameters; the largest planetary error is Saturn at +7.95e-7 (0.8 parts per million), and the Moon at -8.63e-7 is the largest of all nine bodies",
+    "regulators": "the tower has a 3.974 m pendulum (4 s period, a 2 s beat) with a gravity escapement; the city has a 99 m master pendulum with a period of about 20 s (T = 2 pi sqrt(L/g))",
+    "time": "the world time factor k is 1 (real time) for the first 11 s, eases up to 3,456 so that one planetary day takes 25 s of film, then to 1.05e7 for the orrery (an Earth year in 3.0 s), then eases back to exactly 1 from 34.2 s so the orrery rocks at the balance's true 4 Hz (horology/time.md, one row per second)"
+  },
+  "determinism": "renderAt(t) uses no clock, random number or history, and the agent reports that back-to-back renders of the same t are bit-identical. Its last check re-rendered 9 frames after an idle gap and compared them with the capture: 6 of 9 were bit-identical, and the other 3 (frames 2250, 2100, 1950) differed in a few isolated pixels, at most 52 of 1,458,000 and by up to 19/255, which the agent attributes to GPU float rounding (work/determinism.json reports ok: false). The soundtrack is seeded and deterministic",
+  "loop": "frame 2399 is one frame (1/60 s) before frame 0 by construction; the last frame differs from frame 0 by a mean of 3.78/255, against 11.11/255 between the film's first two frames and 11.02/255 between its last two; the soundtrack is rendered as a circle, so notes, reverb tails and filter states past 40 s fold back onto the start, and the step across the seam is 0.00417 against 0.06198 for the 99.9th percentile of ordinary steps (hook/loop.json, audio_report/checks.json)",
+  "hook": {
+    "rule": "every 6th frame (400 samples): 30-degree hue bins holding at least 3% of pixels with S >= 0.35 and V >= 0.25",
+    "required": {
+      "first5": {
+        "hue_bins": 4,
+        "mean_v": 0.3
+      },
+      "after": {
+        "hue_bins": 3,
+        "mean_v": 0.13
+      }
+    },
+    "measured": {
+      "first5_min_bins": 5,
+      "first5_min_mean_v": 0.5,
+      "rest_min_bins": 3,
+      "rest_min_mean_v": 0.306
+    },
+    "samples_exactly_at_the_minimum_bins": "8 of 400, at 5.4 s, 5.5 s, 5.9 s, 8.8 s, 9.2 s, 9.3 s, 25.4 s, 25.5 s",
+    "colour_help": "the first full render failed the hue-bin check, so the agent changed the look and re-rendered: the watch plate and bridges are teal instead of rhodium, four bearing jewels are emerald and amethyst instead of ruby, a rose, teal and violet nebula is added, and a vibrance curve and cool-violet shadows are graded in (NOTES.md, horology/watch.md)"
+  },
+  "photosensitivity": "mean frame luminance stays between 0.07 and 0.34, the largest step between two frames is 0.0092, there is no opposing flash pair in any second, at most 2.1% of pixels are near white in any frame, and there is no full-frame white flash (agent's measurement, hook/luma.json and hook/luma.png)",
+  "sound": "-14 LUFS integrated, true peak -1.8 dBTP, loudness range 2.9 LU, no sample at full scale, stereo correlation 0.906, the longest tone above 2 kHz lasts 0.215 s, all measured on the audio decoded from the final MP4 (audio_report/checks.json). To make ffmpeg's native AAC encoder deliver the brief's 320 kb/s on this clean synthesis (it settled at about 277 kb/s), the agent mixed a -70 dBFS white-noise floor under the encode",
+  "live_page_fps": {
+    "required": "at least 40 fps at 1080x1350 on an RTX 3090, ready within 20 s",
+    "measured": "ready in 17.3 s while other builds shared the GPU (the agent estimates about 15 s from a fresh browser profile and about 4 s with a warm shader cache); 55-59 fps through the film and 56-57 fps in explore mode at every tier, with adaptive resolution between 0.6 and 1.0 of full size (agent's measurement, tools/livetest.mjs and work/livetest.log, RTX 3090, Edge, ANGLE Direct3D 11)"
+  },
+  "code": {
+    "src_js": {
+      "files": 21,
+      "lines": 6151
+    },
+    "tools": {
+      "files": 19,
+      "lines": 1284
+    },
+    "note": "line counts include comments and blank lines; the-clockmaker.html is built from src/ by tools/build.mjs (esbuild)"
+  },
+  "video": {
+    "file": "the-clockmaker_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 17.3 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 320 kbps, copied unchanged from the master; -14 LUFS integrated, true peak -1.8 dBTP (as measured by the agent)",
+    "size_bytes": 88243685,
+    "quality_vs_master": {
+      "ssim": 0.987,
+      "psnr_avg_db": 43.7,
+      "psnr_worst_frame_db": 38.4
+    },
+    "not_in_repo": "the master the-clockmaker.mp4 (h264 High at about 24.8 Mbit/s, 125862951 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final report; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 456,
+      "total": 106648815,
+      "input_uncached": 952,
+      "input_cache_read": 103559432,
+      "input_cache_write": 2250195,
+      "output_incl_reasoning": 838236
+    },
+    "helper": {
+      "api_responses": 2,
+      "total": 28199,
+      "input_uncached": 4,
+      "input_cache_read": 6667,
+      "input_cache_write": 19085,
+      "output_incl_reasoning": 2443,
+      "model": "claude-haiku-5-5"
+    }
+  },
+  "estimated_api_price_usd": 27.74,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the build session's tokens at Anthropic's list prices on 2026-12-09. The web-fetch helper's 28,199 tokens would add about $0.07 at the same Sonnet prices; it ran on Haiku. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nprint reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"The Clockmaker\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X, so it must grab people in the first second.\n\n- **Brief:** read `D:\\demos\\_prompts\\the-clockmaker.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `D:\\demos\\the-clockmaker`.\n- **Output:** everything goes in `D:\\demos\\the-clockmaker`. Create the folder if it doesn't exist, and note the wall-clock start time.\n- **The heart of the brief is \"The law\":** one real Swiss lever escapement, ticking at 4 Hz, drives everything through an unbroken chain of real gears, each tier bigger and slower, down to a brass orrery whose planets orbit at their real periods. Every wheel turns exactly at the speed its ratio demands. The twist is that the orrery is the watch's own balance wheel, rocking four times a second, so it is one continuous camera move that ends exactly on frame 0.\n- **The money shot is frame 0:** a macro of a watch movement, with ruby jewels, blued screws and gold wheels, the balance wheel swinging and the escape wheel ticking.\n- **The hook is a hard requirement.**\n  - Frame 0 is the thumbnail and one of the best images in the film.\n  - Something happens by 1 s, and the idea is clear by 5 s.\n  - The film is vivid and many-coloured at every second, as `hook/colour.json` must prove.\n  - Read \"The hook\" twice.\n- **No text on screen, anywhere:** no captions, titles, labels, numbers, logos or UI words, and no writing in the world. Icons only. The owner was explicit about this.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up published figures and data. Cite your sources in NOTES.md. Don't download any assets.\n- **Build from scratch.**\n  - Read only your prompt and `D:\\demos\\_gpu\\`.\n  - Don't open, copy or modify other folders under `D:\\demos\\`, `C:\\Users\\Ryner\\agent-demos\\` or any skill folder: they belong to other builds.\n  - Don't edit anything in `D:\\demos\\_prompts\\` or `D:\\demos\\_gpu\\`.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with eight other build agents. Read `D:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node D:/demos/_gpu/turn.mjs --name the-clockmaker -- <command>`. `--status` shows the queue.\n  - Up to three jobs from different builds run at once while the machine has headroom; the watchdog decides how many. Your own jobs run one at a time. Expect to wait for your turn, run long waits in the background, and don't bypass the queue.\n- **Keep each turn under about 12 minutes.** There is a 20-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** the owner's local LLM server is stopped, and up to three renders share the 24 GB. Keep your page within about 7 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder on D:. Never write whole uncompressed frame sequences, and delete temporary files. C: is tight on space.\n- **Processes:**\n  - Launch Edge (`C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe`) with its own `--user-data-dir` inside your folder. Use a random 4xxxx port for any local server.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n**Machine:** Windows 11, NVIDIA RTX 3090 (24 GB), Ryzen 7 9700X (8 cores, 16 threads), 64 GB RAM. ffmpeg 8.1 and Node 25 are on PATH.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for, plus the total build time. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [
+    {
+      "kind": "Claude Code's built-in web-fetch subagent, launched by the agent itself",
+      "model": "claude-haiku-5-5",
+      "time_utc": "2026-12-09T02:45:56Z to 02:46:09Z",
+      "task": "fetch the JPL planetary physical parameters page (https://ssd.jpl.nasa.gov/planets/phys_par.html) and report the sidereal orbital periods of the eight planets and the sidereal rotation period of Earth, plus published F0 base colours for gold, brass, copper, steel, silver and rhodium if readable",
+      "tokens": 28199
+    }
+  ],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as D:\\demos\\_prompts\\the-clockmaker.md, written before the build started and unchanged since) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent launched one web-fetch helper to read JPL's planetary periods (see helpers) and received no follow-up messages; its context was compacted four times along the way. It made two full renders of the film and one partial re-render of the first 5.3 s: the first full render failed the hook's hue-bin check, so it changed the look (see hook.colour_help) and rendered again. Nine builds shared the PC through one GPU queue; the generation time leaves out the time spent waiting in it (see time). The agent's HTML, source, tools, horology/, hook/, audio_report/, stills and NOTES.md are copied unchanged, and work/ keeps its measurement files and logs; the film is a re-encode of its master (see video). contact_sheet.jpg (one frame every 2 s) and thumbnail.png (frame 0) were made from the agent's master afterwards.",
+  "not_in_repo": "tools/node_modules (esbuild, playwright-core and three, used only to build and capture), work/npm-cache and work/venv (package caches and the Python environment for the analysis scripts), work/capture/audio.wav (the clean 32-bit soundtrack from renderAudio()) and work/audio.wav (a 16-bit decode for the audio report), work/capture/frozen.html (a byte-identical copy of the-clockmaker.html used during the capture), the agent's work/start.txt marker and the master video (see video.not_in_repo)"
+}
