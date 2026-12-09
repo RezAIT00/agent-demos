@@ -1,0 +1,18 @@
+{
+  "name": "world-slices-xl",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "World Slices XL - Procedural Three.js 8-wedge walkable Earth disc & cinematic flight",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node tools/check_flight.mjs",
+    "render": "node tools/render.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "playwright-core": "^1.65.2"
+  }
+}
