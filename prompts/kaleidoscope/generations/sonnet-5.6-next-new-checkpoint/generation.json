@@ -1,0 +1,113 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Kaleidoscope",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 201.8,
+  "time": {
+    "definition": "generation time = wall clock from the task message to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running; time spent waiting for the GPU is not counted",
+    "gpu_turn_minutes": 99.7,
+    "gpu_turns": 66,
+    "end_point": "the agent's final report (06:48:48Z)",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "eight builds shared one RTX 3090 through a first-come-first-served GPU queue that allowed one job at a time, or two from different builds when the machine was cool"
+  },
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T22:48:03Z",
+    "routing_probe_answered": "2026-12-07T22:48:04Z",
+    "task_sent": "2026-12-07T22:49:43Z",
+    "master_video_written": "2026-12-08T06:44:39Z",
+    "final_report": "2026-12-08T06:48:48Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": "0.180.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "a custom three.js pipeline: the kaleidoscope is ray-folded per pixel through two first-surface mirrors, and the object chamber's 25 pieces (faceted shards, glass beads and 8 place gems with real refraction, before a frosted daylight window) are ray traced per pixel; eight separate 3D miniature worlds are rendered into their gems every frame, with parallax; the tulip field at full scale, the fair, the child and the brass-and-walnut kaleidoscope are ordinary meshes (the child and the kaleidoscope as signed-distance meshes). Accumulated sub-frame motion blur, depth of field with bokeh, bloom, vignette, slight chromatic aberration, an ACES-style tone map and grain. Film frames rendered through renderAt at 1620x2025 (1.5x), filtered down to 1080x1350 on the GPU and piped to x264 (-preset slow, CRF 15) in 20 resumable 120-frame segments, in Edge on the GPU (agent's description)",
+  "html_bytes": 395065,
+  "the_law": {
+    "mirrors": "two first-surface mirrors meeting at 30 degrees along the tube, so 360/30 = 12 sectors (dihedral symmetry of order 12); 0.9 reflectance per bounce, so a sector seen through k reflections is darkened by 0.9^k; Brewster 1817 for the geometry, Edmund Optics for protected aluminium reflectance (mirrors/mirrors.md)",
+    "symmetry_check": "with the 0.9-per-bounce darkening divided out, left/right and top/bottom mirror images agree within 2/255 on more than 99.99 % of pixels, mean difference under 0.004 of one 8-bit level, at four mirror settings (mirrors/symmetry.json)",
+    "tumbling": "a seeded rigid-body simulation of 25 pieces in an oil cell of 85 wt% glycerol in water (1.222 g/cm3, about 0.109 Pa.s at 20 C), recorded and replayed so every frame is deterministic; collisions use compound spheres",
+    "places": "eight living miniature places, each a few millimetres across, at about 1:1,000: tulip field, coral reef, lava flow, neon street, waterfall gorge, blossom hill, hot lake and desert"
+  },
+  "determinism": "the same t rendered twice, out of order and after a page reload, at eight times through the film: four bit-identical every time, the others differing in at most 125 of 5.8 million byte values, each by 1/255 (GPU rounding); the soundtrack is identical sample for sample (determinism.json)",
+  "hook": {
+    "rule": "every 6th frame (400 samples): 30-degree hue bins holding at least 3% of pixels with S >= 0.35 and V >= 0.25",
+    "required": {
+      "first5": {
+        "hue_bins": 5,
+        "mean_V": 0.32
+      },
+      "after": {
+        "hue_bins": 3,
+        "mean_V": 0.28
+      }
+    },
+    "measured": {
+      "first5_min_bins": 5,
+      "first5_min_mean_v": 0.5599,
+      "rest_min_bins": 3,
+      "rest_min_mean_v": 0.5662
+    },
+    "samples_exactly_at_the_minimum_bins": "19 of 400"
+  },
+  "photosensitivity": "mean frame luminance stays between 0.34 and 0.63, the largest step between two frames is 0.021, and there are no flashes (agent's measurement, hook/luma.png)",
+  "live_page_fps": {
+    "required": "at least 40 fps at 1080x1350 on an RTX 3090",
+    "measured": "ready in 15.2 s from a cold profile (other runs 15.8-18.5 s, and 23 s once on a heavily loaded machine); a film frame at 1080x1350 takes 3.5-16.3 ms at 18 points through the film (at least 61 fps), an explore frame 6.1 ms; about 2.1 GB of video memory (agent's measurement, tools/livetest.mjs, RTX 3090, Edge, ANGLE Direct3D 11)"
+  },
+  "code": {
+    "src_js": {
+      "files": 21,
+      "lines": 6876
+    },
+    "tools": {
+      "files": 15,
+      "lines": 864
+    },
+    "note": "line counts include comments and blank lines; kaleidoscope.html is built from src/ by build.mjs"
+  },
+  "video": {
+    "file": "kaleidoscope_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 17.7 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 320 kbps, copied unchanged from the master; -14 LUFS integrated, true peak -1.5 dBTP (as measured by the agent)",
+    "size_bytes": 90374586,
+    "quality_vs_master": {
+      "ssim": 0.979,
+      "psnr_avg_db": 41.9,
+      "psnr_worst_frame_db": 35.8
+    },
+    "not_in_repo": "the master kaleidoscope.mp4 (h264 High at about 31.9 Mbit/s, 161003003 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final report; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 429,
+      "total": 98855158,
+      "input_uncached": 938,
+      "input_cache_read": 96306461,
+      "input_cache_write": 1713202,
+      "output_incl_reasoning": 834557
+    }
+  },
+  "estimated_api_price_usd": 24.83,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-08. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nprint reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"Kaleidoscope\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X. The owner's latest posts did worse because they opened slowly and darkly, so this one must grab people in the first second.\n\n- **Brief:** read `D:\\demos\\_prompts\\kaleidoscope.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `D:\\demos\\kaleidoscope`.\n- **Output:** everything goes in `D:\\demos\\kaleidoscope`. Create the folder if it doesn't exist, and note the wall-clock start time.\n- **The heart of the brief is \"The law\":** an exact multi-mirror kaleidoscope with honest per-bounce darkening, whose object chamber holds tumbling pieces that are real, living miniature places.\n- **The money shot is frame 0:** a full-frame, jewel-coloured mandala, already turning, whose pieces are made of real places.\n- **The hook is a hard requirement.**\n  - Frame 0 is the thumbnail and one of the best images in the film.\n  - Something happens by 1 s, and the idea is clear by 5 s.\n  - The film is vivid and many-coloured at every second, as `hook/colour.json` must prove.\n  - Read \"The hook\" twice.\n- **No text on screen, anywhere:** no captions, titles, labels, numbers, logos or UI words, and no writing in the world. Icons only. The owner was explicit about this.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up published figures and data. Cite your sources in NOTES.md. Don't download any assets.\n- **Build from scratch.**\n  - Read only your prompt and `D:\\demos\\_gpu\\`.\n  - Don't open, copy or modify other folders under `D:\\demos\\`, `C:\\Users\\Ryner\\agent-demos\\` or any skill folder: they belong to other builds.\n  - Don't edit anything in `D:\\demos\\_prompts\\` or `D:\\demos\\_gpu\\`.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with seven other build agents. Read `D:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node D:/demos/_gpu/turn.mjs --name kaleidoscope -- <command>`. `--status` shows the queue.\n  - Usually only one render runs at a time, so expect to wait for your turn, and don't bypass the queue.\n- **Keep each turn under 10 minutes.** There is a 15-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** the owner's local LLM server is stopped. Keep your page within about 10 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder on D:. Never write whole uncompressed frame sequences, and delete temporary files. C: is tight on space.\n- **Processes:**\n  - Launch Edge (`C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe`) with its own `--user-data-dir` inside your folder. Use a random 4xxxx port for any local server.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n**Machine:** Windows 11, NVIDIA RTX 3090 (24 GB), Ryzen 7 9700X (8 cores, 16 threads), 64 GB RAM. ffmpeg 8.1 and Node 25 are on PATH.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for, plus the total build time. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as D:\\demos\\_prompts\\kaleidoscope.md, unchanged since before the build started) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers and received no follow-up messages; its context was compacted five times along the way. Near the end it found neon signs that read as letters, redrew or removed them and re-rendered the whole film. Eight builds shared the PC through one GPU queue; the generation time leaves out the time spent waiting in it (see time). The agent's HTML, source, tools, mirrors/, hook/, audio_report/, stills, determinism.json and NOTES.md are copied unchanged; the film is a re-encode of its master (see video). contact_sheet.jpg (one frame every 2 s) and thumbnail.png (frame 0) were made from the agent's master afterwards.",
+  "not_in_repo": "node_modules (playwright-core and three, used only for the capture), the agent's .start_time marker, and the master video (see video.not_in_repo)"
+}
