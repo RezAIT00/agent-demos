@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>◆</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #05040b; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+  #stage { position: relative; width: min(100vw, 80vh); height: min(125vw, 100vh); }
+  #c { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #c.dragging { cursor: grabbing; }
+  #veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #ring, #play { position: absolute; transition: opacity .6s ease; }
+  #ring { width: 64px; height: 64px; }
+  #ring circle { fill: none; stroke-width: 1.5; }
+  #play { width: 96px; height: 96px; opacity: 0; cursor: pointer; filter: drop-shadow(0 2px 18px rgba(0,0,0,.55)); }
+  #play.on { opacity: 1; pointer-events: auto; }
+  #play:hover .disc { fill: rgba(255,255,255,.22); }
+  #bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 10px; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
+  #bar.on { opacity: .75; pointer-events: auto; }
+  #bar:hover { opacity: 1; }
+  #bar button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(12,10,24,.55); padding: 8px; cursor: pointer; }
+  #bar button:hover { background: rgba(60,50,90,.8); }
+  #bar svg { width: 100%; height: 100%; fill: none; stroke: #efe9ff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  body.render #veil, body.render #bar { display: none; }
+  body.render { display: block; }
+  body.render #stage { width: 1080px; height: 1350px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="veil">
+    <svg id="ring" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="28" stroke="rgba(255,255,255,.12)"/>
+      <circle id="arc" cx="32" cy="32" r="28" stroke="#d9d0ff" stroke-linecap="round" stroke-dasharray="175.9" stroke-dashoffset="175.9" transform="rotate(-90 32 32)"/>
+    </svg>
+    <svg id="play" viewBox="0 0 96 96" role="button" aria-label="play">
+      <circle class="disc" cx="48" cy="48" r="44" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>
+      <path d="M39 31 L68 48 L39 65 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div id="bar">
+    <button id="bPause" aria-label="pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+    <button id="bReplay" aria-label="replay"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M7 3v4h4"/></svg></button>
+    <button id="bExplore" aria-label="explore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4.2"/><path d="M12 3v2M12 19v2"/></svg></button>
+    <button id="bFinger" aria-label="touch"><svg viewBox="0 0 24 24"><path d="M10 13V5a1.6 1.6 0 0 1 3.2 0v6l4.2 1.1a2 2 0 0 1 1.4 2.4L17.6 20H11l-4.4-5.6a1.5 1.5 0 0 1 2.3-1.9z"/></svg></button>
+  </div>
+</div>
+<script type="module">
+/*SCRIPT*/
+</script>
+</body>
+</html>
