@@ -1,0 +1,48 @@
+{
+  "label": "Gemini Neon (Medium)",
+  "film_title": "World Slices XL",
+  "date": "2026-12-09",
+  "harness": "Antigravity",
+  "model_requested": "Gemini 4 Neon (Medium)",
+  "reasoning_effort": "medium",
+  "build_time_minutes": 216,
+  "build_time_breakdown": {
+    "implementation_and_fixes_minutes": 75,
+    "render_and_stills_minutes": 141,
+    "note": "Active time excluding a quota pause (~1 h 15 min implementation/visual audit/fixes + 2 h 20 m 43 s rendering 3,000 frames on Intel Iris Xe D3D11 ANGLE)."
+  },
+  "gpu": "Intel Iris Xe Graphics (D3D11 ANGLE; laptop also has NVIDIA GeForce GTX 1650 with Max-Q Design)",
+  "cpu": "11th Gen Intel Core i7-11370H @ 3.30GHz",
+  "three_js": "0.174.0",
+  "renderer": "Procedural Three.js (0.174.0 via importmap, zero external assets) with 23 shared 512x512 procedural PBR DataTexture sets, triplanar micro-noise, 4-cascade 2048x2048 golden-hour CSM, HalfFloatType RenderPass with DepthTexture, half-res HalfResSSAOPass, UnrealBloomPass, OutputPass (ACESFilmicToneMapping), SMAAPass, and deterministic FilmGrainPass. Terrain uses 8 spatial chunks per wedge (~672k tris) with 3-tier distance LOD for flora and grid-snapped concentric grass rings. Video frames rendered deterministically at 2880x1620 (1.5x Lanczos supersampling) in Chrome D3D11 via playwright-core in six 500-frame chunks.",
+  "html_bytes": 677088,
+  "code": {
+    "src_js": {
+      "files": 26,
+      "lines": 19673
+    },
+    "src_css": {
+      "files": 1,
+      "lines": 179
+    },
+    "tools_mjs": {
+      "files": 3,
+      "lines": 693
+    },
+    "note": "line counts include comments and blank lines; tools/build.mjs bundles src/ into world-slices-xl.html"
+  },
+  "video": {
+    "file": "world-slices-xl_share.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 3000,
+    "duration_seconds": 100.0,
+    "codec": "h264 High, yuv420p, two-pass libx264 medium at ~6.8 Mbit/s, faststart, silent; re-encoded from the 325.4 MiB CRF 16 master to fit GitHub's 100 MB file limit",
+    "audio": "none (silent, per prompt)",
+    "size_bytes": 84943770,
+    "not_in_repo": "the master world-slices-xl.mp4 (libx264 slow CRF 16, 341221678 bytes, 325.41 MiB, too large for GitHub)"
+  },
+  "notes": "Generated with Gemini Neon (Medium) in Antigravity from prompts/world-slices-xl/prompt.md. Determinism check (tools/check_flight.mjs) verified 0-byte diff on repeated renderAt(12.5) before/after renderAt(50.0) and 4.48 m minimum camera clearance across 2,001 samples with zero clipping. thumbnail.png (960x540 from stills/01_overview.png), contact_sheet.jpg (1920x1440 3x4 grid of the 12 stills), and world-slices-xl_share.mp4 were created from the agent's delivered files for this PR.",
+  "not_in_repo": "world-slices-xl.mp4 (master, 325.41 MiB), node_modules (npm install restores esbuild, ffmpeg-static, ffprobe-static, and playwright-core)"
+}

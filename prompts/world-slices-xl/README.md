@@ -26,6 +26,7 @@ Before sending, `{{FOLDER}}` is replaced with the path of the output folder.
 | Generation | Still | Harness | Effort | Build time | Files |
 |---|---|---|---|---|---|
 | [Sonnet 5.6 (next) new checkpoint](generations/sonnet-5.6-next-new-checkpoint/) | <img src="generations/sonnet-5.6-next-new-checkpoint/thumbnail.png" width="260" alt="Sonnet 5.6 (next) new checkpoint, the whole disc of eight country wedges floating above the cloud sea"> | Claude Code (T3 Code) | xhigh | 13 h 24 min | [video](generations/sonnet-5.6-next-new-checkpoint/world-slices-xl_share.mp4) · [html](generations/sonnet-5.6-next-new-checkpoint/world-slices-xl.html) · [source](generations/sonnet-5.6-next-new-checkpoint/src/) · [notes](generations/sonnet-5.6-next-new-checkpoint/NOTES.md) · [contact sheet](generations/sonnet-5.6-next-new-checkpoint/contact_sheet.jpg) |
+| [Gemini Neon (Medium)](generations/gemini-neon-medium-antigravity/) | <img src="generations/gemini-neon-medium-antigravity/thumbnail.png" width="260" alt="Gemini Neon (Medium), the whole disc of eight country wedges floating above the cloud sea"> | Antigravity | medium | 3 h 36 min | [video](generations/gemini-neon-medium-antigravity/world-slices-xl_share.mp4) · [html](generations/gemini-neon-medium-antigravity/world-slices-xl.html) · [source](generations/gemini-neon-medium-antigravity/src/) · [notes](generations/gemini-neon-medium-antigravity/NOTES.md) · [contact sheet](generations/gemini-neon-medium-antigravity/contact_sheet.jpg) |
 
 ### Sonnet 5.6 (next) new checkpoint
 
@@ -121,3 +122,22 @@ Seen in the stills by the coordinating session:
 - **Backgrounds:** the countries sit close together, so a neighbour's landmark sometimes fills the background, such as a snowy peak behind the Opera House.
 
 `world-slices-xl_share.mp4` is the agent's video re-encoded to fit GitHub's 100 MB limit, with the same audio stream. The master is a 726.5 MB file at about 58 Mbit/s, and this copy has about an eighth of that. It is visibly softer in fine ground texture and foliage. Measured against the master, it averages 0.851 SSIM and 30.9 dB PSNR. The master `world-slices-xl.mp4` and `audio/soundtrack.wav` named in NOTES.md are not here. The page loads three.js from jsDelivr, so it needs a network connection.
+
+### Gemini Neon (Medium)
+
+| | | |
+|---|---|---|
+| <img src="generations/gemini-neon-medium-antigravity/stills/01_overview.png" width="260" alt="The whole disc above the cloud sea with all eight country wedges and gaps between them"> | <img src="generations/gemini-neon-medium-antigravity/stills/02_japan_paddies_shinkansen.png" width="260" alt="Japan, flooded rice paddies, shinkansen viaduct and Mount Fuji"> | <img src="generations/gemini-neon-medium-antigravity/stills/03_egypt_nile_pyramids.png" width="260" alt="Egypt, the Nile with boats below date palms and the pyramids"> |
+| <img src="generations/gemini-neon-medium-antigravity/stills/04_cutface_egypt_tomb.png" width="260" alt="Egypt's geological cut face opening into a painted tomb chamber"> | <img src="generations/gemini-neon-medium-antigravity/stills/06_brazil_copacabana_christ.png" width="260" alt="Brazil, Copacabana beach, city skyline and Christ the Redeemer"> | <img src="generations/gemini-neon-medium-antigravity/stills/09_india_taj_mahal.png" width="260" alt="India, the Taj Mahal and reflecting pool"> |
+| <img src="generations/gemini-neon-medium-antigravity/stills/10_australia_harbour_opera.png" width="260" alt="Australia, Sydney Harbour and Opera House"> | <img src="generations/gemini-neon-medium-antigravity/stills/11_kenya_mara_crossing.png" width="260" alt="Kenya, Mara River wildebeest crossing"> | <img src="generations/gemini-neon-medium-antigravity/stills/12_molten_core_dive.png" width="260" alt="Dive down the gap to the glowing central molten core"> |
+
+All 12 stills, including Iceland, Brazil's ocean aquarium cut face and the Grand Canyon, are in [`stills/`](generations/gemini-neon-medium-antigravity/stills/).
+
+What the agent wrote:
+- [`src/`](generations/gemini-neon-medium-antigravity/src/): 26 JavaScript modules (19,673 lines) and [`src/ui/overlay.css`](generations/gemini-neon-medium-antigravity/src/ui/overlay.css) (179 lines), bundled into [`world-slices-xl.html`](generations/gemini-neon-medium-antigravity/world-slices-xl.html) (677 KB) using three.js `0.174.0` via importmap.
+- [`tools/`](generations/gemini-neon-medium-antigravity/tools/): 3 scripts (693 lines) for esbuild bundling (`build.mjs`), deterministic flight & clearance checking (`check_flight.mjs`) and chunked Chrome D3D11 rendering (`render.mjs`).
+
+Highlights from [`NOTES.md`](generations/gemini-neon-medium-antigravity/NOTES.md):
+- **Active build & render time:** ~3 h 36 min total (~1 h 15 min implementation, visual audit & fixes, excluding a quota pause; 2 h 20 m 43 s rendering 3,000 frames at `2880×1620` Lanczos-downscaled to `1920×1080` on Intel Iris Xe D3D11 ANGLE).
+- **Determinism & clearance:** `0-byte diff` on repeated `renderAt(12.5)` before/after `renderAt(50.0)`; PCHIP spline flight checked across 2,001 samples with `4.48 m` minimum clearance and zero clipping/intersections.
+- **Video:** silent `1920×1080` `30 fps` `100.0 s` H.264 as requested by the prompt. `world-slices-xl_share.mp4` is re-encoded at ~6.8 Mbit/s to fit GitHub's 100 MB limit; the 325.4 MB CRF 16 master is not stored in this repo.
