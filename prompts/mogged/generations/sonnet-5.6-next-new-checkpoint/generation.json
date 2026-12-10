@@ -1,0 +1,119 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Mogged",
+  "date": "2026-12-09",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 213,
+  "time": {
+    "definition": "generation time = wall clock from the task message to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running; time spent waiting for the GPU is not counted",
+    "gpu_turn_minutes": 87.1,
+    "gpu_turns": 85,
+    "end_point": "the agent's final report (08:23:32Z)",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "nine builds shared one RTX 3090 through a GPU queue that ran up to three jobs at a time, from different builds, while the machine had the temperature, memory and CPU headroom",
+    "agents_own_figure": "NOTES.md gives about 6 hours (5 h 58 min) of wall clock, of which roughly 2 h were spent waiting in the shared render queue; that is the raw wall clock, not the generation time above"
+  },
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-09T02:20:35Z",
+    "routing_probe_answered": "2026-12-09T02:20:37Z",
+    "task_sent": "2026-12-09T02:20:56Z",
+    "master_video_written": "2026-12-09T08:08:41Z",
+    "final_report": "2026-12-09T08:23:32Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": "0.180.0 (from jsDelivr, via an import map)",
+  "renderer": "a custom three.js pipeline: a G-buffer with screen-space ambient occlusion, one key light with two shadow cascades, physically based materials with environment lighting written in code, depth-aware transparents, bloom with lens flare and streaks, vignette, slight chromatic aberration, an AgX tone map and grade, and film grain. Focus is deep everywhere (only the alien realm's background universes are defocused). Motion blur comes from 12 to 24 accumulated sub-frames over a half-frame shutter, plus a radial smear in the fast zooms. Each tier is its own scene in its own units with a floating origin. Film frames are rendered at 1620x2025 and downscaled to 1080x1350 with a Mitchell filter, in Edge on the GPU by playwright-core, and piped to x264 (CRF 16) in 20 resumable 120-frame segments (agent's description)",
+  "html_bytes": 410578,
+  "the_law": {
+    "ladder": "each ship is 100x the one before and is made of it: a 1.8 m astronaut, the 400 m hero ship, the 40 km dreadnought (hero-class ships docked in hangar cells and half-built in shipyards), the 4,000 km world-ship (its hull built of docked dreadnoughts in latitude rows), then a stream of about 760 world-ships, a galaxy, the cosmic web and the 93-billion-light-year observable universe; the camera spans about 27 orders of magnitude (scale/ladder.md)",
+    "spin_gravity": "the hero's ring has r = 99.4 m at 3.00 rpm, which is 1.00 g (omega = sqrt(g/r)) and exactly two turns in 40 s; the dreadnought's rings have r = 4,650 m at 0.439 rpm (scale/physics.md)",
+    "radiators": "blackbody glow at 700-1,400 K, dim red to orange, with colours computed from the CIE 1931 colour matching functions (Wyman, Sloan and Shirley fit)",
+    "plumes": "each drive glows in its propellant's emission lines from NIST's strong-line tables, converted to RGB: hero hydrogen (Balmer, pink-magenta), dreadnought argon (violet), world-ship sodium (amber), and each armada squadron a different one (xenon blue, lithium red, oxygen lime and others); argon and xenon use a documented mix of ionisation stages (scale/physics.md)",
+    "spaceflight": "no wings or banking: attitude changes are paired thruster puffs, with a thrust phase and a coast phase; no haze in vacuum, and one star lights each scene with inverse-square falloff",
+    "exaggerations": "the agent lists these in NOTES.md and scale/cosmos.md: approach, docking and the dreadnought's flip-and-burn are time-compressed; drives and point sources at cosmic scale are about 1,000x brighter than real; the stream of world-ships is far denser than a real fleet; the web inside the universe sphere is magnified and its galaxies drawn larger; a soft amber backdrop glow and a contracting home nebula keep frames from going dark; ships are rearranged in the dive so each tier appears; thruster puffs are drawn brighter than real"
+  },
+  "determinism": "renderAt(t) was called at 9 times through the film and again in reverse order: 7 were bit-identical, and at 38.6 s (and 39.0 s in a second test) 27 (19) of 364,500 pixels differed by one 8-bit level, which the agent puts down to the order in which the GPU sums the additive point layers; the soundtrack is deterministic (tools/det.mjs, tools/det2.mjs)",
+  "loop": "the mean absolute difference between frame 2399 and frame 0 is 7.5/255, against 5.7 between frames 0 and 1 and 12.5 between frames 2398 and 2399; every voice of the music is placed with wrap-around and the reverb runs twice round the loop, so the soundtrack joins its own start with no step (agent's check, tools/loopdiff.mjs)",
+  "hook": {
+    "rule": "every 6th frame (400 samples): 30-degree hue bins holding at least 3% of pixels with S >= 0.35 and V >= 0.25",
+    "required": {
+      "first5": {
+        "hue_bins": 4,
+        "mean_v": 0.3
+      },
+      "after": {
+        "hue_bins": 3,
+        "mean_v": 0.12
+      }
+    },
+    "measured": {
+      "first5_min_bins": 5,
+      "first5_min_mean_v": 0.439,
+      "rest_min_bins": 3,
+      "rest_min_mean_v": 0.241
+    },
+    "samples_exactly_at_the_minimum_bins": "33 of 400, in 9 of the film's 40 seconds",
+    "colour_help": "a first measurement without them failed the hue-bin rule in 56 of 320 samples, so the agent added a false-colour hue drift across the frame in five windows (2.6-5.7 s, 7.9-9.9 s, 11.6-13.1 s, 26.9-30.2 s and 38.0-39.25 s), on top of a grade with warm highlights, cool shade and a vibrance lift; NOTES.md discloses it"
+  },
+  "photosensitivity": "at most 1.3% of pixels are near white in any sampled frame (no white flash) and the whole frame's luma reverses at most once a second; one corner cell of a 6 x 5 grid (about 3% of the frame) reaches 4 luma reversals in a second from 10.7 to 11.0 s, during the fast camera whip out of the hangar, and again at 11.9, 19.4, 30.0, 37.7 and 38.4 s (agent's measurement, hook/colour.json lists the times; hook/luma.png)",
+  "sound": "-14.0 LUFS integrated, true peak -1.7 dBTP, loudness range 5.1 LU, no sample at or above 0.999, DC offset -1.8e-6; the largest short-term rise is 1.78 dB in a second and the largest fall -2.74 dB, while the momentary loudness falls -8.34 dB at 30.7 s for the designed hush; octave bands 63 Hz to 16 kHz: -29.1, -24, -21.8, -22, -24.6, -32.9, -47.1, -69.1, -83.8 dBFS; the agent inspected the spectrogram and found no steady tone above 2 kHz. All measured on the finished MP4 (audio_report/report.json). The AAC track averages about 283 kb/s, below the 320 kb/s the prompt asks for",
+  "live_page_fps": {
+    "required": "at least 40 fps at 1080x1350 on an RTX 3090, ready within 20 s",
+    "measured": "ready in 17.8-22.1 s while eight other builds shared the GPU (over 20 s on the busiest runs); 55-57 fps at the full 1080x1350 whenever the GPU was free, and 35-50 fps with the render size stepping down to 0.4x (432x540) through the world-ship and cosmic legs while other builds used the GPU; the film clock follows the audio clock (agent's measurement, tools/livetest.mjs, RTX 3090, Edge, ANGLE Direct3D 11)"
+  },
+  "code": {
+    "src_js": {
+      "files": 21,
+      "lines": 7262
+    },
+    "tools": {
+      "files": 21,
+      "lines": 724
+    },
+    "note": "line counts include comments and blank lines; mogged.html is built from src/js/*.js and src/index.html by tools/build.mjs"
+  },
+  "video": {
+    "file": "mogged_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 18.0 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 283 kbps, copied unchanged from the master",
+    "size_bytes": 91368354,
+    "quality_vs_master": {
+      "ssim": 0.972,
+      "psnr_avg_db": 40.3,
+      "psnr_worst_frame_db": 34
+    },
+    "not_in_repo": "the master mogged.mp4 (h264 High at about 35.5 Mbit/s, 178994607 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final report; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 456,
+      "total": 104022214,
+      "input_uncached": 914,
+      "input_cache_read": 101276856,
+      "input_cache_write": 1790722,
+      "output_incl_reasoning": 953722
+    }
+  },
+  "estimated_api_price_usd": 26.83,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the build session's tokens at Anthropic's list prices on 2026-12-10. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nprint reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"Mogged\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X, so it must grab people in the first second.\n\n- **Brief:** read `D:\\demos\\_prompts\\mogged.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `D:\\demos\\mogged`.\n- **Output:** everything goes in `D:\\demos\\mogged`. Create the folder if it doesn't exist, and note the wall-clock start time.\n- **The heart of the brief is \"The law\":** each ship is 100× bigger than the one before, and its finest detail is the ship before it. Real spaceflight physics and real light hold for everything except the alien. It is one continuous camera move with no cuts, and it ends exactly on frame 0 so the film loops.\n- **The money shot is frame 0:** the hero ship's hull filling the frame as its drive ignites over a vivid ringed planet, with an astronaut on EVA in the foreground for scale.\n- **The hook is a hard requirement.**\n  - Frame 0 is the thumbnail and one of the best images in the film.\n  - Something happens by 1 s, and the idea is clear by 5 s.\n  - The film is vivid and many-coloured at every second, as `hook/colour.json` must prove.\n  - Read \"The hook\" twice.\n- **No text on screen, anywhere:** no captions, titles, labels, numbers, logos or UI words, and no writing in the world. Icons only. The owner was explicit about this.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up published figures and data. Cite your sources in NOTES.md. Don't download any assets.\n- **Build from scratch.**\n  - Read only your prompt and `D:\\demos\\_gpu\\`.\n  - Don't open, copy or modify other folders under `D:\\demos\\`, `C:\\Users\\Ryner\\agent-demos\\` or any skill folder: they belong to other builds.\n  - Don't edit anything in `D:\\demos\\_prompts\\` or `D:\\demos\\_gpu\\`.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with eight other build agents. Read `D:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node D:/demos/_gpu/turn.mjs --name mogged -- <command>`. `--status` shows the queue.\n  - Up to three jobs from different builds run at once while the machine has headroom; the watchdog decides how many. Your own jobs run one at a time. Expect to wait for your turn, run long waits in the background, and don't bypass the queue.\n- **Keep each turn under about 12 minutes.** There is a 20-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** the owner's local LLM server is stopped, and up to three renders share the 24 GB. Keep your page within about 7 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder on D:. Never write whole uncompressed frame sequences, and delete temporary files. C: is tight on space.\n- **Processes:**\n  - Launch Edge (`C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe`) with its own `--user-data-dir` inside your folder. Use a random 4xxxx port for any local server.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n**Machine:** Windows 11, NVIDIA RTX 3090 (24 GB), Ryzen 7 9700X (8 cores, 16 threads), 64 GB RAM. ffmpeg 8.1 and Node 25 are on PATH.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for, plus the total build time. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as D:\\demos\\_prompts\\mogged.md, written before the build started and unchanged since) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent worked alone with no helpers and received no follow-up messages; its context was compacted five times along the way. Nine builds shared the PC through one GPU queue; the generation time leaves out the time spent waiting in it (see time). The agent's HTML, source, tools, scale/, hook/, audio_report/, stills, audio/music_stats.json, video/state.json and video/list.txt and NOTES.md are copied unchanged; the film is a re-encode of its master (see video). contact_sheet.jpg (one frame every 2 s) and thumbnail.png (frame 0) were made from the agent's master afterwards.",
+  "not_in_repo": "node_modules and .npm-cache (playwright-core and three, used only for the capture), audio/music.wav (the 15 MB soundtrack from renderAudio(), the same audio as in the film), tmp/ (the agent's scratch files: test renders, logs, one-off scripts and saved copies of NIST's line-table pages), the agent's .start_time and .start_epoch markers, and the master video (see video.not_in_repo)"
+}
