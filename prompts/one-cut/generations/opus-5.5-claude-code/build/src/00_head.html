@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One Cut 一太刀</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0a0f;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  #stage{position:relative;width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh;background:#0b0a0f}
+  #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #ui{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7%;box-sizing:border-box;cursor:pointer;user-select:none;
+      color:#efe6d2;letter-spacing:.42em;font-size:13px;text-transform:uppercase;background:rgba(10,8,14,.16);transition:opacity .25s}
+  #ui.hidden{opacity:0;pointer-events:none}
+  #ui span{padding:14px 22px;border-top:1px solid rgba(239,230,210,.35);border-bottom:1px solid rgba(239,230,210,.35)}
+  #hint{position:absolute;left:0;right:0;bottom:-26px;text-align:center;color:rgba(239,230,210,.32);font-size:11px;letter-spacing:.25em}
+  body.render #ui, body.render #hint{display:none}
+  body.render{display:block;background:#000}
+  body.render #stage{position:absolute;left:0;top:0;max-width:none;max-height:none}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"><div id="ui"><span>Click to play</span></div><div id="hint">space pause · ← → step · r replay</div></div>
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
