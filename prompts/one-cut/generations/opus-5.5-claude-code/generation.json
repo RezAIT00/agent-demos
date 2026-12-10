@@ -1,0 +1,120 @@
+{
+  "label": "Opus 5.5 (Claude Code)",
+  "film_title": "One Cut (一太刀)",
+  "date": "2026-12-09",
+  "harness": "Claude Code 2.1.337 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-opus-5-5",
+  "model_reported": "claude-opus-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 73,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 73.7,
+    "gpu_queue_wait_minutes": 0.7,
+    "gpu_turn_minutes": 6.6,
+    "gpu_turns": 26,
+    "end_point": "the agent's final reply (03:49:16Z)",
+    "source": "the session log for the start and end, and the GPU queue's turns.log for the jobs named one-cut-2, swept at 0.1 s resolution",
+    "context": "no other build used the GPU while this one ran; the other Opus 5.5 run of this prompt (not in this repo) finished its last GPU job 25 s before this one started"
+  },
+  "build_time_minutes": 73,
+  "build_time_note": "set to the generation time (GPU queue waits excluded); the wall clock is time.wall_clock_minutes. The agent reported 1 h 13 min 26 s, from its own start note to finishing NOTES.md",
+  "timeline_utc": {
+    "task_sent": "2026-12-10T02:35:35Z",
+    "first_context_compaction": "2026-12-10T03:19:50Z",
+    "final_capture_started": "2026-12-10T03:40:14Z",
+    "master_video_written": "2026-12-10T03:44:25Z",
+    "second_context_compaction": "2026-12-10T03:46:32Z",
+    "final_reply": "2026-12-10T03:49:16Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti (12 GB)",
+  "three_js": "0.170.0 (from jsDelivr, via a pinned import map)",
+  "renderer": "a real three.js scene (a procedural alley about 6 m by 60 m with signs, cables, lanterns and a vending machine, 7,600 instanced rain streaks, a planar puddle reflection, and a rigged ronin with two-bone IK limbs, procedural cloth, ink tendrils and smear frames) drawn into a three-target G-buffer (graded colour, normal plus depth, masks). A painter chain turns it into a print: a structure tensor and an 8-sector anisotropic Kuwahara brush, bloom shown only as halftone dots, CMY plate misregistration instead of blur, hatching in the shadows, Ben-Day screens, ink lines that boil on twos, the blade glow, media flickers, rain as ink, the world cut as a rigid screen-space slab, and paper and grain. A Canvas 2D brush engine draws the 斬, the sound-effect lettering, the focus lines, the flood and the poster. Captured with renderAt(frame/24) at 2880x1620 in Playwright's headless Chromium shell (ANGLE, Direct3D 11), downscaled with lanczos into four FFV1 chunks, then encoded once (agent's description)",
+  "html_bytes": 205598,
+  "html_lines": 3850,
+  "film": {
+    "fps": 24,
+    "frames": 216,
+    "duration_seconds": 9,
+    "beats": {
+      "standoff": [
+        0,
+        65
+      ],
+      "tension": [
+        66,
+        95
+      ],
+      "smash_drawings": [
+        96,
+        101
+      ],
+      "aftermath": [
+        102,
+        158
+      ],
+      "sheathe": [
+        159,
+        176
+      ],
+      "click": [
+        177,
+        178
+      ],
+      "collapse": [
+        178,
+        196
+      ],
+      "poster": [
+        197,
+        215
+      ]
+    },
+    "beats_format": "[first frame, last frame]",
+    "click_frame": 177
+  },
+  "code": {
+    "src": {
+      "files": 13,
+      "lines": 3839
+    },
+    "scripts": {
+      "files": 12,
+      "lines": 635
+    },
+    "note": "line counts include comments and blank lines; build/assemble.mjs joins build/src/ into one-cut.html; the scripts are the capture, audio, server, still and syntax-check helpers in build/ and the agent's test scripts in build/test/"
+  },
+  "video": {
+    "file": "one-cut.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 216,
+    "duration_seconds": 9,
+    "codec": "h264 High, yuv420p, BT.709, CRF 14, preset slow, faststart, about 89.7 Mbit/s",
+    "audio": "AAC-LC 48 kHz stereo, about 322 kb/s; -14.0 LUFS integrated, peak -1.5 dBFS with ebur128 peak=true (measured by the coordinating session)",
+    "size_bytes": 101230623,
+    "note": "the agent's master, unchanged. It is under GitHub's 100 MiB file limit, so no share copy was made"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the task to the final reply; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 140,
+      "total": 31316393,
+      "input_uncached": 280,
+      "input_cache_read": 30172069,
+      "input_cache_write_1h": 735642,
+      "output_incl_reasoning": 408402
+    }
+  },
+  "estimated_api_price_usd": 20.09,
+  "price_basis": "Claude Opus 5.5 list prices: $4 / 1M input, $20 / 1M output, $0.20 / 1M cache read, $8 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-09. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": null,
+  "task_message": "[T3 Code: the agent in T3 thread \"<orchestrator>\" sent this message, not the user.]\n\nAct as the implementation sub-agent for this task.\n\nRun this showcase build yourself, at the full quality bar. Do not delegate it or start subagents.\n\n1. Note the wall-clock start time.\n2. Read `~/demos/one-cut/PROMPT.md` in full. Replace every `{{FOLDER}}` in it with `<this folder>` and carry out that task exactly as written. Don't shorten it, skip deliverables or settle for a quick version: this run is the model's public showcase. Work only inside your own folder and never read or touch other folders under `~/demos/one-cut/`.\n3. Finish with a short final reply: what you built, the paths to the MP4, the HTML and the stills, anything that fell short, and the total build time.\n\nShared machine (this is not part of the prompt, but you must follow it): other builds often run on this PC at the same time, and running heavy work in parallel has crashed it. Read and follow `~/.claude/skills/gpu-turns/SKILL.md`:\n- Run every command that opens a browser with WebGL (screenshots, test renders, live-page checks, the final capture) and every ffmpeg video encode through `node ~/agent-skills/skills/gpu-turns/turn.mjs --name one-cut-2 -- <command>`.\n- Keep each turn under about 15 minutes. Capture the final video in resumable chunks, one wrapped command per chunk.\n- Light work runs without the queue: ffprobe, frame grabs, audio-only encodes, `-c:v copy` muxes and Node audio synthesis.\n- Close the browser at the end of every command, and cap ffmpeg at `-threads 8`.\n- A Chromium headless shell is already installed under `%LOCALAPPDATA%\\ms-playwright` (chromium_headless_shell-1223). Pass its exe as `executablePath` to `playwright-core`.",
+  "follow_up_messages": [],
+  "skills_loaded": [],
+  "helpers": [],
+  "not_in_repo": "build/cap/ (the four 2880x1620-sourced FFV1 capture chunks and the soundtrack WAV, 712.6 MB), the 109 PNG test renders and the test WAV in build/test/ (470.1 MB), and build/node_modules (npm install in build/ restores playwright-core)",
+  "notes": "The prompt was written by an orchestrating Claude Opus 5.5 session at the repo owner's request. The owner had seen ChetasLua's Ink Walker Street (a code-built remake of a Spider-Verse shot made with Blender and a Python paint compositor) and wanted a new, original shot with that mixed-media look, without Blender. The prompt was saved as ~/demos/one-cut/PROMPT.md, and prompt.md is that file unchanged. That session started this agent as a delegated task with no parent history; T3 Code put two lines in front of the task message. The task message pointed the agent at the prompt file and added the machine's GPU-queue rules; local paths in it are shortened here. The agent read the prompt and the gpu-turns SKILL.md in its first two seconds, then worked alone: the session log shows only Bash, Read and Write calls, with no skill loads, subagents or web searches, and it never touched the other run's folder. Claude Code compacted its context twice. Every turn reports claude-opus-5-5. This is the second of two Opus 5.5 xhigh runs of the prompt made that evening on two different Claude accounts; the owner chose this one for the repo. The agent's files are copied unchanged, except that the local agent-skills path in NOTES.md is replaced with <agent-skills>. thumbnail.png (frame 0) and contact_sheet.jpg (every 9th frame) were made from the MP4 by the coordinating session."
+}
