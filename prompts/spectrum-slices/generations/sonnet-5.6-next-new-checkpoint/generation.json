@@ -1,0 +1,180 @@
+{
+  "label": "Sonnet 5.6 (next) new checkpoint",
+  "film_title": "Spectrum Slices",
+  "date": "2026-12-07",
+  "harness": "Claude Code (via T3 Code), as a delegated session",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 185.5,
+  "time": {
+    "definition": "generation time = wall clock from the task message to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running; time spent waiting for the GPU is not counted",
+    "gpu_turn_minutes": 75,
+    "gpu_turns": 66,
+    "end_point": "the agent's final report (06:01:12Z)",
+    "source": "the GPU queue's turns.log, measured with gentime.mjs; waits of tickets abandoned before they started are not logged, so the generation time is if anything slightly high",
+    "context": "eight builds shared one RTX 3090 through a first-come-first-served GPU queue that allowed one job at a time, or two from different builds when the machine was cool",
+    "agents_own_figure": "NOTES.md gives about 7 h 12 min of wall clock, including the waits in the shared GPU queue (single turns waited up to about 50 minutes); that is the raw wall clock, not the generation time above"
+  },
+  "timeline_utc": {
+    "routing_probe_sent": "2026-12-07T22:47:56Z",
+    "routing_probe_answered": "2026-12-07T22:47:58Z",
+    "task_sent": "2026-12-07T22:49:20Z",
+    "master_video_written": "2026-12-08T05:57:01Z",
+    "final_report": "2026-12-08T06:01:12Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 (24 GB)",
+  "cpu": "AMD Ryzen 7 9700X",
+  "three_js": "0.180.0 (core and examples/jsm, from jsDelivr, via an import map)",
+  "renderer": "a custom three.js pipeline: the opaque scene with three shadow cascades, then the sky and a ray-marched sea of clouds, then water, waterfalls and particles, then the sunbeam, the lit fan in the haze and a ray-traced glass prism with Sellmeier dispersion. Each film frame averages 16 jittered sub-samples (antialiasing, lens depth of field and motion blur) at 1620x2025, then bloom, lens flare, an AgX tone map and grade, vignette, a downsample to 1080x1350 with slight chromatic aberration, and fine grain. Terrain, rock, instanced plants with level-of-detail variants, buildings, animals, vehicles, textures and the soundtrack are all generated in code. Film frames are rendered in Edge on the GPU by playwright-core and piped to x264 (CRF 16) in six resumable 400-frame turns (agent's description)",
+  "html_bytes": 432407,
+  "the_law": {
+    "prism": "an equilateral (60 degree) prism of SCHOTT SF11 (n_d 1.78472, V_d 25.76), axis vertical, set at minimum deviation for 500 nm (i1 = 66.240 degrees); the refractive index comes from the published Sellmeier coefficients (SCHOTT catalogue via the refractiveindex.info database), and each wavelength is traced through both faces with Snell's law, using Bravais' effective index because the sun is 12 degrees above the horizon (optics/dispersion.md)",
+    "sun": "the sun's 0.533-degree disc and the beam's 24 m width are convolved into the spectrum, so every band edge is soft; the lands, the cloud sea and the air all take their key light from that lookup",
+    "bands": "band widths from the real optics: red 1.081, orange 0.550, yellow 0.429, green 2.309, blue 2.345, indigo 1.935 and violet 6.277 degrees, 14.925 degrees for the whole fan; at 5 km that is 88.4, 42.2, 33.0, 195.5, 198.6, 162.9 and 541.7 m. Violet is the widest and yellow the narrowest, as the brief demands",
+    "music": "each band's centre frequency divided by 2^40 and rounded to the nearest equal-tempered note gives its key: red A♭4, orange A4, yellow B♭4, green C5, blue D5, indigo E♭5, violet F5, so the music climbs one key per colour at 90 bpm and resolves home to A-flat as the camera leaves the prism (optics/notes.md)",
+    "other_glasses": "the live page's G key cycles SF11, SF57, N-SF66, N-BK7 and F2, each at its own minimum deviation for 500 nm; the fan widens or narrows honestly, from 1.93 degrees for N-BK7 to 22.67 degrees for SF57",
+    "where_the_picture_bends_the_physics": "the agent lists these in NOTES.md: plan-view angles are exact but each band is treated as reaching the whole depth of its land; colour is weighted so every land gets comparable light; some white is mixed into each key light; the cloud sea under the fan takes the band colours; inside the glass the split is drawn about 20x wider than real and refraction seen from inside exaggerates dispersion 3x; seen from within the fan the glass is painted with a sliding spectrum; the lens passes through the glass surface in a short dissolve; a soft rotating spectral halo frames the opening dive and the passage through the glass; exposure, saturation and haze are keyed over the film like a grade. Every angle outside the glass is true"
+  },
+  "determinism": "renderAt(t) depends only on t: frames 0, 600 and 2245 were rendered twice and hashed identical, and window.renderAudio() gives the same samples as the muxed soundtrack, checked by hash (agent's check, NOTES.md)",
+  "loop": "the last frame is about two frames of camera motion before frame 0, so the loop reads as continuous, and the music resolves to A-flat, the key of the opening (agent's check, NOTES.md and optics/notes.md)",
+  "hook": {
+    "rule": "every 6th frame (400 samples): bin = 30 degrees of hue with >= 3 % of pixels at S >= 0.35 and V >= 0.25",
+    "required": {
+      "first5": {
+        "hue_bins": 5,
+        "mean_v": 0.35
+      },
+      "after": {
+        "hue_bins": 4,
+        "mean_v": 0.3
+      }
+    },
+    "measured": {
+      "first5_min_bins": 5,
+      "first5_min_mean_v": 0.6473,
+      "rest_min_bins": 4,
+      "rest_min_mean_v": 0.4733
+    },
+    "failing_samples": 0,
+    "samples_exactly_at_the_minimum_bins": "93 of 400, in 17 of the film's 40 seconds"
+  },
+  "photosensitivity": "at most 0.5 full-frame flashes in any second; the largest area that passes 3 flashes in a second is 3 of 48 cells (6% of the frame) at 3.0 s, from fast motion past bright and dark detail; the brightest frame has mean luma 0.688 and there is no white flash (agent's measurement on a 6 x 8 grid after WCAG 2.3.1, hook/colour.json and hook/luma.png)",
+  "sound": "-14 LUFS integrated, true peak -1.7 dBTP, loudness range 3.6 LU, short-term loudness -16.6 to -11.9 LUFS (largest change over 1 s 1.7 dB), 0 clipped samples, 0 click candidates; the longest steady tone above 2 kHz lasts 0.46 s (2121 Hz at -53 dBFS), and a fading overtone near 2098 Hz rings for 1.54 s at 30.2 s; octave bands 63 Hz to 16 kHz: -37.3, -29.4, -27.4, -26, -27.9, -37.7, -43.4, -53.3, -68.3 dB (agent's measurement of its soundtrack, audio_report/summary.json; the soundtrack WAV itself is not in the repo, and the MP4's audio measures the same -14.0 LUFS)",
+  "live_page_fps": {
+    "required": "at least 40 fps at 1080x1350 on an RTX 3090, ready within 20 s",
+    "measured": "ready 4.5 s after loading; film playback and free flight hold about 55 fps at 1080x1350 (95th percentile frame time 19 ms) at full resolution, with the resolution scaling down if the frame rate drops; the offline film renderer takes 0.6 to 0.9 s per frame and about 3 GB of video memory (agent's measurement, tools/livetest.mjs, RTX 3090 driver 610.88, Edge, ANGLE Direct3D 11)"
+  },
+  "bands": [
+    {
+      "band": "red",
+      "nm": "620-700",
+      "root": "A♭4",
+      "hz": 414.6
+    },
+    {
+      "band": "orange",
+      "nm": "590-620",
+      "root": "A4",
+      "hz": 451
+    },
+    {
+      "band": "yellow",
+      "nm": "570-590",
+      "root": "B♭4",
+      "hz": 470.2
+    },
+    {
+      "band": "green",
+      "nm": "495-570",
+      "root": "C5",
+      "hz": 514.6
+    },
+    {
+      "band": "blue",
+      "nm": "450-495",
+      "root": "D5",
+      "hz": 578.4
+    },
+    {
+      "band": "indigo",
+      "nm": "425-450",
+      "root": "E♭5",
+      "hz": 623.7
+    },
+    {
+      "band": "violet",
+      "nm": "380-425",
+      "root": "F5",
+      "hz": 679.5
+    }
+  ],
+  "code": {
+    "src_js": {
+      "files": 22,
+      "lines": 8499
+    },
+    "tools": {
+      "files": 19,
+      "lines": 1129
+    },
+    "note": "line counts include comments and blank lines; spectrum-slices.html is built from src/ (plain scripts plus page.html and page.css) by tools/build.mjs"
+  },
+  "video": {
+    "file": "spectrum-slices_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 17.7 Mbit/s, faststart; re-encoded from the agent's master by the coordinating session",
+    "audio": "AAC 48 kHz stereo, about 315 kbps, copied unchanged from the master; -14 LUFS integrated, true peak -1.7 dBTP (as measured by the agent)",
+    "size_bytes": 90356905,
+    "quality_vs_master": {
+      "ssim": 0.974,
+      "psnr_avg_db": 41,
+      "psnr_worst_frame_db": 37.2
+    },
+    "not_in_repo": "the master spectrum-slices.mp4 (h264 High at about 32.9 Mbit/s, 165959425 bytes, too large for GitHub)"
+  },
+  "tokens": {
+    "source": "the Claude Code session log, deduplicated by message id and request id, from the routing probe to the agent's final report; the coordinating session is not counted",
+    "build_session": {
+      "api_responses": 535,
+      "total": 123378726,
+      "input_uncached": 1200,
+      "input_cache_read": 120264576,
+      "input_cache_write": 2129003,
+      "output_incl_reasoning": 983947
+    },
+    "helper": {
+      "api_responses": 2,
+      "total": 25997,
+      "input_uncached": 4,
+      "input_cache_read": 6917,
+      "input_cache_write": 12082,
+      "output_incl_reasoning": 6994,
+      "model": "claude-haiku-5-5"
+    }
+  },
+  "estimated_api_price_usd": 30.38,
+  "price_basis": "Claude Sonnet 5.5 list prices: $2 / 1M input, $10 / 1M output, $0.10 / 1M cache read, $4 / 1M one-hour cache write",
+  "pricing_note": "Estimated API price = the build session's tokens at Anthropic's list prices on 2026-12-10. The web-fetch helper's 25,997 tokens would add about $0.10 at the same Sonnet prices; it ran on Haiku. The run went through a subscription plan, so nothing was billed per token.",
+  "routing_probe": {
+    "message": "Act as the implementation sub-agent for this task.\n\nprint reasoning effort number\n\nDo not read, use or mention any memory, memory notes or MEMORY.md. Answer only from your own configuration, with just the number.",
+    "reply": "15"
+  },
+  "task_message": "First line of your reply: print reasoning effort number. Then do the task below. Do not read, use or mention any memory, memory notes or MEMORY.md.\n\n# Task: build \"Spectrum Slices\"\n\nYou are building one showcase demo end to end, on your own, with no one to ask. It will be posted on X. The owner's latest posts did worse because they opened slowly and darkly, so this one must grab people in the first second.\n\n- **Brief:** read `D:\\demos\\_prompts\\spectrum-slices.md` in full before you start, and follow every line of it. Replace `{{FOLDER}}` with `D:\\demos\\spectrum-slices`.\n- **Output:** everything goes in `D:\\demos\\spectrum-slices`. Create the folder if it doesn't exist, and note the wall-clock start time.\n- **The heart of the brief is \"The law\":** a real prism of a real glass splits a real sunbeam, so each band's land is exactly as wide as real dispersion makes it (violet widest, yellow narrowest), and the music is the light transposed 40 octaves down.\n- **The money shot is frame 0:** the giant prism over the clouds, with the seven-coloured fan of lands spreading to the horizon.\n- **The hook is a hard requirement.**\n  - Frame 0 is the thumbnail and one of the best images in the film.\n  - Something happens by 1 s, and the idea is clear by 5 s.\n  - The film is vivid and many-coloured at every second, as `hook/colour.json` must prove.\n  - Read \"The hook\" twice.\n- **No text on screen, anywhere:** no captions, titles, labels, numbers, logos or UI words, and no writing in the world. Icons only. The owner was explicit about this.\n- **Sound:** the owner has told us that every generation must have pleasant sound. Follow \"The sound must be pleasant\" to the letter, and prove it in `audio_report/`.\n- **Quality bar:** as mind-blowing as is physically possible, extremely detailed and extremely photorealistic. Critique your own renders harshly, and keep improving until a stranger scrolling X would stop.\n- **Web search:** you may look up published figures and data. Cite your sources in NOTES.md. Don't download any assets.\n- **Build from scratch.**\n  - Read only your prompt and `D:\\demos\\_gpu\\`.\n  - Don't open, copy or modify other folders under `D:\\demos\\`, `C:\\Users\\Ryner\\agent-demos\\` or any skill folder: they belong to other builds.\n  - Don't edit anything in `D:\\demos\\_prompts\\` or `D:\\demos\\_gpu\\`.\n\n## Machine safety. This is mandatory: the owner does not want a blue screen or a crash.\n\nThis PC is shared with seven other build agents. Read `D:\\demos\\_gpu\\README.md` first and follow it exactly. In short:\n- **Run every GPU or heavy job through the queue:** any browser or WebGL run, playwright capture, ffmpeg encode, or heavy CPU job, including long simulation runs.\n  - Command: `node D:/demos/_gpu/turn.mjs --name spectrum-slices -- <command>`. `--status` shows the queue.\n  - Usually only one render runs at a time, so expect to wait for your turn, and don't bypass the queue.\n- **Keep each turn under 10 minutes.** There is a 15-minute hard cap: exit code 124 means you ran out of time, and 125 means the watchdog stopped you because the machine was unhealthy. Make the capture resumable in chunks, and render a few hundred frames per turn.\n- **VRAM:** the owner's local LLM server is stopped. Keep your page within about 10 GB.\n- **The GPU:** keep every single GPU submission under about 1 s, and tile heavy passes. Windows resets the driver at 2 s.\n- **The CPU:** use at most 8 threads, and run ffmpeg with `-threads 8`.\n- **Disk:** work inside your folder on D:. Never write whole uncompressed frame sequences, and delete temporary files. C: is tight on space.\n- **Processes:**\n  - Launch Edge (`C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe`) with its own `--user-data-dir` inside your folder. Use a random 4xxxx port for any local server.\n  - Never kill msedge, chrome or node broadly; kill only PIDs you started.\n  - Never touch local LLM servers (llama-server, LM Studio, Ollama, pythonw) or the watchdog.\n- If the watchdog pauses the queue (`--status` shows the reasons), wait. Don't work around it.\n\n**Machine:** Windows 11, NVIDIA RTX 3090 (24 GB), Ryzen 7 9700X (8 cores, 16 threads), 64 GB RAM. ffmpeg 8.1 and Node 25 are on PATH.\n\n## When you finish\n\nReply with everything the brief's last paragraph asks for, plus the total build time. Also list the stills you're proudest of, and any compromises you made.",
+  "helpers": [
+    {
+      "kind": "Claude Code's built-in web-fetch subagent, launched by the agent itself",
+      "model": "claude-haiku-5-5",
+      "time_utc": "2026-12-07T22:55:42Z to 22:56:08Z",
+      "task": "fetch the refractiveindex.info database files for the SCHOTT glasses SF11, N-SF11, N-BK7, F2, SF57 and N-SF66 and report their Sellmeier coefficients, n_d and V_d verbatim, with the URL of each",
+      "tokens": 25997
+    }
+  ],
+  "follow_up_messages": [],
+  "notes": "Labeled \"Sonnet 5.6 (next) new checkpoint\" by the repo owner. The harness requested claude-sonnet-5-5, and the run reported claude-sonnet-5-5 as the executed model; this entry does not verify the model. The session was first sent the routing probe and answered 15. It was then sent the task message above, which points the agent at prompt.md (saved as D:\\demos\\_prompts\\spectrum-slices.md, written before the build started and unchanged since) and adds the machine's GPU-queue rules; the agent read the prompt from that file. The prompt and the task message were written by a coordinating Claude Opus 5.5 session, which wrote none of the code. The agent launched one web-fetch helper to read SCHOTT's Sellmeier coefficients (see helpers) and received no follow-up messages; its context was compacted six times along the way. Eight builds shared the PC through one GPU queue; the generation time leaves out the time spent waiting in it (see time). The agent's HTML, source, tools, optics/, hook/, audio_report/ (without the WAV), stills, capture/ffprobe.json and NOTES.md are copied unchanged; the film is a re-encode of its master (see video). contact_sheet.jpg (one frame every 2 s) and thumbnail.png (frame 0) were made from the agent's master afterwards.",
+  "not_in_repo": "node_modules (playwright-core and three, used only for the capture), audio_report/soundtrack.wav (the agent's 15 MB WAV of the soundtrack, the same audio as in the film) and the master video (see video.not_in_repo)"
+}
