@@ -1,0 +1,16 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model_requested": "astra 6.3 (xhigh, Fast)",
+  "model_reported": "gpt-6.3-astra",
+  "harness": "Codex CLI 0.177.1 via T3 Code, as a delegated agent (provider instance codex_codex_cli, serviceTier priority)",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-11",
+  "timeline_local": { "prompt_sent": "2026-12-11T13:31:18-06:00", "final_reply": "2026-12-11T13:51:46-06:00" },
+  "build_time_minutes": 20.5,
+  "build_time_seconds": 1228,
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "concurrent_runs": ["anime-fight", "bubble-world (old prompt, cancelled 13:50)", "lava-lamp-world (old prompt, cancelled 13:50)", "every-sky (cancelled 13:50)", "bubble-world v2", "lava-lamp-world v2"],
+  "follow_up_messages": [],
+  "video": { "file": "rio-carnival.mp4", "width": 1080, "height": 1080, "fps": 30, "frames": 360, "duration_seconds": 12.0, "audio": null, "size_bytes": 33136320 },
+  "notes": "Demo day part 2. Prompt sent word for word with {{FOLDER}} filled in, as a fresh delegated task with no parent history. Prompt identical to agent-demos prompts/rio-carnival/prompt.md. Builder reports 79,248 voxels, 4 floats, 239 drummers, 2160x2160 supersampled render in 6m14s. final_reply is when the orchestrator received the completion notice."
+}
