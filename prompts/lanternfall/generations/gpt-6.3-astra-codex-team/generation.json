@@ -1,0 +1,36 @@
+{
+  "label": "GPT-6.3 Astra (Codex), agent team",
+  "model_reported": "gpt-6.3-astra",
+  "harness": "Codex CLI 0.177.1 via T3 Code 0.1.16-nightly.20261209.5980, every agent a delegated task",
+  "reasoning_effort": "xhigh",
+  "service_tier": "priority (Fast)",
+  "date": "2026-12-11",
+  "timeline_local": {
+    "prompts_sent": "2026-12-11T16:48:21-06:00",
+    "producer_final_reply": "2026-12-11T17:39:30-06:00"
+  },
+  "build_time_minutes": 51.1,
+  "build_time_note": "Wall-clock time from sending the messages to the Producer's final reply, which was the last to finish.",
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "follow_up_messages": [],
+  "video": {
+    "master_file": "space-battle.mp4 (not in the repo)",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2880,
+    "duration_seconds": 48,
+    "master_size_bytes": 193904570,
+    "integrated_loudness_lufs": -14.0,
+    "true_peak_dbtp": -1.6
+  },
+  "share_video": {
+    "file": "out/space-battle_share.mp4",
+    "size_bytes": 87913743,
+    "encode": "two-pass libx264 High at 14.5 Mbit/s, audio copied unchanged, to fit GitHub's 100 MB limit",
+    "ssim_vs_master": 0.975,
+    "psnr_avg_db": 40.67,
+    "psnr_worst_frame_db": 35.75
+  },
+  "included": "Source code and tools only (review images, renders and the WAV master left out), 26 of the 145 stills, the hook, audio and check reports."
+}
