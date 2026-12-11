@@ -1,0 +1,43 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#020407">
+<title>LANTERNFALL</title>
+<style>
+* { box-sizing: border-box }
+html, body { margin: 0; background: #020407; width: 100%; height: 100%; overflow: hidden; color-scheme: dark }
+body { display: grid; place-items: center; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent }
+main { position: relative; width: min(100vw,80vh); width:min(100vw,80dvh); aspect-ratio: 4/5; touch-action: manipulation }
+video { display:block; width:100%; height:100%; object-fit:contain; cursor:pointer }
+#view { display:none; position:fixed; inset:0; width:100% !important; height:100% !important; cursor:grab; touch-action:none; outline:none }
+#view:active { cursor:grabbing }
+#play {
+  appearance:none; position:absolute; bottom:10%; left:50%; width:clamp(62px,10vh,94px);
+  aspect-ratio:1; display:grid; place-items:center; padding:0; border-radius:50%;
+  transform:translate(-50%,50%); background:rgba(2,7,14,.68); color:#fff;
+  border:1px solid rgba(230,246,255,.8); box-shadow:0 2px 24px #0008,inset 0 1px 10px #d2f7ff1a;
+  backdrop-filter:blur(15px) saturate(140%); cursor:pointer; transition:background .2s,scale .2s;
+}
+#play:focus-visible { outline:2px solid white; outline-offset:5px }
+#play svg { width:43%; height:43%; margin-left:6%; filter:drop-shadow(0 0 4px #bdeaff66) }
+@media (hover:hover) { #play:hover { background:rgba(5,12,20,.85); scale:1.035 } }
+[data-mode="playing"] #play, [data-mode="orbit"] main { display:none }
+[data-mode="orbit"] #view { display:block }
+[data-mode="opening"] #play { cursor:progress }
+[data-mode="opening"] #play svg { opacity:.5 }
+[data-mode="opening"] #play::after { content:""; position:absolute; inset:-1px; border:2px solid transparent; border-top-color:white; border-radius:50%; animation:spin 1.05s linear infinite }
+@keyframes spin { to { transform:rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) { #play { transition:none } #play::after { animation:none !important } }
+</style>
+</head>
+<body data-mode="paused">
+<main>
+  <video id="film" src="./space-battle.mp4" playsinline loop preload="auto" disablepictureinpicture aria-label="LANTERNFALL" aria-keyshortcuts="Space E"></video>
+  <button id="play" type="button" aria-label="Play with sound" aria-keyshortcuts="Space Enter"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M5 4.4 Q5 1.65 7.4 3.04 L28 14.59 Q30.5 16 28 17.41 L7.4 28.96 Q5 30.35 5 27.6Z"/></svg></button>
+</main>
+<canvas id="view" tabindex="-1" aria-label="Orbit camera. Drag to rotate, right-drag to pan, wheel to zoom, double-click to focus, B for a locking pin, Home to reset, E to resume." aria-keyshortcuts="B Home E Escape"></canvas>
+<script type="module">/* INLINE_BUNDLE */</script>
+</body>
+</html>

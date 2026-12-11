@@ -1,0 +1,24 @@
+LANTERNFALL    /    Encoded picture measurements
+2880 frames at 60 fps. Evaluated every 60-frame window, including those crossing the loop.
+Peak broad flashes per second (>=50% coverage)   3
+Peak at 25%   4
+Peak at 75%   1
+Peak at 90%   0
+Peak at mean Y (linear)   2
+Broad peak witness centres (s)   18.033333, 18.566667, 18.9
+Near-white frames   none
+Large single-frame changes   830, 831
+Mean coded luma   37.937%
+Loop seam mean absolute RGB difference (0-255)   0.0000
+Failures   none
+Review   High local flash rate at 25% coverage / Inspect broad single-frame changes for abrupt cuts
+
+Decoded every frame in presentation order as full-range 8-bit RGB using BT.709 matrix coefficients.
+The chart and mean Y-prime use 0.2126 R + 0.7152 G + 0.0722 B on normalized code values.
+For flash analysis the same weights apply after a 2.4 display exponent. Spatial cells average 10 x 10 native pixels.
+A bright pulse requires the SAME cells to be at least 0.10 lower both before and after a central frame, within 15 frames on each side. A dark dip reverses the test. Witness times can vary within the cell group.
+The primary broad-screen proxy requires at least 50% of the picture. Also measured 25%, 75%, 90%, and an independent 0.10 excursion of the frame mean.
+Prefer local crests and troughs by frame mean. Reserve the rise and fall until a 0.025 mean reversal or the search limit, including at least the shortest interval supporting the required area.
+Choose disjoint intervals by earliest finish within every half-open 60-frame window of centres, wrapping the loop. Candidate lists overlap and are not counts.
+Single-step diagnostics use the same 0.10 change on 50% of cells in one frame. Near-white means all channels >= 245 for 99% or more of pixels.
+This production heuristic can include camera motion and miss slow, fine, or chromatic changes. It is not a formal photosensitivity assessment.

@@ -1,0 +1,85 @@
+{
+  "checks": [
+    "Frame index 2879 is scheduled at zero and the authored loop meets frame zero. Reverse seeks reproduce all 2880 poses.",
+    "Hero centre, or canopy during the close-up, stays in the upper two thirds.",
+    "Whole hero clears the bottom 12% outside the intentional cockpit insert.",
+    "Pose, view, focus and field of view agree at both ends of ascent and across the loop.",
+    "Canopy anchor reaches 2 m.",
+    "Camera and hero centre clear the static hull envelopes and ambient traffic.",
+    "No bounding sphere of an ice fragment occludes the hero centre.",
+    "No in-frame swarm position lies in a main hull interior proxy.",
+    "Fleet traffic meets the fighter, missile and tracer minima.",
+    "Event durations are positive. All scripted missile paths terminate at timed impact effects.",
+    "Cues are snapped to film frames. Matched physical events and cues agree within half a frame.",
+    "Both hero missiles stay within the safe area from release to drive strike.",
+    "No uncommanded fall in speed on approach to the keel.",
+    "Launch rails are centred and the hero bay is open at release.",
+    "The two major vacuum turns coast before the braking burns.",
+    "Both major recoil impulses oppose their shots and muzzle coordinates match.",
+    "Reactor, lava and sea-stack contacts agree with the authored actor positions.",
+    "Both spinal muzzles, the drive strikes and principal impacts project into the safe area.",
+    "Ascent rises through the oxygen band and aurora in order."
+  ],
+  "errors": [],
+  "notes": [
+    "The ascent is time-compressed. Its peak inferred pilot load is 38,935 g.",
+    "Projection warnings list start, end, largest extent and time of largest extent. The full silhouette can extend below two thirds while its tracked point remains above that line."
+  ],
+  "summary": {
+    "fighters": 140,
+    "peakSimultaneousInstancedMissiles": 85,
+    "strikeSamples": [
+      {
+        "release": 34.31,
+        "seen": 58,
+        "total": 58
+      },
+      {
+        "release": 34.56,
+        "seen": 51,
+        "total": 51
+      }
+    ],
+    "orbitalMissileLaunches": 359,
+    "orbitalTracerEvents": 3575,
+    "projectionWarnings": {},
+    "nearestCameraMetres": {
+      "sister_camera": [
+        2202.52332,
+        3.4
+      ],
+      "carrier_camera": [
+        65.15499,
+        26.68333
+      ],
+      "frigate_camera": [
+        451.45469,
+        31.46667
+      ],
+      "escort_camera": [
+        687.4053,
+        35.73333
+      ],
+      "swarm_camera": [
+        54.85775,
+        34.53333
+      ],
+      "ice_camera": [
+        8.20178,
+        4.91667
+      ],
+      "flagship_camera": [
+        23.80716,
+        34.73333
+      ],
+      "missile_camera": [
+        22.24233,
+        35.71667
+      ],
+      "corridor_camera": [
+        25.21973,
+        34.71667
+      ]
+    }
+  }
+}
