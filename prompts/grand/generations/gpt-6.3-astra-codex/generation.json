@@ -1,0 +1,43 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model_requested": "astra 6.3 on fast (gpt-6.3-astra, reasoningEffort xhigh, serviceTier priority)",
+  "model_reported": "gpt-6.3-astra (T3 delegate_task target; executedModel not reported)",
+  "harness": "Codex CLI 0.178.0-alpha.3 via T3 Code, as a delegated agent",
+  "reasoning_effort": "xhigh",
+  "service_tier": "priority",
+  "date": "2026-12-11",
+  "timeline_local": {
+    "prompt_sent": "2026-12-11T13:29:58-06:00",
+    "final_reply": "2026-12-11T14:00:30-06:00"
+  },
+  "build_time_minutes": 30.5,
+  "build_time_seconds": 1832,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "concurrent_runs": [
+    "golden-gate (until 13:46)",
+    "blockworld-hdr (until 13:49)",
+    "seven-wonders-slices (until 13:56)",
+    "rubiks-worlds"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "grand.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 3000,
+    "duration_seconds": 50.0,
+    "audio": "aac (LC) 48 kHz stereo 320 kb/s",
+    "size_bytes": 207304424
+  },
+  "notes": "Demo day part 1. Prompt sent word for word with {{FOLDER}} filled in, as a fresh delegated task with no parent history. Final-reply time is when the completion notice reached the orchestrator (±30 s). All required files present (piano/ x5, hook/ x5, audio_report/, 14 stills). Builder reports -14.2 LUFS, -1.7 dBTP; colour min 5 bins/0.453 first 5 s, 3 bins/0.257 overall, 0 failures of 500; Steinway D-274 scale (Chabassier & Durufle) with 4 estimated endpoint notes, 243 strings, B 4.97e-5 to 2.03e-2, stretch -12.43 c at A0 / +12.95 c at A7; 88 notes, 88 strikes; slow motion 1000x and 300x; 0-frame strike offset; encoded loop diff 2.668/255. It says itself the look is stylized procedural 3D, short of photoreal, and the automated full-speed playback dropped 220 presented frames. 2 s frame: looking down through rows of blue steel strings at a colourful city of painted houses with lit windows and gold domes, tightrope walkers with balance poles on the wires (some motion-blurred mid-throw), white felt hammers at bottom left and damper blocks at top. Vivid but toy-like CG, not photoreal. No subagent use reported.",
+  "share_video": {
+    "file": "grand_share.mp4",
+    "size_bytes": 93318747,
+    "encode": "two-pass libx264 High, 14.5 Mbit/s video, audio copied unchanged, to fit GitHub's 100 MB limit",
+    "ssim_vs_master": 0.9772,
+    "psnr_avg_db": 39.85,
+    "psnr_worst_frame_db": 34.49,
+    "master_in_repo": false
+  }
+}
