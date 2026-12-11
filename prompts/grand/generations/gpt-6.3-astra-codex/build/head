@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#030405;width:100%;height:100%;display:grid;place-items:center;overflow:hidden}canvas{width:min(80vh,100vw);height:min(100vh,125vw);touch-action:none}
+button{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:0;background:#10131b76;width:82px;height:82px;backdrop-filter:blur(14px);border-radius:50%;box-shadow:inset 0 0 0 1px #fff5;cursor:pointer}
+#p:after{display:block;content:'';margin:auto;width:26px;height:32px;background:ivory;clip-path:polygon(10% 0%,100% 50%,10% 100%)}#p.busy{background:none;width:38px;height:38px;border:1.5px solid #fff4;border-top-color:white;animation:r 1s linear infinite}
+#p.busy:after{display:none}@keyframes r{to{transform:translate(-50%,-50%) rotate(360deg)}}#dial{width:50px;height:50px;left:calc(50% + min(40vh,50vw) - 40px);top:auto;bottom:3%;color:white}svg{width:100%}
+</style>
+<script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<body><button id=p class=busy aria-label="Play"></button><button hidden id=dial aria-label="Speed"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M8 31A16 16 0 1 1 32 31"/><path id=needle d="M20 20L29 28"/><circle cx="20" cy="20" r="2"/></svg></button>
+<script>
+window.offline=new URLSearchParams(location.search).has('render')
+if(offline)document.getElementById('p').hidden=true
+window.ready=new Promise((r,j)=>{window.finish=r;window.fail=j})
+</script>
+<script type=module>
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'

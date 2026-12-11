@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#030405;width:100%;height:100%;display:grid;place-items:center;overflow:hidden}canvas{width:min(80vh,100vw);height:min(100vh,125vw);touch-action:none}
+button{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:0;background:#10131b76;width:82px;height:82px;backdrop-filter:blur(14px);border-radius:50%;box-shadow:inset 0 0 0 1px #fff5;cursor:pointer}
+#p:after{display:block;content:'';margin:auto;width:26px;height:32px;background:ivory;clip-path:polygon(10% 0%,100% 50%,10% 100%)}#p.busy{background:none;width:38px;height:38px;border:1.5px solid #fff4;border-top-color:white;animation:r 1s linear infinite}
+#p.busy:after{display:none}@keyframes r{to{transform:translate(-50%,-50%) rotate(360deg)}}#dial{width:50px;height:50px;left:calc(50% + min(40vh,50vw) - 40px);top:auto;bottom:3%;color:white}svg{width:100%}
+</style>
+<script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<body><button id=p class=busy aria-label="Play"></button><button hidden id=dial aria-label="Speed"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M8 31A16 16 0 1 1 32 31"/><path id=needle d="M20 20L29 28"/><circle cx="20" cy="20" r="2"/></svg></button>
+<script>
+window.offline=new URLSearchParams(location.search).has('render')
+if(offline)document.getElementById('p').hidden=true
+window.ready=new Promise((r,j)=>{window.finish=r;window.fail=j})
+</script>
+<script type=module>
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+const measured=[[2.01,1.41,71600,1375,2.326,0.241,11.14,49600000],
+[2.009,1.435,67000,1502,2.32,0.241,11.08,56100000],
+[2.008,1.457,62500,1619,2.315,0.241,11.01,63400000],
+[2.007,1.48,57787,1722,2.31,0.241,10.95,71600000],
+[1.997,1.505,52229,1788,2.305,0.24,10.89,80910000],
+[1.981,1.506,47494,1798,2.3,0.238,10.83,91430000],
+[1.965,1.492,43195,1773,2.295,0.236,10.76,103300000],
+[1.938,1.46,39737,1703,2.291,0.233,10.7,116800000],
+[1.911,1.419,36571,1618,2.287,0.229,10.64,131900000],
+[1.879,1.37,33851,1515,2.284,0.225,10.58,149100000],
+[1.842,1.316,31521,1404,2.282,0.221,10.51,168500000],
+[1.805,1.262,29376,1297,2.28,0.217,10.45,190400000],
+[1.762,1.207,27588,1190,2.278,0.211,10.39,215200000],
+[1.709,1.148,26243,1083,2.277,0.205,10.33,243100000],
+[1.655,1.096,25043,991,2.276,0.199,10.26,274800000],
+[1.602,1.051,23919,915,2.276,0.192,10.2,310500000],
+[1.548,1.012,22925,853,2.276,0.186,10.14,350900000],
+[1.495,0.982,21997,807,2.277,0.179,10.08,396500000],
+[1.442,0.96,21160,774,2.278,0.173,10.02,448100000],
+[1.378,0.937,20738,741,2.28,0.165,9.95,506300000],
+[1.837,1.117,7887,799,2.282,0.22,9.89,572200000],
+[1.757,1.108,7734,791,2.285,0.211,9.83,646600000],
+[1.66,1.091,7772,773,2.288,0.199,9.77,730700000],
+[1.591,1.095,7589,783,2.292,0.191,9.7,825700000],
+[1.482,1.071,7850,754,2.296,0.178,9.64,933100000],
+[1.403,1.067,7850,754,2.301,0.168,9.58,1054000000],
+[1.329,1.065,7850,756,2.306,0.16,9.52,1192000000],
+[1.259,1.063,7850,759,2.312,0.151,9.45,1347000000],
+[1.192,1.061,7850,762,2.318,0.143,9.39,1522000000],
+[1.129,1.059,7850,764,2.325,0.136,9.33,1720000000],
+[1.07,1.057,7850,766,2.332,0.128,9.27,1943000000],
+[1.013,1.053,7850,767,2.339,0.122,9.2,2196000000],
+[0.96,1.049,7850,766,2.347,0.115,9.14,2481000000],
+[0.909,1.045,7850,765,2.356,0.109,9.08,2804000000],
+[0.861,1.039,7850,763,2.365,0.103,9.02,3169000000],
+[0.816,1.033,7850,759,2.375,0.098,8.96,3581000000],
+[0.773,1.027,7850,755,2.385,0.093,8.89,4047000000],
+[0.732,1.02,7850,751,2.395,0.088,8.83,4573000000],
+[0.694,1.013,7850,746,2.406,0.083,8.77,5168000000],
+[0.657,1.006,7850,741,2.418,0.079,8.71,5840000000],
+[0.622,0.999,7850,735,2.43,0.075,8.64,6599000000],
+[0.59,0.991,7850,730,2.442,0.071,8.58,7457000000],
+[0.559,0.984,7850,725,2.455,0.067,8.52,8427000000],
+[0.529,0.977,7850,720,2.468,0.064,8.46,9523000000],
+[0.501,0.97,7850,715,2.482,0.06,8.39,10760000000],
+[0.475,0.964,7850,711,2.497,0.057,8.33,12160000000],
+[0.45,0.958,7850,707,2.512,0.054,8.27,13740000000],
+[0.426,0.952,7850,704,2.527,0.051,8.21,15530000000],
+[0.404,0.947,7850,701,2.543,0.048,8.14,17550000000],
+[0.383,0.941,7850,699,2.559,0.046,8.08,19830000000],
+[0.363,0.937,7850,697,2.576,0.044,8.02,22410000000],
+[0.344,0.932,7850,696,2.593,0.041,7.96,25320000000],
+[0.326,0.928,7850,695,2.611,0.039,7.9,28620000000],
+[0.308,0.924,7850,694,2.629,0.037,7.83,32340000000],
+[0.292,0.921,7850,694,2.648,0.035,7.77,36550000000],
+[0.277,0.917,7850,694,2.668,0.033,7.71,41300000000],
+[0.262,0.914,7850,694,2.687,0.031,7.65,46670000000],
+[0.249,0.91,7850,695,2.708,0.03,7.58,52740000000],
+[0.236,0.907,7850,695,2.728,0.028,7.52,59600000000],
+[0.223,0.904,7850,696,2.749,0.027,7.46,67350000000],
+[0.211,0.901,7850,697,2.771,0.025,7.4,76110000000],
+[0.2,0.898,7850,697,2.793,0.024,7.33,86000000000],
+[0.19,0.894,7850,697,2.816,0.023,7.27,97190000000],
+[0.18,0.891,7850,697,2.839,0.022,7.21,109800000000],
+[0.171,0.887,7850,697,2.863,0.02,7.15,124100000000],
+[0.162,0.883,7850,697,2.887,0.019,7.09,140200000000],
+[0.153,0.879,7850,696,2.912,0.018,7.02,158500000000],
+[0.145,0.875,7850,695,2.937,0.017,6.96,179100000000],
+[0.138,0.87,7850,693,2.962,0.017,6.9,202400000000],
+[0.13,0.866,7850,691,2.988,0.016,6.84,228700000000],
+[0.124,0.86,7850,689,3.015,0.015,6.77,258500000000],
+[0.117,0.855,7850,686,3.042,0.014,6.71,292100000000],
+[0.111,0.85,7850,683,3.069,0.013,6.65,330100000000],
+[0.105,0.844,7850,679,3.097,0.013,6.59,373000000000],
+[0.1,0.837,7850,674,3.126,0.012,6.52,421500000000],
+[0.095,0.831,7850,670,3.155,0.011,6.46,476300000000],
+[0.09,0.824,7850,664,3.184,0.011,6.4,538200000000],
+[0.085,0.817,7850,659,3.214,0.01,6.34,608200000000],
+[0.081,0.81,7850,652,3.245,0.01,6.27,687300000000],
+[0.076,0.802,7850,646,3.276,0.009,6.21,776700000000],
+[0.072,0.795,7850,639,3.307,0.009,6.15,877700000000],
+[0.069,0.787,7850,631,3.339,0.008,6.09,991900000000],
+[0.065,0.778,7850,623,3.371,0.008,6.03,1121000000000],
+[0.062,0.77,7850,615,3.404,0.007,5.96,1267000000000],
+[0.058,0.761,7850,606,3.438,0.007,5.9,1431000000000],
+[0.055,0.752,7850,598,3.471,0.007,5.84,1617000000000],
+[0.052,0.743,7850,588,3.506,0.006,5.78,1828000000000],
+[0.049,0.734,7850,577,3.54,0.006,5.72,2066000000000]]
+const PI=Math.PI,TAU=2*PI,{sin,cos,exp,sqrt,pow,abs,min,max,floor,round,log2}=Math,cl=x=>min(1,max(0,x)),mix=(a,b,x)=>a+(b-a)*x,smoo=x=>cl(x)**2*(3-2*cl(x)),step=(a,b,x)=>smoo((x-a)/(b-a)),span=(a,b,c,d,t)=>step(a,b,t)*(1-step(c,d,t))
+function seed(n){return ()=>((n=(Math.imul(1664525,n)+1013904223)>>>0)/4294967296)}
+const clock=[[0,.001],[.36,.001],[1,.013],[1.78,.036],[2.6,.18],[4,1],[29,1],[29.87,1/300],[35.13,1/300],[36,1],[46.1,1],[48,.045],[49.58,.001],[50,.001]]
+function tm(t,rate=false){let v=0;for(let i=1;i<clock.length;i++){let [a,p]=clock[i-1],[b,q]=clock[i],x=cl((t-a)/(b-a));if(rate&&t<=b)return mix(p,q,smoo(x));v+=(b-a)*(p*x+(q-p)*x*x*x*(1-x*.5))}return rate?.001:v}
+const end=tm(50),Q=[],wires=[],notes=[],keyName=m=>'C C# D D# E F F# G G# A A# B'.split(' ')[m%12]+(floor(m/12)-1)
+let nwhite=0
+for(let i=0;i<88;i++){
+ let [L,d,rho,T,p,H,M,K]=measured[i],m=i+21,black=keyName(m).includes('#'),nx=(nwhite-26+(black?0:.5))*23.45
+ if(!black)nwhite++
+ let N=i<8?1:i<13?2:3,mu=PI/4*(d*.001)**2*rho,wind=i>=20?0:(sqrt(d*d+4*d*d*(rho-7850)/(PI*8960))-d)/2
+ let B=PI**3*2e11*(d*.001)**4/(64*T*L**2)
+ let x=(i-43.5)*13.25+(i<20?-28:i<35?-8:i<53?4:i<71?20:37), y=i<20?48:26, ang=i<20?.39-i*.001:-.16+.0019*(i-20)
+ Q.push({i,m,L:round(L*1000),d,rho,T,p,H:round(H*1000),M,K,B,mu,wind,D:d+2*wind,N,x,y,ang,nx,black,name:keyName(m),str:[],ev:[],c:0})
+}
+// Solve octave targets from inharmonic partial coincidences, anchored at A4.
+for(let j=1;j<=48;j++)for(let sign of [-1,1]){
+ let i=48+j*sign,q=Q[i];if(!q)continue
+ let a=Q[sign<0?i:i-12],b=Q[sign<0?i+12:i],z=mix(6.1,1.18,step(4,44,a.i))
+ let delta=600*log2((1+4*z*z*a.B)/(1+z*z*b.B))
+ if(j<12){q.c=sign*delta*j/12;continue} let base=Q[i-sign*12]?.c||0
+ q.c=base+sign*delta
+}
+for(let q of Q){
+ let f=q.f=440*2**((q.m-69)/12+q.c/1200)
+ for(let j=0;j<q.N;j++){
+ let off=j-(q.N-1)*.5, s={q,id:wires.length+1,j,dx:off*(q.N===2?5.4:3.22),f:f*2**(off*.29/1200)}
+ q.str.push(s);wires.push(s)
+ }}
+const soft=t=>span(tm(14),tm(14.45),tm(18.8),tm(19.2),t),ped=t=>max(...[[19.5,22.42],[22.6,25.56],[26,27.38],[27.6,28.77],[28.85,36.2],[38.9,42.35]].map(([a,b])=>span(tm(a),tm(a+.12),tm(b),tm(b+.14),t)))
+function add(t,m,len,vel,hand='R'){
+ let q=Q[m-21],st=tm(t),off=st+len,free=off,u=soft(st)>.5
+ while(free<end&&ped(free)>.1)free+=.002
+ let v=vel/100,contact=(.00066+.00335*(1-q.i/87)**1.55)*(1.18-.36*v)
+ let e={frame:round(t*60),t,start:st,off,free,vel,hand,u,pedal:ped(st)>.4,q,contact,v,ids:q.str.filter(s=>!(u&&q.N===3&&!s.j)).map(s=>s.id)}
+ q.ev.push(e);notes.push(e);return e
+}
+const first=add(0,67,tm(4.55),84)
+let bars=[
+ [4.5,48,55,[64,67,72,71],69],[6.5,45,52,[69,null,64,67],65],[8.5,41,48,[65,69,72,76],73],[10.5,43,50,[74,71,67,null],70],
+ [12.5,48,55,[72,null,67,null],62],[14.5,48,55,[64,67,72,71],48],[16.5,45,52,[69,null,64,67],46],[18.5,41,48,[65,69,72,null],56],
+ [20.5,48,55,[76,74,72,67],65],[22.5,45,52,[69,72,76,null],71],[24.5,41,48,[77,76,72,69],73],[26.5,38,45,[74,77,81,79],82]]
+for(let [t,l,r,mel,v] of bars){
+ add(t,l,.92,v-13,'L');add(t+1,r,.9,v-18,'L')
+ mel.forEach((m,i)=>{if(m)add(t+.5*i,m,mel[i+1]===null?.93:.451,v+[1,-5,3,-4][i])})
+}
+add(28.5,43,.43,77,'L');add(28.5,71,.45,84)
+for(let m of [24,31,72,76,79])add(29,m,tm(35.92)-tm(29),m<50?89:99,m<50?'L':'R')
+for(let [t,m,l,v] of [[36,67,.94,60],[36,48,1,47],[37,64,.48,55],[37,55,.89,42],[37.5,67,.44,57],[38,69,.83,58],[38,41,.85,42],[39,67,.49,52],[39,43,.9,41],[39.5,62,.46,47],[40,48,1.93,44],[40,55,1.91,38],[40,60,1.91,48],[40,64,1.91,46],[40,67,1.91,48]])add(t,m,l,v,m<60?'L':'R')
+notes.sort((a,b)=>a.start-b.start);Q.forEach(q=>q.ev.sort((a,b)=>a.start-b.start))
+function action(q,t,list=q.ev){
+ let h=0,k=0,d=0,jack=0
+ for(let e of list){
+ let a=t-e.start,b=t-e.off;if(a<-.09||b>.18)continue
+ let w=.083-.048*e.v, r=cl(1+a/w),release=1-step(.0,.092,b)
+ k=max(k,smoo(r*1.07)*release)
+ d=max(d,step(.41,.94,r)*(1-step(0,.056,b)))
+ let height=a<=0?r**1.58:a<e.contact?1:1-.36*(1-(1-cl((a-e.contact)/.022))**2)
+ h=max(h,(height+.057*span(0,.027,.042,.079,b))*(1-step(.024,.14,b)))
+ jack=max(jack,step(.969,1,height)*(1-step(.005,.037,b)))
+ }return {k,h,d,jack}
+}
+function partial(s,n){return s.f*n*sqrt((1+s.q.B*n*n)/(1+s.q.B))}
+function amp(e){return min(5.4,1.10*(375/e.q.f)**.63)*e.v**1.25}
+function wave(s,u,t,events=s.q.ev){
+ let q=s.q,z=0;u=cl(u)
+ for(let e of events){let a=t-e.start;if(a<-.001||t>e.free+.4||a>6)continue
+ let h=q.H/q.L,v=2*s.f,dt=a+e.contact*.49,A=amp(e)*(e.u&&!s.j&&q.N===3?.23*(1-exp(-9*max(0,a))):1)
+ let phi=0
+ if(dt>0&&dt*v<3){
+ let w=e.contact*v
+ for(let m=-2;m<=2;m++)phi+=step(0,w,dt*v-abs(u-h+2*m))-step(0,w,dt*v-abs(u+h+2*m))
+ }
+ let mode=0
+ for(let n=1;n<=9;n++)mode+=sin(n*PI*h)*sin(n*PI*u)*sin(TAU*partial(s,n)*dt)*exp(-n*n*(.006+max(0,a)*.004))/n
+ if(a>=-.00043&&a<.003){
+ let width=.020+max(0,a)*7,xx=v*max(0,a)
+ for(let m=-2;m<=2;m++){
+ let incident=(u-h+2*m),image=(u+h+2*m)
+ for(let dir of [-1,1])phi+=step(-.00043,0,a)*.51*(exp(-(((incident+dir*xx)/width)**2))-exp(-(((image+dir*xx)/width)**2)))*(1-step(.00022,.002,a))
+ }}
+ z+=A*mix(phi,mode*1.27,step(1.4,2.9,dt*v))*exp(-.65*max(0,a)-32*max(0,t-e.free))
+ }return z
+}
+
+const R=seed(1825),rr=(a,b)=>mix(a,b,R()),pick=a=>a[floor(R()*a.length)],V=(...a)=>new T.Vector3(...a),C=x=>new T.Color(x),M=()=>new T.Matrix4(),vY=V(0,1,0),S=new T.Scene(),cam=new T.PerspectiveCamera(56,.8,.14,18000)
+const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true,logarithmicDepthBuffer:true}),canvas=renderer.domElement
+document.body.prepend(canvas)
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
+const world=new T.Group();S.add(world)
+let sky=new Float32Array(512*256*4)
+for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+ let a=(x/512-.5)*TAU,h=(y/256-.5)*PI, u=cos(a)*cos(h),v=sin(h),z=sin(a)*cos(h)
+ let sun=max(0,-.61*u+.66*v-.44*z)**44*13,ice=max(0,.74*u+.52*v+.43*z)**70*9
+ let panel=((abs(v-.43)<.075&&abs(sin(a*3))<.74)||abs(u-.11)<.021&&v>.15)?4:0
+ let rim=max(0,1-abs(v+.09)*3)**3*(.26+.7*sin(11*a)**6)
+ let light=max(.01,.21+.16*v+panel)
+ sky.set([light+sun+ice*.23+rim*1.7,light+sun*.59+ice*.63+rim*.55,light*1.24+sun*.25+ice+rim*.17,1],4*(512*y+x))
+}
+let skyTex=new T.DataTexture(sky,512,256,T.RGBAFormat,T.FloatType);skyTex.mapping=T.EquirectangularReflectionMapping;skyTex.needsUpdate=true
+let pm=new T.PMREMGenerator(renderer);S.environment=pm.fromEquirectangular(skyTex).texture;pm.dispose();S.environmentIntensity=.69
+S.background=C(0x11152b);S.fog=new T.FogExp2(0x57506a,.00121)
+let sun=new T.DirectionalLight(0xffd596,4.3),blue=new T.DirectionalLight(0x57baff,1.68),edge=new T.DirectionalLight(0xff963d,2.6)
+S.add(sun,sun.target,blue,edge,new T.HemisphereLight(0x859bff,0xf98c40,.22))
+blue.position.set(5,2,3);edge.position.set(-1,1,-4)
+sun.castShadow=true;const realTime=!offline||new URLSearchParams(location.search).has('test');sun.shadow.mapSize.setScalar(realTime?1536:3072);sun.shadow.bias=-.000085;sun.shadow.normalBias=.025;sun.shadow.radius=2
+let texData=new Uint8Array(512*512*4);for(let i=0;i<texData.length;i++)texData[i]=R()*256
+let grit=new T.DataTexture(texData,512,512);grit.wrapS=grit.wrapT=T.RepeatWrapping;grit.minFilter=T.LinearMipMapLinearFilter;grit.magFilter=T.LinearFilter;grit.generateMipmaps=true;grit.needsUpdate=true
+function material(m,r,kind=0){
+ let mat=new T.MeshStandardMaterial({metalness:m,roughness:r})
+ mat.customProgramCacheKey=()=>'mat'+kind
+ mat.onBeforeCompile=s=>{
+ s.uniforms.grit={value:grit}
+ s.vertexShader='varying vec3 vObj; varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+ vObj=position;
+ #ifdef USE_INSTANCING
+ vW=(instanceMatrix*vec4(transformed,1.)).xyz;
+ #else
+ vW=transformed;
+ #endif
+ `)
+ s.fragmentShader='uniform sampler2D grit;varying vec3 vObj;varying vec3 vW;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ vec2 gu=vec2(vW.x+vW.y*.57,vW.z+vW.y*1.21);
+ vec3 gr=texture2D(grit,gu*.069).rgb-.5;
+ float g2=texture2D(grit,gu*.0037).x-.5;
+ normal=normalize(normal+gr*${kind===1?'.26':kind===2?'.069':kind===4?'.009':'.05'});
+ diffuseColor.rgb*=1.+(gr.g+g2)*${kind===1?'.41':kind===4?'.013':'.15'};
+ roughnessFactor=clamp(roughnessFactor+gr.r*.1+g2*.12,.065,1.);
+ ${kind===3?`float a=gu.x+.36*gu.y+g2*.053;
+ float phase=a*3.41+.6*sin(.082*gu.y)+3.*sin(.12*a);
+ float row=smoothstep(.6,1.,sin(phase))*(1.-smoothstep(.3,3.,fwidth(phase)));
+ diffuseColor.rgb*=1.-.19*row-.12*texture2D(grit,vec2(.013*a,gu.y*.00008)).x;`:''}
+ ${kind===1?`diffuseColor.rgb*=1.-.32*smoothstep(.44,.5,abs(vObj.x));`:''}
+ `)
+ }
+ return mat
+}
+const paint=material(.08,.52),gold=material(.72,.24,2),metal=material(.91,.23,2),wool=material(0,.87,1),timber=material(.035,.54,3),ebony=material(.39,.16,4),glow=new T.MeshBasicMaterial(),dark=new T.MeshBasicMaterial({transparent:true,opacity:.22,depthWrite:false})
+const boxG=new T.BoxGeometry(),roundG=new RoundedBoxGeometry(1,1,1,1,.1),ballG=new T.SphereGeometry(.5,14,10),miniG=new T.SphereGeometry(.5,realTime?5:7,realTime?4:5),tubeG=new T.CylinderGeometry(.5,.5,1,realTime?10:16),fineG=new T.CylinderGeometry(.5,.5,1,7),coneG=new T.CylinderGeometry(.08,.5,1,12),ringG=new T.TorusGeometry(.44,.06,7,32),roofG=new T.CylinderGeometry(.01,.71,1,4).rotateY(PI/4),diskG=new T.CircleGeometry(.5,14).rotateX(-PI/2)
+const gilt=0xffb636,brass=0xe28a26,chrome=0xd9e8f6,ink=0x0c1120,ruby=0xc41637,linen=0xffeed1,walnut=0x793622
+let groups=[],batch,root
+function cluster(x=0,y=0,z=0,yaw=0,parent=null){return {x,y,z,yaw,parent,rx:0,rz:0,w:M(),m:M(),on:true}}
+let nodes=[],node=(...args)=>{let n=cluster(...args);nodes.push(n);return n}
+const temp=new T.Object3D(),tmpM=M()
+function start(){batch=new Map()}
+function obj(g,m,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,n=null){
+ temp.position.set(x,y,z);temp.scale.set(w,h,d)
+ if(rx?.isQuaternion)temp.quaternion.copy(rx);else temp.rotation.set(rx,ry,rz,'YXZ')
+ temp.updateMatrix()
+ let key=g.id+'-'+m.id;if(!batch.has(key))batch.set(key,{g,m,rows:[]})
+ batch.get(key).rows.push([temp.matrix.clone(),c,n])
+}
+function bake(range=0,center=null){
+ for(let {g,m,rows} of batch.values()){
+ let o=new T.InstancedMesh(g,m,rows.length),moving=[]
+ for(let i=0;i<rows.length;i++){
+ let [a,c,n]=rows[i];o.setMatrixAt(i,a);o.setColorAt(i,c?.isColor?c:C(c));if(n)moving.push([i,a,n])
+ }
+ o.castShadow=m!==glow&&m!==dark&&g.type!=="ExtrudeGeometry";o.receiveShadow=m!==glow;o.frustumCulled=!moving.length
+ if(!moving.length)o.computeBoundingSphere()
+ world.add(o);groups.push({o,moving,range,center})
+ }start()
+}
+function box(x,y,z,w,h,d,m,c,n,ry=0,rx=0,rz=0,g=boxG){obj(g,m,c,x,y,z,w,h,d,rx,ry,rz,n)}
+function pillow(x,y,z,w,h,d,m,c,n,ry=0,rx=0,rz=0){box(x,y,z,w,h,d,m,c,n,ry,rx,rz,roundG)}
+function ball(x,y,z,w,h,d,m,c,n,ry=0,rx=0,rz=0,g=ballG){box(x,y,z,w,h,d,m,c,n,ry,rx,rz,g)}
+function cyl(x,y,z,w,h,m,c,n,g=tubeG){box(x,y,z,w,h,w,m,c,n,0,0,0,g)}
+function rod(a,b,d,m,c,n,g=fineG){
+ let v=V(...b).sub(V(...a)),len=v.length(),rot=new T.Quaternion().setFromUnitVectors(vY,v.normalize())
+ obj(g,m,c,(a[0]+b[0])*.5,(a[1]+b[1])*.5,(a[2]+b[2])*.5,d,len,d,rot,0,0,n)
+}
+function hoop(x,y,z,w,m,c,n,rx=0,ry=0){obj(ringG,m,c,x,y,z,w,w,w,rx,ry,0,n)}
+function lamp(x,y,z,size,col=0xffbc52,n,g=miniG){ball(x,y,z,size,size*1.22,size,glow,C(col).multiplyScalar(4.2),n,0,0,0,g)}
+function arch(x,y,z,r,depth,mat,col,n,ry=0){
+ let sh=new T.Shape();sh.moveTo(-r*1.31,0);sh.lineTo(-r,0);sh.absarc(0,0,r,PI,0,true);sh.lineTo(r*1.31,0);sh.lineTo(r*1.31,r*1.28);sh.lineTo(-r*1.31,r*1.28);sh.closePath()
+ let g=new T.ExtrudeGeometry(sh,{depth,bevelSegments:3,bevelSize:r*.034,bevelThickness:r*.034,curveSegments:14}).translate(0,0,-depth/2)
+ obj(g,mat,col,x,y,z,1,1,1,0,ry,0,n)
+}
+const nearPos=(q,l,off=0)=>[q.x+off*cos(q.ang)+l*sin(q.ang),q.y,off*sin(q.ang)-l*cos(q.ang)]
+const wirePos=(s,l)=>nearPos(s.q,l,s.dx)
+let party=[0xff3347,0x029db3,0xffb314,0x31dfae,0xb43c83,0x3565c9,0xef5b29,0xa765db],bulbs=[0xffbe4a,0x67faff,0xff4327,0xff9e18,0xffe3a1]
+function syncGroups(eye){
+ for(let n of nodes){
+ temp.position.set(n.x,n.y,n.z);temp.rotation.set(n.rx,n.yaw,n.rz,'YXZ');temp.scale.set(1,n.length||1,1);if(!n.on)temp.scale.setScalar(1e-7);temp.updateMatrix()
+ if(n.parent)n.w.multiplyMatrices(n.parent.w,temp.matrix);else n.w.copy(temp.matrix)
+ }
+ for(let {o,moving,range,center} of groups){
+ o.visible=!range||eye.distanceToSquared(center)<range*range
+ if(realTime&&eye.length()>1150&&range>0&&range<=920)o.visible=false
+ if(realTime&&range&&range<=920&&center&&eye.distanceToSquared(center)>480**2)o.visible=false
+ if(o.visible&&moving.length){for(let [i,a,n] of moving)o.setMatrixAt(i,tmpM.multiplyMatrices(n.w,a));o.instanceMatrix.needsUpdate=true}
+ }}
+start()
+
+// Instrument. A local unit is one millimetre on the stage.
+const main=first.q,hx=main.x
+let wireDraw=[]
+function stringBank(bass){
+ let xyz=[],norm=[],uv=[],idx=[],segments=[],color=[]
+ for(let s of wires){
+ let q=s.q;if((q.i<20)!==bass)continue
+ let count=realTime?(q===main?162:bass?104:42):(bass?220:q===main?356:96),n=realTime?(bass?12:8):(bass?18:12),start=xyz.length/3
+ let r=q.D*.5
+ for(let k=0;k<=count;k++){
+ let u=k/count,l=q.L*u-q.H,[x,y,z]=wirePos(s,l)
+ for(let j=0;j<=n;j++){
+ let a=j*TAU/n,dx=cos(q.ang)*cos(a),dy=sin(a),dz=sin(q.ang)*cos(a)
+ let p=xyz.length/3
+ xyz.push(x+r*dx,y+r*dy,z+r*dz);norm.push(dx,dy,dz);uv.push(j/n,bass?l/q.wind:l)
+ let polish=.83+.14*step(0,4,abs(l))+.03*R()
+ color.push(polish,polish,polish)
+ if(j<n&&k<count)idx.push(p,p+n+1,p+1,p+1,p+n+1,p+n+2)
+ }}
+ segments.push({s,count,n,start})
+ }
+ let g=new T.BufferGeometry();for(let [k,v,d] of [['position',xyz,3],['normal',norm,3],['uv',uv,2],['color',color,3]])g.setAttribute(k,new T.Float32BufferAttribute(v,d))
+ g.setIndex(idx);g.attributes.position.setUsage(T.DynamicDrawUsage)
+ let mat=new T.MeshStandardMaterial({color:bass?0xff7934:0x9dc9f5,vertexColors:true,metalness:.86,roughness:bass?.235:.235})
+ mat.customProgramCacheKey=()=>'wire'+bass
+ mat.onBeforeCompile=s=>{
+ s.uniforms.grit={value:grit}
+ s.vertexShader='varying vec2 cylUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncylUV=uv;')
+ s.fragmentShader='uniform sampler2D grit; varying vec2 cylUV;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ float marks=texture2D(grit,vec2(cylUV.x*2.,cylUV.y*.013)).x-.5;
+ roughnessFactor+=marks*.15;
+ float helix=cylUV.y-cylUV.x;
+ vec3 slope=normalize(dFdx(vViewPosition)*dFdx(cylUV.y)+dFdy(vViewPosition)*dFdy(cylUV.y));
+ float r=fract(helix)-.5;
+ float keep=1.-smoothstep(.28,.77,fwidth(helix));
+ normal=normalize(normal+marks*.085*cross(slope,normal)${bass?'+slope*r*2.3*keep':''});
+ ${bass?'diffuseColor.rgb*=1.-.58*smoothstep(.32,.5,abs(r))*keep;':''}
+ `)
+ }
+ let o=new T.Mesh(g,mat);o.castShadow=o.receiveShadow=true;world.add(o);wireDraw.push({g,segments})
+}
+stringBank(false);stringBank(true)
+function wireMotion(t,pedDown){
+ let energy=0
+ for(let q of Q)for(let e of q.active)if(t>=e.start)energy+=e.v*exp(-2*(t-e.start))
+ for(let {g,segments} of wireDraw){
+ let arr=g.attributes.position.array,base=g.attributes.normal.array,change=false
+ for(let item of segments){
+ let {s,n,count,start}=item,q=s.q,open=q.i>=71||q.lift>.1
+ let sym=open?min(.082,energy*.027)*sin(t*TAU*s.f):0
+ let active=q.active.length||abs(sym)>.0001
+ if(!active&&!item.was)continue
+ item.was=active;change=true
+ for(let k=0;k<=count;k++){
+ let u=k/count,y=q.y+wave(s,u,t,q.active)+sym*sin(PI*u)
+ for(let j=0;j<=n;j++)arr[3*(start+k*(n+1)+j)+1]=y+q.D*.5*(realTime?base[3*(start+k*(n+1)+j)+1]:sin(TAU*j/n))
+ }}
+ if(change)g.attributes.position.needsUpdate=true
+ }}
+function pear(w,ratio){
+ let shape=new T.Shape()
+ shape.moveTo(0,0);shape.bezierCurveTo(9,0,12,-9,10,-19);shape.bezierCurveTo(8,-29,4,-41,3,-48);shape.lineTo(-3,-48);shape.bezierCurveTo(-5,-40,-11,-25,-11,-16);shape.bezierCurveTo(-11,-7,-8,0,0,0)
+ let g=new T.ExtrudeGeometry(shape,{depth:w-1,curveSegments:12,bevelSize:.48,bevelThickness:.5,bevelSegments:4}).translate(0,0,-w/2+.5).rotateY(PI/2);g.scale(1,ratio,ratio)
+ return g
+}
+const feltG=pear(10.4,1),underG=pear(10.55,.77),heartG=pear(10.72,.605)
+let pins=[],heads=[],keyNodes=[]
+for(let q of Q){
+ let {i,x,y,H,L,N,ang}=q, bass=i<20,r=q.D/2
+ let pivot=q.hammer=node(x,y-r-48,0),a=q.base=node(x,0,0),k=q.key=node(q.nx,-97,286)
+ let d=q.damper=node(...nearPos(q,bass?69:55),-ang)
+ // Blanc de laine, inner felt and hardwood moulding.
+ obj(feltG,wool,0xfff0d6,0,0,0,.96,1,1,0,0,0,pivot)
+ obj(underG,wool,i%5?0xd91935:0xe43e20,0,-5.5,0,.96,1,1,0,0,0,pivot)
+ obj(heartG,timber,0xda8844,0,-10.5,0,.96,1,1,0,0,0,pivot)
+ for(let j of [-1,1]){ball(5.16*j,-26,0,.27,4.6,4.6,timber,walnut,pivot);ball(5.22*j,-26,0,.22,2.7,2.7,metal,chrome,pivot)}
+ rod([0,-34,4],[0,-34,146],5.4,timber,0xe6b578,pivot,tubeG)
+ pillow(0,-46,-2,8,9,7,timber,0xd49454,pivot)
+ rod([0,-35,125],[0,-40,125],8,wool,0xc18451,pivot)
+ for(let s of q.str){
+ let [x1,y1,z1]=wirePos(s,-H),[x2,y2,z2]=wirePos(s,L-H)
+ let tune=wirePos(s,-H-84-s.j*24),[tx,ty,tz]=tune
+ pins.push(tune)
+ let hitch=wirePos(s,L-H+max(27,min(105,L*.105)))
+ rod([x1,y,z1],[tx,ty+5,tz],min(q.d,1.35),metal,chrome,null,tubeG)
+ cyl(tx,ty+4,tz,7.2,29,metal,0xb9bdc4);cyl(tx,ty-5,tz,10.6,1.7,gold,gilt)
+ pillow(tx,ty+18.2,tz,5.6,9,5.6,metal,chrome,null,.34)
+ for(let j=0;j<4;j++)hoop(tx,ty+4+1.16*j,tz,9.3,metal,bass?0xff8434:chrome,null,PI/2)
+ rod([x2,y,z2],[...hitch],q.d,metal,chrome)
+ rod([hitch[0],y-9,hitch[2]],[hitch[0]+1.8,y+7,hitch[2]-2.3],4.3,metal,chrome)
+ for(let dz of [-2,7])rod([x2,y-8,z2-dz],[x2+(dz<0?-2:2),y+4,z2-dz],2.46,metal,0xe3d3b0)
+ if(i<53){
+ hoop(x1,y,z1,3.9,gold,gilt,null,0,-ang)
+ cyl(x1,y-7,z1,3.4,10,gold,gilt)
+ }
+ }
+ let [ax,ay,az]=nearPos(q,-H),[bx,by,bz]=nearPos(q,L-H)
+ pillow(ax,y-19,az+60,17,26,147,gold,gilt,null,-ang)
+ pillow(ax,y-39,az+72,16,22,168,timber,walnut,null,-ang)
+ if(i<53){
+ pillow(ax,y+2.5,az,12.2,2.6,5.8,gold,gilt,null,-ang)
+ pillow(ax,y-4.4,az,11.9,6.2,5.4,gold,brass,null,-ang)
+ }else pillow(ax,y+5,az,15,9.7,14,gold,gilt)
+ pillow(ax-41*sin(ang),y+.5,az+41*cos(ang),15,3.1,10,wool,ruby,null,-ang)
+ // Beech bridge cap and graphite crown, duplex and hitch plate.
+ let next=nearPos(Q[i+1]&&i!==19?Q[i+1]:q,Q[i+1]&&i!==19?Q[i+1].L-Q[i+1].H:L-H)
+ let len=max(15,Math.hypot(next[0]-bx,next[2]-bz)+2),angle=-Math.atan2(next[2]-bz,next[0]-bx)
+ let mx=(bx+next[0])/2,mz=(bz+next[2])/2
+ box(mx,(y-3)/2,mz,len,y-3,17,timber,0xba6434,null,angle)
+ box(mx,y-2.25,mz,len,4.4,17.4,paint,0x28212b,null,angle)
+ let ht=nearPos(q,L-H+max(27,min(105,L*.105)))
+ pillow(ht[0],y-11,ht[2],19,19,32,gold,gilt)
+ if(i<71){
+ let size=bass?43:26
+ pillow(0,9.6,0,11,7,size,ebony,0x181422,d)
+ pillow(0,6.3,0,10.7,1.6,size-1,wool,ruby,d)
+ for(let j of [-1,1])pillow(0,3.1,j*size*.26,9.2,5.6,size*.38,wool,linen,d)
+ rod([5,7,0],[6,-61,0],.89,metal,chrome,d)
+ for(let j of [-1,1]){cyl(0,13.2,j*size*.32,2.3,.6,gold,gilt,d);lamp(0,14,j*size*.32,.84,0xff7d27,d)}
+ }
+ // Capstan, wippen, repetition lever, jack, spring and check.
+ let j=q.j=node(0,-83,89,0,a)
+ rod([0,-102,157],[0,-81,135],4.9,gold,gilt,a)
+ pillow(0,0,16,9,7,89,timber,0xe69f58,j,0,0)
+ rod([0,0,0],[0,21,11],4.7,timber,0xf9c985,j)
+ rod([0,15,0],[0,20,53],4.8,timber,0xe8b673,j)
+ rod([-2,5,0],[-2,15,30],.68,metal,chrome,j)
+ pillow(0,-78,-12,11,14,6,wool,ruby,a,0,.24)
+ rod([0,-100,-5],[0,-76,-12],2,metal,chrome,a)
+ cyl(0,-96,286,10,3,wool,ruby,a)
+ cyl(0,-95,286,4,16,metal,chrome,a)
+ for(let [yy,zz] of [[-84,94],[-71,148]])rod([-5,yy,zz],[5,yy,zz],4,wool,ruby,a)
+ // The front of each key rotates about the balance rail.
+ if(q.black){pillow(0,24,148,12.8,23,98,ebony,0x110f17,k);box(0,7,144,13,20,136,timber,0x4f2f1f,k)}
+ else {pillow(0,8,218,22.9,20,59,paint,0xfcead1,k);box(0,8,148,12.5,20,91,paint,0xffefd8,k)}
+ rod([0,0,115],[x-q.nx,-5,-264],10.5,timber,0xc07a3d,k)
+}
+bake()
+for(let q of Q){
+ if(abs(q.i-main.i)>2)continue
+ for(let i=0;i<530;i++){let z=rr(-6,6),x=rr(-4.88,4.88)
+ let y=-.33+.5-.055*z*z
+ rod([x,y-.23,z],[x+rr(-.055,.055),y+rr(0,.15),z+.05],rr(.012,.031),wool,pick([linen,0xe7caaa,0xfffbe6]),q.hammer)}
+ for(let s of q.str)for(let i=0;i<23;i++)ball(s.dx+rr(-.25,.25),.432,rr(-.47,.47),.122,.048,.16,wool,0xb89a72,q.hammer,0,0,0,miniG)
+}
+bake(85,V(hx,26,0))
+function mechanism(t,live){
+ let sustain=live?live.sustain:ped(t),shift=3.2*(live?live.soft:soft(t))
+ for(let q of Q){
+ let events=live?live.notes[q.i]:q.ev
+ if(!live&&t>end-.2&&q===main)events=[{...first,start:end,off:end+2,free:end+2}]
+ q.active=events.filter(e=>t>=e.start-.001&&t<e.free+.35&&t-e.start<6)
+ let {k,h,d,jack}=action(q,t,events)
+ q.lift=max(sustain,d)
+ q.damper.y=q.y+.5*q.D+q.lift*9.3
+ q.base.x=q.x+shift;q.key.x=q.nx+shift;q.key.rx=.042*k
+ q.j.y=-83+k*14;q.j.rx=jack*.19
+ let ang=Math.asin(48*(1-h)/146)
+ q.hammer.x=q.x+shift;q.hammer.rx=-ang
+ q.hammer.z=146*(1-cos(ang))+34*sin(-ang)
+ q.hammer.y=q.y-q.D/2-48*(1-h)-34*(1-cos(ang))+h*wave(q.str[q.N-1],q.H/q.L,t,q.active)
+ }
+ wireMotion(t,sustain)
+}
+
+const houseColors=[0xe64934,0x059f9f,0x166c9b,0xffb51c,0xcb3752,0xad67cd,0x4ac9a3,0xff7538,0xf3756c],tiles=[0x9b1b34,0x137680,0x193f65,0xaa3822,0x427d94,0x344258,0xea4537],leaves=[0x13775b,0x7bac3c,0x268265,0x15544e]
+let marketQ=Q[45],market=nearPos(marketQ,marketQ.L-marketQ.H),lamps=[],commute=[],cars=[],dusts=[]
+function fest(a,b,depth,count){
+ let p=a
+ for(let j=1;j<=count;j++){
+ let t=j/count,pt=a.map((v,k)=>mix(v,b[k],t)-(k===1?sin(t*PI)*depth:0))
+ rod(p,pt,.048,paint,ink)
+ lamp(...pt,.37,pick(bulbs));p=pt
+ }}
+function tree(x,z){
+ let h=rr(1.5,4.6);cyl(x,h*.45,z,.32,h,paint,walnut,null,fineG)
+ ball(x,h,z,h*.76,h*1.22,h*.71,paint,pick(leaves),null,0,0,0,miniG)
+}
+function home(x,z,w,h,d,detail){
+ let body=pick(houseColors),roof=pick(tiles),trim=pick([0xffdc94,0xf6e4d0,0xf89541]),floors=floor(h/3),tower=R()<.13
+ box(x,.105,z,w+1,.21,d+1,paint,0x886755)
+ box(x,h*.5,z,w,h,d,paint,body)
+ box(x,h-.18,z,w+.51,.46,d+.51,paint,trim)
+ if(tower){
+ cyl(x,h+1,z,w*.67,2,paint,body)
+ cyl(x,h+2,z,w*.72,.5,gold,gilt)
+ ball(x,h+2.05,z,w*.69,w*.81,w*.69,R()<.65?gold:paint,R()<.6?gilt:roof)
+ cyl(x,h+2+w*.48,z,.12,2.1,gold,gilt,null,fineG);lamp(x,h+3+w*.48,z,.45)
+ }else{
+ box(x,h+1.19,z,w+.66,2.85,d+.66,paint,roof,null,0,0,0,roofG)
+ box(x+w*.24,h+1.57,z+.12*d,.68,2.3,.72,timber,0x9b4527)
+ }
+ let lit=C(pick([0xffd16f,0xff7a2b,0xffea9e,0xffbc49,0x8ceafa])).multiplyScalar(rr(1.5,4))
+ for(let j=0;j<floors;j++){
+ let y=1.72+3*j
+ for(let k of [-1,1]){
+ let dx=x+k*w*.249
+ box(dx,y,z+d*.505,w*.17,1.41,.15,glow,R()<.81?lit:C(0x282339))
+ if(detail){
+ box(dx,y-.73,z+d*.51,w*.25,.17,.37,paint,trim)
+ box(dx,y,z+d*.518,.077,1.4,.08,paint,ink)
+ for(let sign of [-1,1])box(dx+sign*w*.12,y,z+d*.511,w*.054,1.52,.18,paint,roof)
+ }
+ }
+ let side=x+(x<0?1:-1)*w*.505
+ box(side,y,z,.15,1.33,d*.46,glow,lit)
+ if(detail){box(side,y,z,.21,1.43,.24,paint,ink);box(x,y-1.32,z,w+.16,.13,d+.16,paint,trim)}
+ }
+ if(detail){
+ box(x,1.1,z+d*.51,1.1,2.2,.24,paint,ink)
+ lamp(x+.8,2.25,z+d*.54,.24)
+ if(R()<.24){
+ let z0=z+d*.5+1
+ box(x,3.05,z0,w,.24,1.9,timber,walnut)
+ rod([x-w/2,4.15,z0+.9],[x+w/2,4.15,z0+.9],.084,metal,brass)
+ for(let j=-4;j<=4;j++)cyl(x+w*j/8,3.6,z0+.9,.06,1.1,metal,ink,null,fineG)
+ }
+ if(R()<.32)tree(x+w*.65,z+d*.45)
+ if(R()<.19){let y=h+3;rod([x,y-1,z],[x,y+1,z],.17,metal,chrome)
+ rod([x-.8,y+.53,z],[x+.9,y+1.63,z],.38,gold,brass)
+ rod([x+.68,y+1.52,z],[x+.96,y+1.68,z],.56,metal,ink)}
+ }}
+function bazaar(x,z,rot){
+ let shade=pick([ruby,0x037a91,0xf55c2d,0x2caa72])
+ let n=node(x,0,z,rot)
+ box(0,.7,0,4.7,1.4,1.7,timber,walnut,n)
+ for(let i=-4;i<=4;i++){
+ let c=i%2?linen:shade
+ box(i*.58,3.6,0,.58,.14,3.7,paint,c,n,0,.27)
+ box(i*.58,2.93,1.76,.58,.51,.18,paint,c,n)
+ for(let j=0;j<3;j++)ball(i*.52,1.55,j*.37,.36,.43,.4,paint,pick([0xff5424,0xffbd06,0x3c9d54]),n,0,0,0,miniG)
+ }
+ for(let j of [-1,1]){cyl(j*2.4,1.82,0,.15,3.64,paint,ink,n,fineG);lamp(j*2,2.55,1.7,.44,pick(bulbs),n)}
+}
+// The spruce field. Discrete neighbourhoods leave the bridge caps and roadways clear.
+for(let [cx,cz,cols,rows,rich] of [[42,-126,32,12,1],[-305,-200,26,20,0],[353,-112,22,8,0],[hx,-341,31,17,0],[-270,-535,29,14,0],[market[0],market[2]+54,13,8,1],[-264,-920,22,21,0],[-170,-1330,26,15,0],[-455,-1280,15,18,0],[498,-61,11,4,1],[554,-137,17,6,1],[-260,-707,30,13,0],[-481,-537,11,18,0],[-315,-391,19,10,0]]){
+ for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+ let x=cx+(i-(cols-1)/2)*11+rr(-.9,.9),z=cz+(j-(rows-1)/2)*12+rr(-.9,.9)
+ if(R()<.15||z>-28||abs(z+70)<5||abs(x-110)<6||abs(x+117)<5||abs(x-market[0])<10&&abs(z-market[2])<67)continue
+ let near=Q.slice(20).some(q=>{let p=nearPos(q,q.L-q.H);return abs(x-p[0])<15&&abs(z-p[2])<22})
+ if(near||abs(x-market[0])<65&&abs(z-market[2])<96&&abs((z-market[2])-1.44*(x-market[0]))<58)continue
+ home(x,z,rr(5.8,9.1),rr(5.2,15.7),rr(6,9.5),rich)
+ }
+ bake(1650,V(cx,0,cz))
+}
+for(let i=0;i<26;i++){
+ let q=Q[35+i],b=nearPos(q,q.L-q.H),r=nearPos(Q[36+i],Q[36+i].L-Q[36+i].H)
+ for(let t of [.2,.7])bazaar(mix(b[0],r[0],t)-11,mix(b[2],r[2],t)+12,-.82)
+}
+for(let i=-5;i<=5;i++){
+ let x=market[0]+i*8,z=market[2]+44+i*10
+ fest([x-26,9,z],[x+1,10,z+2],3,12)
+ if(i%2){for(let k=-4;k<4;k++){box(x+k*1.45,5.6+.12*k*k,z,1.02,1.48,.07,wool,pick(party),null,0,.08,k*.045)}}
+ }
+for(let i=-14;i<14;i++)fest([hx+i*13,16,-79],[hx+(i+1)*13,16,-79],3,7)
+for(let i=0;i<220;i++){
+ let x=rr(-420,410),z=rr(-890,-38)
+ cyl(x,3,z,.18,6,metal,ink,null,fineG);lamp(x,6,z,.58,pick(bulbs))}
+for(let i=0;i<32;i++)rod([hx+5*sin(.21*i),.16,-66+i*.56],[hx+5*sin(.21*(i+1)),.16,-66+(i+1)*.56],.095,paint,0x3b211b)
+bake(1140,V(0,0,-309))
+// Gold structural rails, recessed borders, cast apertures and flange bosses.
+function crest(x,z,y,w,d){
+ pillow(x,y,z,w,9,d,gold,gilt)
+ pillow(x,y+4.4,z,w*.88,2,d*.97,gold,0xf49125)
+ for(let v of [-1,1])pillow(x+v*w*.42,y+5.5,z,1.8,1.9,d*.97,gold,gilt)
+ for(let i=0;i<floor(d/40);i++){
+ let zz=z-d*.46+i*40;cyl(x,y+6,zz,w*.55,2.5,gold,gilt);cyl(x,y+9,zz,w*.32,5,metal,chrome,null,fineG)
+ }}
+for(let [x,len] of [[-652,1840],[131,405],[386,245],[651,184]]){
+ let base=x<0?53:31
+ crest(x,83-len/2,base+25,22,len+180)
+ for(let i=0;i<len-30;i+=72){
+ arch(x,base-11,60-i,27.5,16,gold,gilt,null,PI/2)
+ for(let j of [-1,1])box(x,base*.5-5,60-i+j*33,16,base-10,10,gold,gilt)
+ }}
+for(let [z,x,count,height] of [[-611,22,6,41],[-240,396,3,35],[-1070,-160,5,38],[-1710,-366,4,42],[-449,160,3,37]]){
+ for(let j=0;j<count;j++){
+ let xx=x+(j-(count-1)/2)*91
+ arch(xx,height-23,z,34.9,21,gold,gilt)
+ for(let a of [-1,1])box(xx+a*40,(height-23)*.5,z,11,height-23,21,gold,gilt)
+ pillow(xx,height+23,z,93,8,27,gold,gilt)
+ cyl(xx,height+28,z,14,3,gold,brass);cyl(xx,height+31,z,9,6,metal,chrome,null,fineG)
+ for(let k=-3;k<=3;k++){cyl(xx+12*k,height+30,z,.27,6,metal,ink,null,fineG);lamp(xx+12*k,height+33,z,1.2,pick(bulbs))}
+ }}
+// Overpass on the pin side.
+for(let i=0;i<68;i++){
+ let y=5+.69*i,x=-331+.89*i,z=-29-i*.72
+ box(x,y,z,5,.35,1.3,timber,0xe98e36,null,-.89)
+ for(let a of [-1,1]){
+ cyl(x+a*1.62,y+.55,z+a*1.86,.12,1.1,metal,ink,null,fineG)
+ rod([x+a*1.62,y+1.2,z+a*1.86],[x+a*1.62+.89,y+1.89,z+a*1.86-.72],.16,gold,gilt)
+ if(i%4===0)lamp(x+a*1.62,y+1.4,z+a*1.86,.5)
+ }}
+bake()
+const cloth=[0xe8282a,0x1680c4,0xffa908,0x00ab96,0xde2260,0x4146bd,0xed5321],skin=[0xffb780,0xb55f3f,0x824128,0xf6a877],lost=[]
+function walker(n,hero,hat=false,offset=0,choir=false){
+ let coat=pick(cloth),face=pick(skin),trous=pick([0x183251,0x331c34,0x172b2c]),cap=pick([0xffb31b,0xe32522,0x00a9b1,0xff5c29]),scarf=pick([0xe41c23,0xff9d17,0x19e5cc])
+ let mesh=hero?ballG:miniG
+ let torso=node(0,.75,0,0,n)
+ ball(0,.27,0,.48,.69,.33,wool,coat,torso,0,.16,0,mesh)
+ ball(0,.65,.078,.291,.354,.295,paint,face,torso,0,.22,0,mesh)
+ ball(0,.723,.023,.315,.26,.306,wool,trous,torso,0,.2,0,mesh)
+ let capnode=hat?node(0,.812,.035,0,torso):torso
+ if(hat)lost.push(capnode)
+ let top=hat?0:.812
+ ball(0,top,.035,.354,.213,.338,wool,cap,capnode,0,0,0,mesh)
+ cyl(0,top-.06,.049,.465,.031,wool,cap,capnode)
+ if(hero){
+ ball(0,.645,.218,.066,.075,.067,paint,face,torso)
+ for(let a of [-1,1]){
+ ball(a*.068,.69,.207,.036,.026,.022,paint,ink,torso)
+ ball(a*.147,.648,.058,.055,.081,.06,paint,face,torso)
+ ball(a*.208,.305,0,.112,.49,.347,wool,coat,torso)
+ }
+ for(let i=0;i<4;i++)ball(0,.14+i*.083,.19,.036,.036,.035,gold,gilt,torso)
+ ball(0,.492,.063,.419,.118,.375,wool,scarf,torso)
+ rod([-.09,.5,-.04],[-.49,.53,-.39],.092,wool,scarf,torso)
+ rod([-.49,.53,-.39],[-.83,.6,-.68],.082,wool,scarf,torso)
+ pillow(0,.282,-.18,.362,.434,.203,timber,0x774126,torso)
+ for(let a of [-1,1])rod([.13*a,.49,-.18],[.13*a,.03,-.19],.038,wool,linen,torso)
+ }
+ let legs=[]
+ for(let a of [-1,1]){
+ let hand=[a*.558,.132+offset*a,.255],elbow=[a*.365,.248+offset*a,.105]
+ rod([a*.162,.427,.05],elbow,.159,wool,coat,torso)
+ rod(elbow,hand,.132,wool,coat,torso)
+ ball(...hand,.108,.13,.122,paint,face,torso,0,0,0,mesh)
+ let leg=node(a*.09,.78,0,0,n),shin=node(0,-.365,0,0,leg)
+ rod([0,0,0],[0,-.37,0],.194,wool,trous,leg)
+ rod([0,0,0],[0,-.352,0],.145,wool,trous,shin)
+ ball(0,-.35,.067,.182,.155,.341,paint,0x361919,shin,0,0,0,mesh)
+ legs.push([leg,shin,a])
+ }
+ if(!choir){
+ let l=hero?1.47:1.31
+ rod([-l,.132-offset*l/.558,.255],[l,.132+offset*l/.558,.255],.056,metal,0xffd36e,torso)
+ for(let j of [-1,1]){ball(j*l,.132+offset*l/.558*j,.255,.113,.113,.113,gold,gilt,torso);lamp(j*l,.132+offset*l/.558*j,.255,.073,0xff8134,torso)}
+ }
+ return {legs,torso}
+}
+for(let q of Q){
+ if(q.i%4&&abs(q.i-main.i)>1&&q.i!==3&&q.i!==55)continue
+ for(let s of q.str){
+ let close=q===main,lst=close?[-12,-5.2,-.95,4.36,10.3,15,24,33,74,85,96,107,115,121,135,151,169,180,193,207,222,243,271,296]:[6,17,81,111,129,172,237,314,430,617,790,903]
+ if(q.i===3)lst=[12,110,259,365,381,406,427,462,480,493,514,527,538,550,569,583,599,610,650,676,707,770,860,995]
+ for(let [k,l] of lst.entries()){
+ if(l>q.L-q.H-5)continue
+ let at=l+(close?s.j*.89:rr(0,6)),hero=close||q.i===3, n=node(...wirePos(s,at),-q.ang+(q.i%3===0?PI:0))
+ let actor=walker(n,hero,close&&s.j===1&&k===2,rr(-.14,.14))
+ commute.push({...actor,n,s,at,hero,phase:rr(0,6)})
+ }}
+ bake(q===main||q.i===3?920:385,V(q.x,q.y,-min(120,q.L*.3)))
+}
+function tram(s,l){
+ let n=node(...wirePos(s,l),-s.q.ang)
+ let c=pick([0xc72228,0xffaa1b,0x028f96,0xe64425])
+ pillow(0,1.91,0,3.04,2.86,6,paint,c,n)
+ pillow(0,3.4,0,3.29,.36,6.31,ebony,ink,n)
+ box(0,1.52,0,3.14,.12,6.04,gold,gilt,n)
+ for(let a of [-1,1]){
+ for(let k=-2;k<=2;k++)pillow(a*1.525,2.43,k*1.05,.13,1.23,.92,glow,C(0xffb546).multiplyScalar(2.6),n)
+ for(let b of [-1,1]){pillow(.68*b,2.4,a*3,1.21,1.26,.12,ebony,0x18435a,n);lamp(.78*b,1.03,a*3,.39,0xffdb83,n)}
+ for(let z of [-1.89,1.89])rod([a*.94,.51,z],[a*1.29,.51,z],1,metal,ink,n,tubeG)
+ }
+ cars.push({s,l,n})
+}
+for(let q of Q.slice(0,12))for(let j=0;j<5;j++)tram(q.str[0],q.i===3?[82,264,446,561,704][j]:rr(50,1240))
+bake()
+for(let i=0;i<122;i++){
+ let z=rr(-10,10),x=rr(-8,8)
+ let n=node(market[0]+x-1,0,market[2]+z+43,rr(-3,3))
+ if(i<26){n.x=144+rr(-8,8);n.z=-i*4;n.y=62}
+ walker(n,false,false,.09,true)
+ }
+bake(850,V(22,0,-270))
+for(let j=0;j<24;j++){
+ let x=market[0]+rr(6,22),z=market[2]+rr(30,60)
+ ball(x,.46,z,.35,.52,.74,wool,walnut)
+ ball(x,.69,z+.31,.38,.38,.37,wool,0x5b2519)
+ for(let a of [-1,1])for(let b of [-1,1])cyl(x+a*.117,.18,z+b*.216,.081,.39,wool,walnut,null,fineG)
+ rod([x,.48,z-.3],[x+.17,.82,z-.54],.07,wool,walnut)
+}
+bake(190,V(...market))
+for(let i=0;i<2600;i++){
+ let x=rr(-575,595),y=rr(0,117),z=rr(-1290,118)
+ if(i<520){x=hx+rr(-64,63);y=rr(0,62);z=rr(-132,14)}
+ let n=node(x,y,z),r=rr(.019,.104)
+ ball(0,0,0,r,r,r,glow,C(pick(bulbs)).multiplyScalar(rr(1,5)),n,0,0,0,miniG)
+ dusts.push({n,x,y,z,f:R()})
+}
+bake()
+function life(t,wrap){
+ let motion=t*wrap
+ let jump=span(.00013,.003,.024,.195,motion),lean=1-step(.00024,.0034,motion)
+ for(let {n,s,at,hero,phase,torso,legs} of commute){
+ let q=s.q,l=at+sin(motion*.37+phase)*min(3,motion*.8),u=(l+q.H)/q.L
+ let p=wirePos(s,l),rise=wave(s,u,t,q.active),k=jump*(q===main?1:0)
+ n.x=p[0];n.y=p[1]+q.D*.5+rise+k*(.76+.45*sin(phase));n.z=p[2]
+ n.rz=.067*sin(phase+motion*3)+k*.55*sin(phase*2)
+ let crouch=(q===main?lean:0)*.32+.11
+ torso.rx=.12+crouch*.69-k*.41;torso.y=.78-.66*crouch
+ for(let [leg,shin,a] of legs){
+ leg.y=torso.y;leg.rx=-crouch*1.43+a*(.25*cos(phase+5*motion)+.26*k);shin.rx=crouch*2.65+.13+.29*k
+ }}
+ for(let n of lost){let f=step(0,.012,motion);n.y=1.33+f*1.21+sin(motion*7)*.1;n.x=.44+f*1.28;n.z=-.14+f*.73;n.rx=.54+f*4;n.rz=.38+f*2}
+ for(let {n,s,l} of cars){
+ let d=l+motion*2.45,p=wirePos(s,d)
+ n.x=p[0];n.z=p[2];n.y=p[1]+s.q.D*.5+wave(s,(d+s.q.H)/s.q.L,t,s.q.active)
+ n.rz=.036*sin(motion*3+l)
+ }
+ for(let {n,x,y,f} of dusts){n.x=x+sin(motion+f*418)*1.5;n.y=y+sin(.7*motion+f*684)*1.25+7*f*span(tm(26),tm(29.2),tm(36),tm(40),t)}
+}
+
+// The rim, raised lid, and the hall
+for(let j=-16;j<=16;j++)for(let i=0;i<3;i++){
+ let x=hx+9.1*j,z=-30.5-10.5*i
+ home(x,z,rr(5.9,8.3),rr(8,15.55),rr(5,7.3),true)
+}
+for(let j=-14;j<=14;j++){
+ let x=hx+j*12
+ cyl(x,16,-31,.24,5,gold,gilt)
+ fest([x,18,-31],[x+12,18,-31],2.9,7)
+}
+for(let k=0;k<6;k++){
+ let z=-108-42*k
+ arch(-79,22,z,16,8,gold,gilt,null,PI/2)
+ for(let a of [-1,1])box(-79,10,z+a*18,8,23,5,gold,gilt)
+ pillow(-79,43,z,12,6,43,gold,gilt)
+ for(let j=0;j<7;j++){let z1=z-17+j*5.7
+ cyl(-79,46.5,z1,.22,2.2,gold,gilt);lamp(-79,47.8,z1,.68,pick(bulbs))}
+}
+bake(920,V(0,0,-34))
+const shell=new T.Shape()
+shell.moveTo(-757,-518);shell.lineTo(757,-518);shell.lineTo(757,296)
+shell.bezierCurveTo(748,643,589,719,338,775)
+shell.bezierCurveTo(79,833,167,1261,78,1644)
+shell.bezierCurveTo(-12,2052,-196,2214,-409,2214)
+shell.bezierCurveTo(-596,2214,-746,2138,-757,1881);shell.closePath()
+function slab(shape,thick,y,mat,c){
+ let g=new T.ExtrudeGeometry(shape,{depth:thick,bevelSize:3,bevelThickness:3,bevelSegments:3,curveSegments:32}).rotateX(-PI/2)
+ obj(g,mat,c,0,y,0,1,1,1)
+}
+slab(shell,19,-213,ebony,ink)
+let profile=shell.getPoints(44)
+for(let j=1;j<profile.length;j++){
+ let a=profile[j-1],b=profile[j];if(a.y===-518&&b.y===-518)continue
+ let u=(a.x+b.x)/2,v=-(a.y+b.y)/2,ang=Math.atan2(b.y-a.y,b.x-a.x),len=a.distanceTo(b)
+ box(u,-24,v,len+4,338,51,ebony,0x070b18,null,ang)
+ box(u,145,v,len+4,2.6,52,gold,0xe7ac46,null,ang)
+ box(u,-180,v,len+3,4,51,gold,brass,null,ang)
+}
+for(let i=-30;i<30;i++){
+ let x=(i+.5)*23.3
+ let depth=x>140?711-.45*(x-140):x>70?1460:2020-max(0,abs(x+311)-202)
+ box(x,-5.5,-32-depth/2,23.3,11,depth,timber,pick([0xba743a,0xb57032,0xbe7c3f]))
+}
+for(let j=0;j<20;j++)box(-140,-21,-61-j*82,1100,26,25,timber,0xe6af66,null,.23)
+box(0,-165,218,1465,94,637,ebony,ink)
+box(0,-120,418,1350,14,242,timber,0x6a281b)
+pillow(0,-9,359,1394,172,38,ebony,0x050815)
+pillow(0,76,351,1420,18,81,ebony,0x0b0d17)
+box(0,-52,380,1242,5,5,wool,ruby)
+box(0,-132,533,1358,4,7,gold,brass)
+for(let a of [-1,1])pillow(a*672,-79,436,116,94,210,ebony,ink)
+for(let [x,z] of [[-642,410],[642,410],[-378,-1875]]){
+ box(x,-459,z,108,553,113,ebony,0x090c16)
+ pillow(x,-215,z,151,92,156,ebony,ink)
+ box(x,-718,z,116,43,121,gold,gilt)
+ rod([x-64,-769,z],[x+64,-769,z],109,metal,0x191726,null,tubeG)
+}
+pillow(0,-479,367,78,553,65,ebony,ink)
+pillow(0,-717,393,319,88,138,ebony,ink)
+for(let d of [-1,0,1])pillow(83*d,-745,494,41,26,169,gold,gilt)
+rod([663,105,-367],[359,790,-468],34,ebony,ink,null,tubeG)
+let lidShape=shell.clone(),lidNode=node(-754,158,0);lidNode.rz=.525
+let lidGeo=new T.ExtrudeGeometry(lidShape,{depth:38,bevelSize:3,bevelThickness:3,bevelSegments:4,curveSegments:42}).rotateX(-PI/2).translate(757,0,0)
+obj(lidGeo,ebony,0x050716,0,0,-95,1,1,1,0,0,0,lidNode)
+let panelGeo=new T.ShapeGeometry(lidShape,38).rotateX(-PI/2)
+let positions=panelGeo.attributes.position,uvs=panelGeo.attributes.uv
+for(let i=0;i<positions.count;i++)uvs.setXY(i,positions.getX(i)/1514+.5,(518-positions.getZ(i))/2732)
+let mirrorMap=new T.WebGLRenderTarget(1024,1792,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
+let mirror=new T.Mesh(panelGeo,new T.MeshBasicMaterial({map:mirrorMap.texture,side:T.DoubleSide,color:0x9594aa}))
+mirror.rotation.z=.525;mirror.position.set(-754+757*cos(.525),152+757*sin(.525),-95);world.add(mirror)
+bake()
+function reflect(){
+ let c=new T.OrthographicCamera(-757,757,1366,-1366,5,1750)
+ c.position.set(0,390,-848);c.up.set(0,0,-1);c.lookAt(0,0,-848)
+ mirror.visible=false;world.position.set(0,0,0);syncGroups(V(0,0,-379));renderer.setRenderTarget(mirrorMap);renderer.render(S,c);renderer.setRenderTarget(null);mirror.visible=true
+}
+for(let i=0;i<68;i++){
+ let x=(i-34)*182
+ box(x,-850,0,181,42,11500,timber,pick([0x612f2a,0x59212a,0x4e3029,0x5d3628]))
+}
+for(let j=0;j<64;j++){
+ let a=(j/63-.5)*4.18,x=5100*sin(a),z=500-5250*cos(a)
+ let col=pick([0x280e1b,0x1b0c25,0x100c1c,0x380f1a])
+ box(x,913,z,372,3850,190,wool,col,null,-a)
+ for(let k of [-1,0,1])cyl(x+k*116*cos(a),730,z+k*116*sin(a),128,3630,wool,col)
+ for(let k=0;k<5;k++){
+ let y=155+456*k
+ if(j%2===0)lamp(x*.96,y,z*.96,rr(12,46),pick([0xff9836,0xffdd89,0x2379ed]))
+ }}
+for(let j=0;j<27;j++){
+ let x=rr(-3900,4400),y=rr(500,2300),z=rr(-3700,-2700)
+ lamp(x,y,z,rr(23,118),pick([0xfba34f,0x368afe,0xffc460]))
+}
+for(let x of [-2060,1740]){lamp(x,1690,-1850,236,x>0?0x4199ff:0xffb54e)}
+// Front row, with a parent holding a phone in landscape orientation.
+for(let j=0;j<3;j++)for(let i=-7;i<=7;i++){
+ let x=2150+750*j,z=544+i*536
+ if((i===2||i===1||i===3)&&j===0)continue
+ pillow(x+133,-416,z,139,615,486,wool,0x6d0a29)
+ ball(x,-233,z,318,512,383,wool,pick([0x192134,0x161127,0x291a35]))
+ ball(x-40,76,z,228,297,227,paint,pick(skin))
+ ball(x-11,128,z,214,217,245,wool,0x1b1111)
+}
+bake()
+// Seat with stitched cushion and brass fittings
+pillow(0,-347,969,585,103,369,ebony,0x110e18)
+for(let a of [-1,1])for(let b of [-1,1]){pillow(a*248,-603,943+b*135,54,443,54,ebony,ink);cyl(a*248,-796,943+b*135,56,45,gold,brass)}
+let child=node(0,-291,852),body=node(0,0,0,0,child),head=node(0,474,-68,0,body)
+const silk=material(.23,.36,1),complexion=material(.01,.58),dress=0x00899b,velvet=0x003854,peach=0xec9566,hair=0x220d12
+function sculpt(rows,mat,col,n,fold=0,sides=64){
+ let points=[],ix=[]
+ for(let [j,[y,w,d,z=0]] of rows.entries()){
+ for(let i=0;i<sides;i++){
+ let a=TAU*i/sides,r=1+fold*(sin(a*14+y*.003)+.43*cos(a*23+y*.002))
+ points.push(w*cos(a)*r,y,z+d*sin(a)*r)
+ if(j){let k=j*sides+i,b=j*sides+(i+1)%sides;ix.push(k-sides,k,b,b,b-sides,k-sides)}
+ }}
+ let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(ix);g.computeVertexNormals()
+ obj(g,mat,col,0,0,0,1,1,1,0,0,0,n)
+}
+sculpt([[-5,113,96],[69,113,89],[132,97,82],[231,122,94,-9],[290,133,83,-14],[325,106,77,-18],[339,46,56,-16]],silk,dress,body,.021,96)
+sculpt([[-129,242,189,-93],[-110,255,202,-91],[2,203,173,-76],[57,144,123,-34],[112,102,85]],silk,velvet,child,.063,224)
+sculpt([[-115,246,193,-93],[-107,253,200,-91]],gold,gilt,child,.064,224)
+sculpt([[96,111,91],[119,109,92],[143,105,88]],silk,0xc51634,body,.015)
+let legsOfChild=[]
+for(let a of [-1,1]){
+ ball(a*51,116,85,116,62,76,silk,ruby,body,0,0,.38*a)
+ let thigh=node(),calf=node(),shoe=node();legsOfChild.push({thigh,calf,shoe,a})
+ ball(0,0,0,108,1.23,114,wool,0xffe0bc,thigh)
+ ball(0,0,0,82,1.25,93,wool,0xffebd1,calf)
+ pillow(0,0,0,91,65,169,ebony,0x0a0c18,shoe)
+ ball(0,17,-41,67,28,48,silk,ruby,shoe)
+}
+cyl(0,355,-29,91,111,complexion,peach,body)
+sculpt([[-104,7,23,-45],[-98,35,46,-39],[-78,62,62,-25],[-47,80,84,-12],[-16,88,93,-5],[21,90,97,1],[45,87,94,3],[84,73,77,8],[105,44,47,8],[116,7,9,10]],complexion,peach,head)
+ball(0,-28,-97,26,23,23,complexion,0xef966b,head)
+ball(0,-16,-93,16,32,12,complexion,peach,head)
+ball(0,-59,-91,35,5,6,paint,0x953833,head)
+ball(0,-63,-90,30,5,6,paint,0xda6550,head)
+for(let a of [-1,1]){
+ ball(a*83,-25,0,24,44,26,complexion,peach,head)
+ ball(a*89,-40,-3,7,9,7,gold,gilt,head)
+ ball(a*35,-9,-90,25,7,5,paint,hair,head,-a*.27,0,a*.12)
+ ball(a*35,7,-89,31,5.4,7,wool,hair,head,-a*.31,0,a*.14)
+ for(let k=0;k<8;k++)rod([a*(34+k*2),-10,-93+k*.8],[a*(36+k*2),-12,-98+k*.8],1.26,paint,hair,head)
+}
+ball(0,33,24,196,207,212,wool,hair,head)
+ball(0,-24,57,175,166,120,wool,hair,head)
+for(let j=0;j<75;j++){
+ let a=rr(-1.45,1.45)
+ let x=sin(a)*90
+ ball(x,62-abs(x)*.45,26-92*cos(a),rr(22,44),rr(81,108),33,wool,pick([0x2e1515,0x190d12,0x391711]),head,-a,.14,.21+sin(a)*.32)
+}
+for(let j=0;j<42;j++){
+ let a=rr(-PI,PI),h=rr(-.95,.95)
+ ball(39*cos(a),100+h*36,110+42*sin(a),59,69,64,wool,pick([hair,0x311817,0x100a0e]),head)
+}
+for(let i=0;i<6;i++)ball(71,87+sin(i*PI/3)*21,79+cos(i*PI/3)*21,24,32,29,silk,ruby,head)
+ball(83,87,79,21,19,19,gold,gilt,head)
+let arms=[]
+for(let side of [-1,1]){
+ let u=node(),f=node(),p=node(),sleeve=node(),fingers=[]
+ ball(0,0,0,89,1.22,93,complexion,peach,u)
+ ball(0,0,0,69,1.16,68,complexion,peach,f)
+ ball(0,0,0,129,1.51,132,silk,dress,sleeve)
+ ball(0,0,0,86,38,86,complexion,peach,p)
+ for(let i=0;i<5;i++){let ph=node(),tip=node();fingers.push([ph,tip]);ball(0,0,0,14.5,1.31,15,complexion,peach,ph);ball(0,0,0,13.8,1.42,14.3,complexion,peach,tip)}
+ arms.push({side,u,f,p,sleeve,fingers})
+}
+bake()
+const parent=node(2007,-562,1455,-1.91)
+ball(0,246,0,487,642,342,wool,0x142641,parent)
+ball(0,565,-6,222,283,228,complexion,0xbe805a,parent)
+ball(0,631,27,252,226,248,wool,hair,parent)
+let phone=node(203,709,387,0,parent)
+pillow(0,0,0,187,94,12,metal,ink,phone)
+
+
+
+
+
+for(let a of [-1,1]){
+ rod([a*147,339,48],[a*168+97,316,227],98,wool,0x142641,parent,tubeG)
+ rod([a*168+97,316,227],[a*103+203,675,369],77,wool,0x142641,parent,tubeG)
+ ball(a*97+203,690,379,51,89,57,complexion,0xbe805a,parent)
+}
+bake()
+function link(n,a,b){
+ let m=a.clone().lerp(b,.5),d=b.clone().sub(a)
+ n.x=m.x;n.y=m.y;n.z=m.z;n.length=d.length()
+ let rot=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(vY,d.normalize()),'YXZ')
+ n.rx=rot.x;n.rz=rot.z;n.yaw=rot.y
+}
+function players(t,tau,live){
+ let stand=span(42.5,43.54,45.08,45.97,t),bow=span(43.63,44.22,44.44,45.07,t)
+ child.y=-291+stand*132;child.z=852-stand*122
+ for(let {thigh,calf,shoe,a} of legsOfChild){
+ let h=V(a*69,child.y-22,child.z-58),k=V(a*78,mix(-416,-460,stand),mix(587,645,stand)),f=V(a*85,mix(-745,-783,stand),mix(579,674,stand))
+ link(thigh,h,k);link(calf,k,f);shoe.x=f.x;shoe.y=f.y-10;shoe.z=f.z-42
+ }
+ body.rx=-.04-.83*bow+.021*sin(tau*3.4)
+ head.rx=-.15+.046*cos(4*tau)-.17*bow;head.yaw=.065*sin(tau*1.7)+stand*.65
+ for(let {side,u,f,p,sleeve,fingers} of arms){
+ let name=side===1?'R':'L',seq=notes.filter(e=>e.hand===name),now=seq.filter(e=>tau>=e.start-.092&&tau<e.off+.083)
+ let next=seq.find(e=>e.start>=tau)||seq.at(-1),last=seq.filter(e=>e.start<=tau).at(-1)||next
+ let aim=now.length?now.reduce((a,e)=>a+e.q.nx,0)/now.length:mix(last.q.nx,next.q.nx,step(next.start-.32,next.start-.085,tau))
+ let rest=span(42,42.61,46,47.3,t)
+ if(t>46.5)aim=side===1?main.nx:-119
+ let hand=V(mix(aim,side*234,rest),mix(-22+8*sin(tau*3.2),child.y-72,rest),mix(538,child.z-137,rest))
+ let shoulder=V(137*side,child.y+293*cos(body.rx),child.z+293*sin(body.rx)-27)
+ let elbow=shoulder.clone().lerp(hand,.53).add(V(side*43,-118,72))
+ link(u,shoulder,elbow);link(f,elbow,hand);link(sleeve,shoulder,shoulder.clone().lerp(elbow,.54))
+ p.x=hand.x;p.y=hand.y;p.z=hand.z
+ let used={}
+ for(let e of now){
+ let j=round(cl((e.q.nx-hand.x)/122+.5)*4);while(used[j]&&j<4)j++;used[j]=e
+ }
+ for(let [i,[ph,tip]] of fingers.entries()){
+ let a=hand.clone().add(V((i-2)*15,-2,-21)),e=used[i],x=e?e.q.nx:aim+(i-2)*18
+ let b=V(mix(x,a.x,rest),mix(e?-71-10*e.q.key.rx/.042:-44,hand.y-64,rest),mix(503-abs(2-i)*1.8,a.z-4,rest))
+ let mid=a.clone().lerp(b,.52).add(V(0,13,-13))
+ link(ph,a,mid);link(tip,mid,b)
+ }
+ }
+}
+const foot=new T.PointLight(0xffcb8c,0,1950,2),back=new T.PointLight(0x129dff,0,2260,2),bounce=new T.PointLight(0xffce92,0,96,2)
+S.add(foot,back,bounce)
+for(let i=0;i<220;i++){
+ let z=rr(-1700,2270),x=rr(-3380,-2500)
+ let c=pick([0xffcd56,0x188bff,0xff5064,0xffab46])
+ lamp(x,rr(-100,1680),z,rr(8,30),c)
+}
+bake()
+
+let lcdTarget=new T.WebGLRenderTarget(256,128,{type:T.HalfFloatType}),lcd=new T.Mesh(new T.PlaneGeometry(174,84),new T.MeshBasicMaterial({map:lcdTarget.texture,side:T.DoubleSide}))
+world.add(lcd);lcd.matrixAutoUpdate=false
+const miniCam=new T.PerspectiveCamera(42,2,20,7800)
+function livePhone(state,t){
+ lcd.visible=false
+ if(t<41||t>46.5)return
+ miniCam.position.set(1440,335,1023).sub(state.eye);miniCam.lookAt(V(0,44,766).sub(state.eye))
+ renderer.setRenderTarget(lcdTarget);renderer.autoClear=true;renderer.render(S,miniCam)
+ lcd.visible=true;lcd.matrix.copy(phone.w).multiply(M().makeTranslation(0,0,-7.4)).multiply(M().makeRotationY(PI))
+ lcd.matrixWorldNeedsUpdate=true
+}
+
+// Above the top octave, tiny cool lamps on the stationary rail.
+for(let x=392;x<645;x+=11){
+ for(let i=0;i<2;i++){
+ let z=i?86:-145
+ cyl(x,13,z,.47,26,metal,brass)
+ ball(x,26,z,2.1,3,2.1,glow,C(i?0x51c8ff:0xff9041).multiplyScalar(4))
+ }
+}
+bake()
+const iceSpot=new T.PointLight(0x2198ff,0,620,2),stageSpill=new T.PointLight(0x167cff,0,3500,2)
+S.add(iceSpot,stageSpill)
+
+
+let [mx,my,mz]=market
+const bassPos=(l,w=0,h=0)=>{let [x,y,z]=nearPos(Q[3],l,w);return [x,y+h,z]}
+let path=[
+ [0,[hx+11.8,34.7,7.45],[hx,26.45,-1.3],57],
+ [.76,[hx+12.6,33.5,7.7],[hx,26.54,-1.9],58],
+ [1.38,[hx+14,35.2,6.75],[hx,26.7,-3.8],61],
+ [2,[hx+21,44,14],[hx,22,-6],59],
+ [3.1,[hx+31,63,36],[hx-9,18,-18],65],
+ [4.1,[hx+56,104,60],[hx-31,12,-73],64],
+ [5,[hx+41,73,4],[hx-21,16,-118],63],
+ [5.9,[hx+6,35,-103],[hx-11,24,-145],58],
+ [6.5,[hx-10,30.8,-163],[hx-23,26,-197],55],
+ [7.4,[hx-24,38,-251],[mx,12,mz+59],59],
+ [8.35,[mx+14,17,mz+68],[mx-9,4,mz+14],61],
+ [9,[mx-2,12.4,mz+37],[mx-20,3,mz+3],60],
+ [9.65,[mx-43,43,mz+21],[-148,23,-269],65],
+ [10.45,[-156,88,-275],[-293,31,-162],63],
+ [11.35,[-241,70,-125],[-326,33,-43],62],
+ [12.2,[-280,106,60],[-317,24,178],60],
+ [13,[-278,105,194],[-225,29,240],54],
+ [13.65,[-161,85,256],[-110,32,106],64],
+ [14.2,[-76,56,88],[-22,9,3],61],
+ [15,[-15,42,17],[31,8,0],65],
+ [16,[62,39,15],[88,17,-9],61],
+ [17.1,[97,59,-24],[41,23,-83],65],
+ [18.4,[-30,77,-108],[-204,24,-40],66],
+ [19.4,[-165,89,-126],[16,32,-25],61],
+ [20.1,[-112,57,-94],[11,37,-43],50],
+ [21.3,[24,77,-112],[212,37,-44],54],
+ [22.65,[276,107,-120],[420,26,-34],61],
+ [23.8,[448,95,-115],[505,20,-62],54],
+ [24.6,[540,56,-91],[590,18,-50],60],
+ [25.4,[584,87,-100],[275,13,-85],66],
+ [26.4,[245,168,-253],[-234,24,-339],68],
+ [27.6,[-184,149,-444],[-385,40,-475],59],
+ [28.55,bassPos(360,49,47),bassPos(461,0,-14),64],
+ [29,bassPos(381,17,19),bassPos(444,0,-3),56],
+ [30,bassPos(425,9,9),bassPos(451,0,0),55],
+ [31.6,bassPos(498,-9,8),bassPos(523,0,-2),60],
+ [33,bassPos(552,-10,6),bassPos(569,0,-1),58],
+ [34.5,bassPos(625,13,11),bassPos(657,0,-4),58],
+ [35.6,bassPos(741,67,58),[-212,19,-732],60],
+ [36.5,[-111,181,-522],[56,24,-245],66],
+ [37.45,[381,295,-301],[0,74,251],66],
+ [38.2,[928,476,-9],[0,112,614],57],
+ [39.2,[1220,405,577],[0,105,725],49],
+ [40.45,[1480,398,1260],[0,152,768],44],
+ [42.2,[2201,612,1785],[0,190,759],47],
+ [43.5,[3077,692,1880],[0,52,590],47],
+ [45,[3220,702,1433],[0,65,485],48],
+ [46.25,[2392,743,716],[0,110,682],49],
+ [47.15,[1309,619,60],[0,85,378],59],
+ [48,[499,342,-102],[hx,36,13],60],
+ [48.87,[hx+68,108,43],[hx,20,-23],64],
+ [49.52,[hx+10.4,38,16],[hx,25,-1],59],
+ [49.93,[hx+11.8,34.7,7.45],[hx,26.45,-1.3],57],
+ [50,[hx+11.8,34.7,7.45],[hx,26.45,-1.3],57]]
+function look(t){
+ let i=1;while(i<path.length-1&&path[i][0]<t)i++
+ let a=path[max(0,i-2)],b=path[i-1],c=path[i],d=path[min(i+1,path.length-1)],v=cl((t-b[0])/(c[0]-b[0]))
+ function interp(k,j){
+ let A=a[k][j],B=b[k][j],C=c[k][j],D=d[k][j]
+ let vel=(a,b)=>a*b<=0?0:2*a*b/(a+b)
+ let u=vel(B-A,C-B),w=vel(C-B,D-C)
+ return mix(B,C,smoo(v))+v*(1-v)*(u*(1-v)-w*v)
+ }
+ let at=k=>V(...[0,1,2].map(j=>interp(k,j)))
+ return {eye:at(1),to:at(2),fov:mix(b[3],c[3],smoo(v))}
+}
+let filmTime=0
+function pose(t,explore=null,cameraTime=t){
+ filmTime=t
+ let tau=explore?explore.time:tm(t),{eye,to,fov}=explore||look(cameraTime)
+ if(!explore&&t>35&&t<37.5)to.lerp(V(-61,33,-605),span(35,35.74,36,37.46,t)*.83)
+ if(!explore&&t>49.93){tau=0;eye=look(0).eye;to=look(0).to}
+ let hall=step(35.7,38.25,t)*(1-step(46.8,49,t))
+ mechanism(tau,explore);life(tau,!explore&&t>48.8?1-step(48.8,49.42,t):1);players(t,tau,explore)
+ world.position.copy(eye).multiplyScalar(-1);cam.position.set(0,0,0);cam.fov=fov
+ let focus=eye.distanceTo(to)
+ cam.near=max(.07,min(4,focus/430));cam.updateProjectionMatrix();cam.lookAt(to.clone().sub(eye))
+ let width=min(2360,max(52,focus*1.35)),s=sun.shadow.camera
+ s.left=-width;s.right=width;s.top=width;s.bottom=-width;s.near=.1;s.far=width*5+700;s.updateProjectionMatrix()
+ sun.shadow.normalBias=width*.00053
+ sun.target.position.copy(to).sub(eye)
+ sun.position.copy(sun.target.position).addScaledVector(V(-.85,.59,-.64),width*1.9+282)
+ S.fog.density=mix(.00148,.00017,max(hall,step(330,1440,focus)))
+ S.fog.color.copy(C(0x464478)).lerp(C(0x17346b),hall)
+ S.environmentIntensity=mix(.47,.45,hall)
+ edge.intensity=mix(1.44,1.7,hall)
+ blue.intensity=mix(1.04,1.98,hall)
+ let crossLight=span(35.08,35.58,36.24,37.27,t)
+ iceSpot.position.set(512,92,-32).lerp(V(-203,155,-639),crossLight).sub(eye);iceSpot.intensity=11322+142000*crossLight
+ blue.intensity+=crossLight*4.8
+ stageSpill.position.set(-1125,221,704).sub(eye);stageSpill.intensity=2550000*hall
+ foot.position.set(678,728,455).sub(eye);foot.intensity=hall*1580000
+ back.position.set(-603,656,1093).sub(eye);back.intensity=hall*3390000
+ bounce.position.set(eye.x+8,eye.y+16,eye.z+16).sub(eye);bounce.intensity=(1-hall)*382
+ blue.intensity+=1.38*span(13,14.5,16.5,17.25,t)+2.2*span(22,23,25,26,t)
+ syncGroups(eye)
+ return {eye,to,focus,hall}
+}
+
+let W,H,rt,acc,livePass=0,shadowEye=V(),shadowWorld=M()
+const quad=new T.PlaneGeometry(2,2),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
+function pass(uniforms,src){
+ let m=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
+ vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:'varying vec2 st;'+src})
+ let ob=new T.Mesh(quad,m);ob.frustumCulled=false;return ob
+}
+const U=value=>({value}),u={tex:U(null),dep:U(null),px:U(new T.Vector2()),focus:U(10),frame:U(0),weight:U(1),cross:U(0),ap:U(1),lens:U(.023)}
+const post=pass(u,`
+uniform sampler2D tex,dep;
+uniform vec2 px;
+uniform float focus,frame,weight,ap,lens,cross;
+float depth(vec2 s){return exp2(texture2D(dep,s).r*14.13579)-1.;}
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){
+ vec2 v=st-.5;
+ float rng=hash(floor(gl_FragCoord.xy)+frame);
+ float z=max(.01,depth(st));
+ float blur=min(6.,ap*abs(z-focus)/z);
+ vec3 col=texture2D(tex,st).rgb;
+ float wt=1.,ao=0.;
+ vec2 dir=vec2(cos(6.283*rng),sin(6.283*rng));
+ for(int j=1;j<=12;j++){
+ float t=float(j)/12.;
+ dir=mat2(-.737,.676,-.676,-.737)*dir;
+ vec2 point=st+dir*px*(1.+t*t*23.);
+ float delta=(z-depth(point))/z;
+ ao+=smoothstep(.001,.014,delta)*(1.-smoothstep(.021,.105,delta));
+ if(blur>.53){
+ vec2 at=st+dir*sqrt(t)*blur*px;
+ float w=smoothstep(-.03,.0,(depth(at)-z)/z);
+ col+=texture2D(tex,at).rgb*w;wt+=w;
+ }}
+ col=col/wt*(1.-ao*.063);
+ vec3 bloom=vec3(0.);
+ for(int j=2;j<=6;j++){vec3 a=textureLod(tex,st,float(j)).rgb;bloom+=max(vec3(0.),a-.57)*.095+a*.018;}
+ col+=bloom;
+ vec2 shift=px*v*dot(v,v)*3.3;
+ col.rb+=.28*(vec2(texture2D(tex,st+shift).r,texture2D(tex,st-shift).b)-texture2D(tex,st).rb);
+ col+=cross*vec3(.001,.018,.097)*(1.-smoothstep(.022,.27,dot(col,vec3(.2126,.7152,.0722))));
+ col*=.76*(1.-dot(v,v)*.54);
+ float y=dot(col,vec3(.2126,.7152,.0722));
+ col=aces(max(vec3(0.),col));
+ col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,1.09);
+ col=pow(max(vec3(0.),col),vec3(.50));
+ col+=.018*(rng-.5);
+ gl_FragColor=vec4(col*weight,1.);
+}`)
+post.material.transparent=true;post.material.blending=T.AdditiveBlending
+const output=pass({im:U(null),px:U(new T.Vector2())},`
+uniform sampler2D im;uniform vec2 px;
+void main(){vec2 d=px*.36;vec3 c=(texture2D(im,st+d).rgb+texture2D(im,st-d).rgb+texture2D(im,st+vec2(d.x,-d.y)).rgb+texture2D(im,st+vec2(-d.x,d.y)).rgb)*.25;
+gl_FragColor=vec4(c,1.);}`)
+const params=new URLSearchParams(location.search)
+function resize(w){
+ W=w;H=round(w*1.25);renderer.setSize(W,H,false)
+ let a=offline&&!params.has('test')?1.5:1
+ rt?.dispose();acc?.dispose()
+ rt=new T.WebGLRenderTarget(round(W*a),round(H*a),{type:T.HalfFloatType,depthTexture:new T.DepthTexture(round(W*a),round(H*a),T.UnsignedIntType),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ acc=new T.WebGLRenderTarget(rt.width,rt.height,{type:T.HalfFloatType,depthBuffer:false})
+ u.tex.value=rt.texture;u.dep.value=rt.depthTexture;u.px.value.set(1/rt.width,1/rt.height)
+ output.material.uniforms.im.value=acc.texture;output.material.uniforms.px.value.copy(u.px.value)
+}
+pose(0);reflect();resize(Number(params.get('w'))||1080)
+function draw(t,explore=null){
+ let samples=offline&&!params.has('test')?3:1
+ if(t===0||t>=49.93)samples=1
+ for(let i=0;i<samples;i++){
+ let a=cl((t+(i-(samples-1)*.5)*.0043)/50)*50
+ let state=pose(a,explore,mix(a,t,.86*span(5,5.64,24.48,24.998,t)))
+ livePhone(state,a);renderer.shadowMap.needsUpdate=i===0&&(!realTime||livePass++%3===0)
+ if(realTime&&!renderer.shadowMap.needsUpdate){
+ let delta=state.eye.clone().sub(shadowEye)
+ sun.shadow.matrix.copy(shadowWorld).multiply(M().makeTranslation(delta.x,delta.y,delta.z))
+ }
+ renderer.setRenderTarget(rt);renderer.autoClear=true;renderer.render(S,cam)
+ if(realTime&&(livePass-1)%3===0){shadowEye.copy(state.eye);shadowWorld.copy(sun.shadow.matrix)}
+ u.cross.value=span(35.06,35.33,36.28,37.39,t);u.focus.value=state.focus;let lens=.036/(2*Math.tan(cam.fov*PI/360))
+ u.ap.value=min(1.74,.27+rt.height*lens*lens/(.036*1.65*max(.1,state.focus-lens))*1.09)
+ u.frame.value=t>=49.93?0:round(t*60);u.weight.value=1/samples
+ renderer.setRenderTarget(acc);renderer.autoClear=i===0;renderer.render(post,quadCam)
+ }
+ renderer.setRenderTarget(null);renderer.autoClear=true;renderer.render(output,quadCam)
+}
+window.renderAt=t=>draw(t)
+window.sceneInfo=()=>({mesh:groups.length,items:groups.reduce((a,b)=>a+b.o.count,0),gpu:renderer.getContext().getParameter(renderer.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)})
+
+
+// Mechanical time is sampled at 48 kHz before the variable-speed read head.
+const SR=48000,secs=x=>round(x*SR),F=n=>new Float32Array(n)
+function felt(e){
+ // Dissipative power-law contact, pulse sampled over the observed contact interval.
+ let {q,v,contact}=e,speed=.45+3.86*v*v,m=q.M*.001
+ let compression=((q.p+1)*m*speed*speed/(2*q.K))**(1/(q.p+1)),w=[],sum=0
+ for(let i=0;i<48;i++){
+ let a=(i+.5)/48,x=sin(PI*a)*compression,force=q.K*x**q.p*(1+.26*cos(PI*a));w.push(force);sum+=force
+ }
+ return f=>{let re=0,im=0;for(let j=0;j<48;j++){let a=TAU*f*contact*(j+.5)/48;re+=cos(a)*w[j];im+=sin(a)*w[j]}
+ return sqrt(re*re+im*im)/sum}
+}
+function bank(e,play){
+ let {q,v,u}=e,pulse=felt(e),a=q.H/q.L,impulse=(.26+1.5*v**1.68)*(e.hand==='L'?.73:1)*(u?.74:1)
+ for(let s of q.str){
+ let struck=e.ids.includes(s.id),amp=impulse/q.N*(struck?1:.145)
+ for(let n=1;n<=42;n++){
+ let freq=partial(s,n)
+ if(freq>6350)break
+ // Strike position times modal compliance and a smoothly bandlimited radiation term.
+ let radiation=.55+.4*exp(-(((freq-408)/780)**2))+.12*sin(.0171*freq)
+ let shape=sin(PI*a*n)/(n**1.35*sin(PI*a))
+ let gain=amp*shape*(.12+.88*pulse(freq))*radiation/(1+(freq/1710)**3)
+ if(abs(gain)<.000019)continue
+ let loss=.49+.00082*freq+.043*n+(freq>1900?10:0)
+ play(s,n,freq,gain,loss,struck)
+ }}
+}
+function ringMode(arr,start,duration,hz,amp,loss,release,delay,phase=0){
+ let k=secs(start),n=min(arr.length-k,secs(duration));if(n<=0)return
+ let r=exp(-loss/SR),a=2*r*cos(TAU*hz/SR),b=-r*r,u=sin(phase)*amp,v=sin(phase-TAU*hz/SR)*amp/r
+ let smooth=exp(-1/(delay*SR)),atk=1,drop=1,rel=secs(min(release,duration-.006)),damp=exp(-32/SR)
+ for(let i=0;i<n;i++){
+ if(i>=rel)drop*=damp
+ let next=a*u+b*v;v=u;u=next;arr[k+i]+=u*(1-atk)*drop*min(1,(n-i)/250);atk*=smooth
+ }}
+function shapeFilter(arr,freq,Q,gain=1,hp=false){
+ let w=TAU*freq/SR,alpha=sin(w)/(2*Q),inv=1/(1+alpha),c=cos(w)
+ let b0=hp?(1+c)*.5*inv:alpha*inv,b1=hp?-2*b0:0,b2=hp?b0:-b0
+ let a1=-2*c*inv,a2=(1-alpha)*inv,x1=0,x2=0,y1=0,y2=0
+ for(let i=0;i<arr.length;i++){
+ let x=arr[i],y=b0*x+b1*x1+b2*x2-a1*y1-a2*y2
+ x2=x1;x1=x;y2=y1;y1=y;arr[i]=hp?y:x+gain*y
+ }}
+function board(a){
+ for(let [f,q,s] of [[67,1.16,-.21],[114,2.8,.11],[192,4.7,.12],[296,4.8,.146],[433,4.2,.12],[789,3.6,.098],[1017,3.1,.067],[1730,2.2,-.13],[2970,.89,-.42]])shapeFilter(a,f,q,s)
+}
+function noiseBurst(arr,rand,start,len,level,hz,release=.65){
+ let pos=max(0,secs(start)),n=min(arr.length-pos,secs(len)),v=0,l=0,h=0,c=1-exp(-TAU*hz/SR)
+ for(let i=0;i<n;i++){
+ v+=c*(rand()*2-1-v);l+=c*(v-l);h+=.015*(l-h)
+ arr[i+pos]+=(l-h)*level*min(1,i/173)*(1-i/n)**(release*5)
+ }}
+function reverb(x,side){
+ let y=F(x.length)
+ for(let d of [1349,1637,1933,2137,2411,2777,3089,3547]){
+ let n=d+side*(d%53)*3,a=F(n),p=0,s=0,g=exp(-6.907*n/(SR*1.87))
+ for(let i=0;i<x.length;i++){
+ let z=a[p];s+=.41*(z-s);a[p]=x[i]+s*g;y[i]+=z*.152
+ if(++p===n)p=0
+ }}
+ for(let n of [493+side*13,193+side*7,71]){
+ let a=F(n),p=0
+ for(let i=0;i<y.length;i++){let z=a[p]-.57*y[i];a[p]=y[i]+.57*z;y[i]=z;if(++p===n)p=0}
+ }
+ return y
+}
+function buildMusic(){
+ let rand=seed(761311),N=secs(end+.25),left=F(N),right=F(N),noise=F(N),pedals=F(N),sym=F(N),clap=F(N)
+ for(let e of notes){
+ let {start,q,free,v,off}=e,rel=free-start,duration=min(5.8,rel+.31)
+ let mono=F(secs(duration)+1),pan=.21*q.nx/610
+ bank(e,(s,n,freq,g,loss,hit)=>{
+ let w=hit?.0027:.022
+ ringMode(mono,0,duration,freq,g*.71,loss*1.61,rel,w,.005*n)
+ ringMode(mono,0,duration,freq,g*.29,loss*.49,rel,w,.012*n)
+ if(n===1&&freq*5<2700)ringMode(mono,0,min(.38,duration),freq*(4.997+q.i*.00016),g*.012,15,rel,.004)
+ })
+ let k=secs(start)
+ for(let j=0;j<mono.length&&k+j<N;j++){left[k+j]+=mono[j]*(1-pan);right[k+j]+=mono[j]*(1+pan)}
+ // Project the drive spectrum at the bridge onto each free string.
+ for(let s of wires){
+ let r=s.q;if(r===q)continue
+ let held=r.ev.find(a=>a.start<=start&&a.free>start)
+ if(!held&&r.i<71&&!e.pedal)continue
+ let harmonic=max(1,round(r.f/q.f)),sub=max(1,round(q.f/r.f))
+ let f=partial(s,sub),df=(f-partial(q.str[0],harmonic))/max(2,.005*f)
+ let coupling=(.00018+.0048/(1+df*df))/(sqrt(sub*harmonic)*(1+(f/1260)**2))
+ let ring=r.i>=71?1.28:max(.06,(held?held.free:free)-start)
+ ringMode(sym,start,min(coupling<.000085?.26:.94,ring+.21),f,v*coupling,3.8+.003*f,ring,.027,rand()*TAU)
+ }
+ noiseBurst(noise,rand,start,.086,.125*v,1170)
+ noiseBurst(noise,rand,off,.133,.062*v,632)
+ noiseBurst(noise,rand,start-.012,.09,.033*v,799)
+ ringMode(noise,start,.109,117,.015*v,42,.074,.005)
+ }
+ for(let t of [14,18.8,19.5,22.42,22.6,25.56,26,27.38,27.6,28.77,28.85,36.2,38.9,42.35]){
+ let broad=t===14||t===18.8
+ noiseBurst(pedals,rand,tm(t),broad?.62:.32,broad?.48:.22,broad?248:480)
+ ringMode(pedals,tm(t),.31,broad?73:112,broad?.013:.006,16,.23,.014)
+ }
+ for(let i=0;i<940;i++){
+ let t=42.25+rand()*4.27
+ let level=span(42.22,43.05,45.35,46.51,t)*(.021+.069*rand())
+ noiseBurst(clap,rand,tm(t),.058+.106*rand(),level,690+rand()*1200)
+ }
+ let air=0,body=0,previous=0,airHF=0,pressure=0
+ for(let i=0;i<N;i++){
+ air+=.049*(rand()*2-1-air);body+=.016*(air-body)
+ let voices=(air-body)*(.029+.013*sin(i/SR*2.37)+.008*cos(i/SR*5))
+ let mist=rand()*2-1
+ // High-frequency part of the close air/impact field, exposed by the low-speed read head.
+ let noiseHF=mist-2*previous+airHF;airHF=previous;previous=mist
+ let slow=span(tm(29.845),tm(30.41),tm(34.65),tm(35.157),i/SR)
+ let m=noise[i]+pedals[i]+sym[i]+clap[i]*1.86+voices+noiseHF*.103*slow
+ left[i]+=m;right[i]+=m
+ }
+ board(left);board(right)
+ let wetL=reverb(left,0),wetR=reverb(right,1)
+ let A=F(secs(50)),B=F(A.length)
+ let taps=24,table=Array.from({length:1025},(_,i)=>{
+ let a=F(taps),sum=0
+ for(let k=0;k<taps;k++){
+ let p=k-11-i/1024
+ a[k]=(abs(p)<1e-8?1:sin(PI*p)/(PI*p))*(.42+.5*cos(PI*p/12)+.08*cos(PI*p/6));sum+=a[k]
+ }
+ for(let k=0;k<taps;k++)a[k]/=sum
+ return a})
+ for(let i=0;i<A.length;i++){
+ let t=i/SR,a=tm(t)*SR,j=floor(a),w=a-j
+ let room=.21+.19*span(36,39,46,48,t)
+ let weights=table[round(w*1024)]
+ let read=x=>{
+ if(j<12||w<.0002)return x[j]
+ let a=0;for(let n=0;n<taps;n++)a+=x[j+n-11]*weights[n]
+ return a
+ }
+ A[i]=read(left)+room*read(wetL);B[i]=read(right)+room*read(wetR)
+ }
+ for(let data of [A,B]){
+ shapeFilter(data,56,.68,1,true);shapeFilter(data,42,.71,1,true)
+ shapeFilter(data,113,.82,-.135)
+ }
+ // Stereo-linked soft peak control, then a slow high-pass for residual DC.
+ let level=0,ma=0,mb=0
+ for(let i=0;i<A.length;i++){
+ let a=A[i],b=B[i],peak=max(abs(a),abs(b));level+= (peak-level)*(level<peak?.004:.00022)
+ let g=MASTER*(.83+.23/(1+level*3))
+ let sat=x=>1.45*Math.tanh(x*g/1.45)
+ A[i]=sat(a);B[i]=sat(b)
+ }
+ for(let data of [A,B]){
+ shapeFilter(data,21,.707,1,true)
+ for(let i=0;i<data.length;i++)data[i]=.824*Math.tanh(data[i]/.824)*step(0,.021,i/SR)*step(50,49.74,i/SR)
+ shapeFilter(data,13,.707,1,true)
+ for(let i=data.length-4800;i<data.length;i++)data[i]*=step(data.length-1,data.length-4800,i)
+ }
+ return [A,B]
+}
+const MASTER=.334
+let stereo
+function wav(channels){
+ let n=channels[0].length,b=new ArrayBuffer(44+8*n),a=new DataView(b),tag=(k,s)=>{for(let j=0;j<s.length;j++)a.setUint8(k+j,s.charCodeAt(j))}
+ tag(0,'RIFF');a.setUint32(4,36+n*8,true);tag(8,'WAVEfmt ');a.setUint32(16,16,true);a.setUint16(20,3,true);a.setUint16(22,2,true);a.setUint32(24,SR,true);a.setUint32(28,SR*8,true);a.setUint16(32,8,true);a.setUint16(34,32,true);tag(36,'data');a.setUint32(40,n*8,true)
+ let out=new Float32Array(b,44)
+ for(let i=0;i<n;i++){out[2*i]=channels[0][i];out[2*i+1]=channels[1][i]}
+ return b
+}
+window.renderAudio=async()=>wav(stereo??=buildMusic())
+
+
+// Web Audio transport, orbit and polyphonic manual action.
+if(!offline){
+ const play=document.getElementById('p'),dial=document.getElementById('dial'),needle=document.getElementById('needle')
+ let ctx,movie,filmStart,mode='cover',buffer,em,orbit,prev=performance.now(),drag=null,angle=0,rate=1,active=new Map(),voices=[],sounding=new Map(),sustain=false,softHeld=false
+ function soundContext(){
+ if(!ctx){ctx=new AudioContext({sampleRate:SR,latencyHint:'interactive'});buffer=ctx.createBuffer(2,SR*50,SR);stereo.forEach((a,i)=>buffer.copyToChannel(a,i))}
+ ctx.resume()
+ }
+ function cut(){
+ if(movie){movie.stop();movie.disconnect();movie=null}
+ for(let v of voices){try{v.src.stop()}catch{}}
+ voices=[];sounding.clear();active.clear()
+ }
+ function playFilm(){
+ if(!stereo)return
+ soundContext();cut();mode='film'
+ if(W!==1080)resize(1080)
+ play.hidden=dial.hidden=true
+ movie=ctx.createBufferSource();movie.buffer=buffer;movie.connect(ctx.destination)
+ filmStart=ctx.currentTime+.055;movie.start(filmStart)
+ }
+ function explore(){
+ if(!stereo)return
+ soundContext();cut();mode='explore';dial.hidden=false;play.hidden=true
+ em={time:0,soft:0,sustain:0,notes:Q.map(()=>[])}
+ orbit={radius:2300,az:.45,el:.41}
+ rate=1;angle=0;needle.removeAttribute('transform')
+ }
+ function pedalOff(){
+ sustain=false
+ for(let voice of voices)if(voice.released)stopVoice(voice)
+ }
+ function stopVoice(v){
+ if(v.stopped)return;v.stopped=true;v.e.free=em.time
+ v.amp.gain.setTargetAtTime(.00001,ctx.currentTime,.045/max(.01,rate))
+ }
+ function hit(q,id){
+ if(!q||active.has(id))return
+ let start=em.time+.044,u=softHeld,ids=q.str.filter(s=>!(u&&q.N===3&&!s.j)).map(s=>s.id)
+ let e={q,start,off:Infinity,free:Infinity,v:.8,vel:80,hand:'R',ids,u,contact:.89*(.00066+.00335*(1-q.i/87)**1.55)}
+ em.notes[q.i].push(e)
+ let cache=q.i*2+Number(u),b=sounding.get(cache)
+ if(!b){
+ let data=F(SR*4)
+ bank(e,(s,n,f,g,loss,direct)=>{
+ modeAdd(data,f,g,loss,direct)
+ })
+ function modeAdd(a,f,g,loss,direct){
+ // The same modal frequencies and contact transfer as in the film.
+ ringMode(a,0,4,f,g*.71,loss*1.61,3.7,direct?.0027:.022)
+ ringMode(a,0,4,f,g*.29,loss*.49,3.7,direct?.0027:.022)
+ }
+ board(data);shapeFilter(data,56,.68,1,true)
+ for(let i=0;i<data.length;i++)data[i]=.53*Math.tanh(.52*data[i])*step(4,3.85,i/SR)
+ b=ctx.createBuffer(1,data.length,SR);b.copyToChannel(data,0);sounding.set(cache,b)
+ }
+ let src=ctx.createBufferSource(),amp=ctx.createGain()
+ src.buffer=b;src.playbackRate.value=rate;src.connect(amp).connect(ctx.destination)
+ let voice={src,amp,e,started:false}
+ active.set(id,voice);voices.push(voice)
+ }
+ function lift(id){
+ let v=active.get(id);if(!v)return;active.delete(id)
+ v.e.off=max(v.e.start+.042,em.time);v.released=true
+ if(!sustain&&v.e.q.i<71)stopVoice(v)
+ }
+ function turn(ev){
+ angle=cl((ev.clientX-drag.x-drag.y+ev.clientY)/178+drag.a)
+ rate=10**(-3*angle)
+ needle.setAttribute('transform','rotate('+(-266*angle)+' 20 20)')
+ for(let v of voices)if(!v.stopped)v.src.playbackRate.setTargetAtTime(rate,ctx.currentTime,.015)
+ }
+ dial.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,a:angle,dial:true};dial.setPointerCapture(e.pointerId)}
+ dial.onpointermove=e=>{if(drag?.dial)turn(e)}
+ dial.onpointerup=()=>drag=null
+ dial.onwheel=e=>{drag={x:0,y:0,a:angle};turn({clientX:-Math.sign(e.deltaY)*14,clientY:0});drag=null}
+ const bindings=['KeyZ','KeyS','KeyX','KeyD','KeyC','KeyV','KeyG','KeyB','KeyH','KeyN','KeyJ','KeyM','KeyQ','Digit2','KeyW','Digit3','KeyR','KeyY','Digit6','KeyU','Digit7','KeyI','Digit8','KeyO','KeyP']
+ window.onkeydown=e=>{
+ if(e.repeat)return
+ if(e.code==='KeyE'){explore();return}
+ if(e.code==='KeyT'){playFilm();return}
+ if(mode!=='explore')return
+ if(e.code==='Space'){e.preventDefault();sustain=true}
+ if(e.key==='Shift')softHeld=true
+ let k=bindings.indexOf(e.code);if(k>=0)hit(Q[k+27],e.code)
+ }
+ window.onkeyup=e=>{
+ if(mode!=='explore')return
+ if(e.code==='Space')pedalOff()
+ if(e.key==='Shift')softHeld=false
+ lift(e.code)
+ }
+ window.onblur=()=>{if(mode==='explore'){for(let k of active.keys())lift(k);pedalOff();softHeld=false;drag=null}}
+ canvas.onwheel=e=>{if(mode==='explore'){e.preventDefault();orbit.radius=max(3.1,min(5600,orbit.radius*exp(.0016*e.deltaY)))}}
+ canvas.onpointerdown=e=>{
+ if(mode!=='explore')return
+ canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:orbit.az,b:orbit.el}
+ }
+ canvas.onpointermove=e=>{
+ if(!drag||drag.dial)return
+ orbit.az=drag.a-(e.clientX-drag.x)*.006;orbit.el=max(-.77,min(1.52,drag.b+.005*(e.clientY-drag.y)))
+ }
+ canvas.onpointerup=e=>{
+ if(!drag||drag.dial)return
+ if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
+ let rect=canvas.getBoundingClientRect(),p=new T.Vector2((e.clientX-rect.left)/rect.width*2-1,1-2*(e.clientY-rect.top)/rect.height),ray=new T.Raycaster()
+ ray.setFromCamera(p,cam)
+ let best=Infinity,q0
+ for(let q of Q){
+ let k=q.key,h=q.hammer
+ for(let [x,y,z,w,ht,d] of [[k.x,-85,q.black?434:461,q.black?14:22,q.black?52:22,q.black?112:152],[h.x,h.y-19,h.z,11,44,23]]){
+ let center=V(x,y,z).sub(em.eye),point=ray.ray.intersectBox(new T.Box3().setFromCenterAndSize(center,V(w,ht,d)),V())
+ if(point&&point.length()<best){best=point.length();q0=q}
+ }}
+ if(q0){let id=Symbol();hit(q0,id);let v=active.get(id);v.pointer=true}
+ }
+ drag=null
+ }
+ let lag=16,ticks=0
+ function animate(now){
+ requestAnimationFrame(animate)
+ let elapsed=(now-prev)/1000;prev=now
+ if(mode==='film'){
+ let t=ctx.currentTime-filmStart
+ if(t>=50){explore();return}
+ draw(max(0,t))
+ }else if(mode==='explore'){
+ em.time+=min(.09,elapsed)*rate
+ for(let v of voices)if(!v.started&&v.e.start<=em.time){v.src.start();v.started=true}
+ for(let [k,v] of active)if(v.pointer&&em.time>v.e.start+.7)lift(k)
+ em.sustain=mix(em.sustain,sustain?1:0,cl(elapsed*rate*17));em.soft=mix(em.soft,softHeld?1:0,cl(elapsed*rate*11))
+ let {radius:r,az:a,el:h}=orbit
+ let to=V(hx,27.6,-.08).lerp(V(0,-43,-196),step(80,1950,r))
+ em.eye=to.clone().add(V(sin(a)*cos(h),sin(h),cos(a)*cos(h)).multiplyScalar(r));em.to=to;em.fov=57
+ draw(0,em)
+ lag=.94*lag+.06*min(100,elapsed*1000)
+ if(++ticks>95){if(lag>26&&W>608)resize(max(608,W-128));else if(lag<15&&W<1080)resize(min(1080,W+64));ticks=0}
+ }}
+ play.onclick=playFilm
+ draw(0)
+ await new Promise(y=>requestAnimationFrame(()=>requestAnimationFrame(y)))
+ stereo=buildMusic()
+ play.className=''
+ requestAnimationFrame(animate)
+}
+
+
+finish()
+</script></body></html>
