@@ -1,0 +1,1 @@
+﻿let fs=require('fs');fs.writeFileSync('pinball-city.html',['head','game.js','play.js','engine.js','city.js','life.js','sculpt.js','room.js','accents.js','view.js','song.js','live.js','end'].map(f=>fs.existsSync('parts/'+f)?fs.readFileSync('parts/'+f,'utf8').replace(/^\uFEFF/,''):'').join('\n'))

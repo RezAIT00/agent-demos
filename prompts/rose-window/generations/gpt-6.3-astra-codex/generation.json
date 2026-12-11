@@ -1,0 +1,42 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model_requested": "astra 6.3 fast xhigh",
+  "model_reported": "gpt-6.3-astra",
+  "harness": "Codex CLI 0.177.1 via T3 Code 0.1.16-nightly.20261209.5980, as a delegated agent (serviceTier priority)",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-11",
+  "timeline_local": {
+    "prompt_sent": "2026-12-11T13:33:01.7640000-06:00",
+    "final_reply": "2026-12-11T14:09:51.5560000-06:00"
+  },
+  "build_time_minutes": 36.8,
+  "build_time_seconds": 2210,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "concurrent_runs": [
+    "pompeii (until 13:44)",
+    "sandcastle-siege (until 14:00)",
+    "one-throw",
+    "pinball-city"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "rose-window.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40,
+    "audio": "aac",
+    "size_bytes": 217838388
+  },
+  "notes": "Demo day part 3. Prompt sent word for word with {{FOLDER}} filled in, as a fresh delegated task with no parent history. Fast mode = Codex serviceTier priority. No subagent use reported. Builder reports -14.0 LUFS, -2.4 dBTP, 23 Sep 2010 at 49 N (noon sun 40.86 deg), penumbra 2.4 mm-37 cm, flight 16.1-24.1 s over 2.04 m, encoded loop diff 2.29/255, all 400 colour samples pass, opening light from low lancets rather than the high rose, and calls the result visibly stylized. Orchestrator frame check at 2 s: high view down a canal of miniature gabled houses with lit windows, arched bridges, a boat, a clock tower, the canal glowing cobalt and magenta; houses also stand on the bare grey floor in the background, so the light-only idea is not obvious in this frame; the clock face shows hands only at this size.",
+  "share_video": {
+    "file": "rose-window_share.mp4",
+    "size_bytes": 86638966,
+    "encode": "two-pass libx264 High, 17 Mbit/s video, audio copied unchanged, to fit GitHub's 100 MB limit",
+    "ssim_vs_master": 0.972,
+    "psnr_avg_db": 39.73,
+    "psnr_worst_frame_db": 36.08,
+    "master_in_repo": false
+  }
+}

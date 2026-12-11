@@ -1,0 +1,1 @@
+﻿require('./make.cjs');let f=require('fs');f.writeFileSync('work/syntax.mjs',f.readFileSync('pinball-city.html','utf8').split('type=module>')[1].split('</script>')[0]);require('child_process').execSync('node --check work/syntax.mjs')
