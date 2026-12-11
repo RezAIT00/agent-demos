@@ -1,0 +1,36 @@
+{
+  "label": "Sonnet 5.5 (Claude Code)",
+  "film_title": "Grand",
+  "date": "2026-12-10",
+  "harness": "Claude Code 2.1.341, as the main session with Sonnet 5.5 sub-agents",
+  "model_requested": "claude-sonnet-5-5",
+  "model_reported": "claude-sonnet-5-5",
+  "reasoning_effort": "xhigh",
+  "build_time_minutes": 1056,
+  "generation_time_minutes": 678,
+  "time": {
+    "definition": "build_time_minutes is wall clock from the prompt to the first final reply. generation_time_minutes subtracts about 378 minutes spent waiting for a turn on a shared GPU, estimated from silent stretches in the session log rather than from a queue log, so treat it as approximate",
+    "also_included": "about 46 minutes waiting for the user to answer two setup questions"
+  },
+  "timeline_utc": {
+    "prompt_sent": "2026-12-10T22:29:15Z",
+    "final_reply": "2026-12-11T16:05:18Z"
+  },
+  "delivery": "prompt.md attached to the first message, with {{FOLDER}} set to an empty output folder. Beyond the prompt, the user asked for Sonnet 5.5 xhigh sub-agents only, chose a Colab G4 for rendering, and asked to be shown frame 0 without the build stopping for it",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell (Colab G4) for the final capture; NVIDIA GeForce RTX 5070 Laptop for building and the live-page test",
+  "three_js": "0.180.0 (from jsDelivr, via an import map)",
+  "renderer": "a custom three.js pipeline that accumulates 64 sub-samples a frame for motion blur and depth of field and is deterministic, with an AgX tone map, colour grade, film grain and dither; captured at 1620x2025 in headless Chrome, downscaled to 1080x1350 with lanczos and encoded with x264 at CRF 16",
+  "html_bytes": 619426,
+  "video": {
+    "file": null,
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 3000,
+    "duration_seconds": 50.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 16, faststart",
+    "audio": "AAC-LC 48 kHz stereo, about 272 kb/s, -14.1 LUFS integrated, true peak -1.3 dBTP",
+    "size_bytes": 168556102,
+    "not_in_repo": "the delivered grand.mp4 is over GitHub's 100 MB file limit and no smaller copy was made"
+  }
+}
