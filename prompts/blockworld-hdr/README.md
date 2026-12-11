@@ -10,4 +10,10 @@ Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty ou
 
 ## Generations
 
-None yet.
+| Generation | First still | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [GPT-6.3 Astra (Codex)](generations/gpt-6.3-astra-codex/) | <img src="generations/gpt-6.3-astra-codex/stills/frame-000.png" width="260" alt="GPT-6.3 Astra, first frame"> | Codex CLI 0.178.0-alpha.3 (T3 Code) | xhigh, Fast (priority tier) | 18.9 min | [video](generations/gpt-6.3-astra-codex/blockworld-hdr.mp4) · [html](generations/gpt-6.3-astra-codex/blockworld-hdr.html) · [notes](generations/gpt-6.3-astra-codex/NOTES.md) |
+
+Build time is wall-clock time from sending the prompt to the agent's final reply.
+
+- **GPT-6.3 Astra** titled its film "Dawn at the Copper Weir". It ran on an RTX 5090 alongside four other demo-day builds. It reports three.js 0.180.0 in a 1,309-line HTML file, a 3840×2160 half-float render resolved 2×2 to 1080p, and a final capture and encode in 3 min 31 s (73.2 MB, CRF 16).
