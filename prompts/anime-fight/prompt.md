@@ -1,0 +1,5 @@
+I want you to make an anime fight between two characters. Make up both fighters yourself, original designs. Focus heavily, and I mean heavily, on the impact frames: every big hit needs real production anime impact frames, the colours inverting, black and red flashes, the linework going rough and sketchy for a few frames, shockwave rings, the ground cratering, debris everywhere. Every single hit needs to feel insanely heavy. It needs to look like a production fight scene from a top studio, not a fan animation. It needs sound too, every hit has to sound as heavy as it looks. The flashes have to hit hard but don't make it strobe. Make it extremely detailed and extremely mind blowing. It needs to be done entirely in code.
+
+Work only in {{FOLDER}}.
+
+**Do all of this work yourself. No subagents.** You, the agent given this task, must do every part of it yourself: research, code, art, sound, rendering and review. Do not spawn, launch or delegate to subagents, background agents, parallel workers or other models for any part of it, even to fetch a web page. Use your own tools.
