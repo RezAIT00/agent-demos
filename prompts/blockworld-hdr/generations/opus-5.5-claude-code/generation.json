@@ -1,0 +1,34 @@
+{
+  "label": "Claude Opus 5.5 (Claude Code)",
+  "model_requested": "opus 5.5 xhigh",
+  "model_reported": "claude-opus-5-5",
+  "harness": "Claude Code 2.1.340 via T3 Code, as a delegated agent (claudeAgent provider)",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-10",
+  "timeline_local": {
+    "prompt_sent": "2026-12-10T10:38:21-06:00",
+    "final_reply": "2026-12-10T12:15:40-06:00"
+  },
+  "build_time_minutes": 97.3,
+  "build_time_seconds": 5839,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "concurrent_runs": [
+    "grand (whole build)",
+    "seven-wonders-slices (whole build)",
+    "rubiks-worlds (whole build)",
+    "golden-gate (until 11:04)"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "blockworld-hdr.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "audio": null,
+    "size_bytes": 89816157
+  },
+  "notes": "Demo day part 1. Prompt sent word for word with {{FOLDER}} filled in, as a fresh delegated task with no parent history. Times are from the builder's session log. Builder reports 2x supersampled capture in Edge on the RTX 5090 (about 0.16 s per frame, 80 s total), CRF 16, BT.709 tags. Builder disclosed one slip: an early capture wrote the MP4 one folder up (demos/blockworld-hdr/), outside the allowed folder; it moved it back and re-rendered in place, and the parent folder now holds only the run folder. Orchestrator check at 2 s: low over a block river toward a low sun with a starburst, glossy rippling water with reflections, grass tufts on the terraced banks, a block waterfall on the cliff, a timber village with lit windows, a stone bridge and a villager; it reads as a photoreal block world. The grade leans warm grey with modest saturation, and the waterfall is thin at this distance.",
+  "subagents_used": []
+}
