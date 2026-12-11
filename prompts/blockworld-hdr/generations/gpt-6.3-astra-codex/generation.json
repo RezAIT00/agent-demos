@@ -1,0 +1,34 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model_requested": "astra 6.3 on fast (xhigh)",
+  "model_reported": "gpt-6.3-astra",
+  "harness": "Codex CLI 0.178.0-alpha.3 via T3 Code, as a delegated agent (provider instance codex, serviceTier priority)",
+  "reasoning_effort": "xhigh",
+  "service_tier": "priority",
+  "date": "2026-12-11",
+  "timeline_local": {
+    "prompt_sent": "2026-12-11T13:29:58-06:00",
+    "final_reply": "2026-12-11T13:48:50-06:00"
+  },
+  "build_time_minutes": 18.9,
+  "build_time_seconds": 1132,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "concurrent_runs": [
+    "golden-gate (until 13:46)",
+    "seven-wonders-slices",
+    "grand",
+    "rubiks-worlds"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "blockworld-hdr.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "audio": null,
+    "size_bytes": 73157403
+  },
+  "notes": "Demo day part 1. Prompt sent word for word (identical to agent-demos prompts/blockworld-hdr/prompt.md) with {{FOLDER}} filled in, as a fresh delegated task with no parent history. Final-reply time is when the completion notice reached the orchestrator (±30 s). Builder titled it 'Dawn at the Copper Weir'; reports 2x supersampled capture, CRF 16, 3 min 31 s capture+encode. 2 s frame: low over the river at sunrise, a blocky villager fishing from a timber bridge with lanterns, waterfall and sun behind, god rays and lens flare, fireflies, reflective water, glowing blue and red ore visible at right, warm-lit house windows at left. No subagent use reported."
+}
