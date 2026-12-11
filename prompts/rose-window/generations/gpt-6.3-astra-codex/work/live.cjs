@@ -1,0 +1,18 @@
+const {open}=require('./test.cjs'),fs=require('fs')
+;(async()=>{
+ let {browser,page}=await open('')
+ let errors=[]
+ page.on('pageerror',e=>errors.push(String(e)))
+ await page.bringToFront()
+ let result=await page.evaluate(()=>({words:document.body.innerText,controls:document.querySelectorAll('button').length,ready:performance.now(),width:document.querySelector('canvas').width,height:document.querySelector('canvas').height}))
+ await page.locator('button').click()
+ await page.waitForFunction(()=>document.querySelector('button').hidden)
+ result.fps=await page.evaluate(()=>new Promise(resolve=>{let t=[],f=x=>{t.push(x);if(x-t[0]<4300)requestAnimationFrame(f);else resolve(1000*(t.length-1)/(t[t.length-1]-t[0]))};requestAnimationFrame(f)}))
+ await page.keyboard.press('Space')
+ await page.keyboard.press('e')
+ await page.mouse.move(500,320);await page.mouse.down();await page.mouse.move(617,367,{steps:4});await page.mouse.up();await page.mouse.wheel(0,-260)
+ for(let key of ['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'])await page.keyboard.press(key)
+ await page.mouse.click(632,460);await page.keyboard.down('w');await page.waitForTimeout(250);await page.keyboard.up('w')
+ await page.keyboard.press('t');await page.waitForTimeout(240);await page.keyboard.press('Space')
+ result.errors=errors;console.log(result);fs.writeFileSync('work/live.json',JSON.stringify(result));await browser.close()
+})().catch(e=>{console.error(e);process.exit(1)})

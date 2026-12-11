@@ -1,0 +1,3 @@
+﻿const fs=require('fs'),days=fs.readFileSync('work/delivery.log','utf8').trim().split(/\r?\n/).map(JSON.parse),latest=new Map(days.map(x=>[x.chunk,x.sha256])),d=require('./work/determinism.json');
+const test=d.filter(([t])=>t%2===0||t===2399/60).map(([t,hash,n])=>{let chunk=t===0||t===40?0:t===2399/60?21:t/2+1;return {seconds:t,chunk,match:hash===latest.get(chunk),hash,differentBytes:n}});
+let results={errorCount:test.filter(t=>!t.match||t.differentBytes).length,samples:test};console.log(results.errorCount,test.length,test.filter(t=>!t.match));fs.writeFileSync('work/checkpoints.json',JSON.stringify(results,null,2));if(test.some(q=>q.differentBytes))process.exit(1)

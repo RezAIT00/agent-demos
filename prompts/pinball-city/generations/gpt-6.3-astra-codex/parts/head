@@ -1,0 +1,6 @@
+﻿<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>*{margin:0}body{overflow:hidden;background:#01020a;display:grid;place-items:center;height:100dvh}canvas{display:block;width:min(80dvh,100vw);height:min(100dvh,125vw);touch-action:none}button{position:absolute;border-radius:50%;width:78px;height:78px;background:#10142236;backdrop-filter:blur(9px);border:1px solid #ffffff78;cursor:pointer;box-shadow:0 0 30px #07133145}button:after{content:"";display:block;margin-left:25px;border:14px solid transparent;border-left:22px solid white}button.loading{background:transparent;backdrop-filter:none;border-color:#ffffff30;border-top-color:white;animation:spin 1s infinite linear}button.loading:after{display:none}@keyframes spin{to{transform:rotate(1turn)}}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head><body><button class="loading"></button><script>window.ready=new Promise((r,j)=>{window.done=r;window.failed=j});if(location.search.includes('render=1'))document.querySelector('button').hidden=true</script><script type=module>
+import * as T from 'three';
+

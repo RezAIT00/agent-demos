@@ -1,0 +1,42 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model_requested": "astra 6.3 fast xhigh",
+  "model_reported": "gpt-6.3-astra",
+  "harness": "Codex CLI 0.177.1 via T3 Code 0.1.16-nightly.20261209.5980, as a delegated agent (serviceTier priority)",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-11",
+  "timeline_local": {
+    "prompt_sent": "2026-12-11T13:35:07.1140000-06:00",
+    "final_reply": "2026-12-11T14:14:57.8250000-06:00"
+  },
+  "build_time_minutes": 39.8,
+  "build_time_seconds": 2391,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "concurrent_runs": [
+    "pompeii (until 13:44)",
+    "sandcastle-siege (until 14:00)",
+    "rose-window (until 14:09)",
+    "one-throw (until 14:14)"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "pinball-city.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40,
+    "audio": "aac",
+    "size_bytes": 292957805
+  },
+  "notes": "Demo day part 3. Prompt sent word for word with {{FOLDER}} filled in, as a fresh delegated task with no parent history. Fast mode = Codex serviceTier priority. No subagent use reported. Builder reports -14.0 LUFS, -3.6 dBTP, playfield 514.35 x 1066.8 mm at 6.5 deg, 26.99 mm 80 g ball, 0.5 ms step, peak 3.77 m/s, slowdown 4.04-22.36x, roll check 1.5295 s vs 1.5295 s predicted, 59 voices all within one frame (max 8.2 ms) but only 44 of 49 contacts within one frame when measured from initial contact rather than ring release, score arranged around the simulation, planar solver with special ramp/capture/eject states, loop diff 0.000/255 with no terminal correction, both lost balls drain centrally rather than via outlanes, displayed 40 fps unverified (remote display at 32 Hz), stylized citizens and arcade. Orchestrator frame check at 2 s: large chrome ball beside a cyan-lit domed bumper tower, reflecting the plaza; neon skyscrapers in magenta, cyan, amber and green behind; tiny citizens on a plaza with glowing insert discs; wireform ramps overhead. Very vivid; the ball reads slightly glassy rather than solid polished steel. No GPU driver resets logged during the batch.",
+  "share_video": {
+    "file": "pinball-city_share.mp4",
+    "size_bytes": 86775424,
+    "encode": "two-pass libx264 High, 17 Mbit/s video, audio copied unchanged, to fit GitHub's 100 MB limit",
+    "ssim_vs_master": 0.9617,
+    "psnr_avg_db": 36.5,
+    "psnr_worst_frame_db": 32.64,
+    "master_in_repo": false
+  }
+}
