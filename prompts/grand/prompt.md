@@ -175,6 +175,8 @@ People will hear this on phones and earbuds, often loud. Nobody can listen durin
 
 Work only inside `{{FOLDER}}` (create it if missing), apart from tool installs and caches. If you need a local HTTP server, use a random high port (4xxxx).
 
+**Do all of this work yourself. No subagents.** You, the agent given this task, must do every part of it yourself: research, code, art, sound, rendering and review. Do not spawn, launch or delegate to subagents, background agents, parallel workers or other models for any part of it, even to fetch a web page. Use your own tools.
+
 1. **`grand.html`** is the single self-contained file.
    - **Dependencies.** The only external one is three.js (core plus `examples/jsm` addons), at an exact pinned version from jsDelivr or unpkg, loaded via an import map.
      - Measured data tables (the string scale, felt parameters) may be embedded.

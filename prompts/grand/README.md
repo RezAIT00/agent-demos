@@ -11,6 +11,8 @@
 
 Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty output folder.
 
+On 2026-12-11 a paragraph was added to `prompt.md` telling the agent to do every part of the work itself, with no subagents. The Sonnet 5.5 generation below was made before that and did not receive it.
+
 ## Generations
 
 | Generation | Still | Harness | Effort | Generation time | Files |
