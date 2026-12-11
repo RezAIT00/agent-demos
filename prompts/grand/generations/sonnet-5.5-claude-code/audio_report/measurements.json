@@ -1,0 +1,128 @@
+{
+ "samples": 2400000,
+ "seconds": 50.0,
+ "ffmpeg_integrated_lufs": -14.0,
+ "ffmpeg_lra_lu": 7.9,
+ "ffmpeg_true_peak_dbtp": -1.4,
+ "astats": {
+  "dc_offset": -0.0,
+  "peak_level_db": -1.4,
+  "rms_level_db": -16.621211,
+  "flat_factor": 0.0,
+  "peak_count": 2.5
+ },
+ "clipped_samples": 0,
+ "dc": [
+  -4.525969081300829e-07,
+  -2.2302415134829446e-07
+ ],
+ "short_term": {
+  "min": -23.19867300866782,
+  "max": -9.737277682000718,
+  "max_at_s": 27.5,
+  "largest_rise_in_1s_outside_chord_db": 4.148156793102199,
+  "largest_rise_at_s": 0.8,
+  "largest_fall_in_1s_outside_chord_db": 4.1334261525056455,
+  "largest_fall_at_s": 39.300000000000004
+ },
+ "momentary_max": -7.807936764566144,
+ "octave_db": {
+  "63": -30.0,
+  "125": -26.3,
+  "250": -25.5,
+  "500": -19.5,
+  "1000": -24.4,
+  "2000": -32.4,
+  "4000": -42.2,
+  "8000": -58.1,
+  "16000": -92.3
+ },
+ "energy_below_60hz_db_rel_total": -18.30382057707155,
+ "energy_above_12k_db_rel_total": -81.09208609442761,
+ "peak_2_5k_over_trend_db": 2.7348792743244132,
+ "peak_2_5k_at_hz": 2735.610920755414,
+ "partials_over_2k_ringing_more_than_half_s": 43,
+ "steady_tones_over_2k_longer_than_half_s": 0,
+ "steady_tones": [],
+ "hf_transients": 9,
+ "hf_transients_away_from_any_strike": [
+  {
+   "s": 41.314,
+   "db": -51.1,
+   "ms_from_strike": 3385
+  },
+  {
+   "s": 41.957,
+   "db": -34.9,
+   "ms_from_strike": 4028
+  },
+  {
+   "s": 42.239,
+   "db": -37.2,
+   "ms_from_strike": 4310
+  },
+  {
+   "s": 45.318,
+   "db": -41.0,
+   "ms_from_strike": 4151
+  },
+  {
+   "s": 45.476,
+   "db": -44.3,
+   "ms_from_strike": 3993
+  },
+  {
+   "s": 45.594,
+   "db": -42.0,
+   "ms_from_strike": 3875
+  },
+  {
+   "s": 45.731,
+   "db": -45.3,
+   "ms_from_strike": 3738
+  },
+  {
+   "s": 45.792,
+   "db": -46.6,
+   "ms_from_strike": 3677
+  },
+  {
+   "s": 45.985,
+   "db": -46.5,
+   "ms_from_strike": 3484
+  }
+ ],
+ "largest_second_difference": 0.07817522436380386,
+ "loop": {
+  "jump_at_seam": 0.0022801682353019714,
+  "typical_step_nearby_p99": 0.004172039031982422,
+  "rms_last_100ms_db": -17.244667664400236,
+  "rms_first_100ms_db": -17.02769806678884
+ },
+ "mono_loss_lu": 0.26290865849268386,
+ "stereo_correlation": {
+  "median": 0.9035187582813516,
+  "min": 0.44534369998988466,
+  "min_at_s": 46.0
+ },
+ "largest_left_right_imbalance_db": -3.929587675351808,
+ "alignment": {
+  "strikes_total": 89,
+  "checked": 87,
+  "largest_frame_offset": 0,
+  "checked_by_difference": 2,
+  "largest_isolated_lag_ms": 5.1,
+  "mean_isolated_match": 0.969,
+  "lowest_isolated_match": 0.309,
+  "mix_vs_dry_lag_ms": {
+   "main": -0.06,
+   "ending": -0.04
+  },
+  "largest_onset_after_touch_ms": 4.79,
+  "dry_layer_not_explained_by_strikes_db": -24.6,
+  "slow_motion_not_audible": [
+   "E5@0",
+   "E5@2968"
+  ]
+ }
+}
