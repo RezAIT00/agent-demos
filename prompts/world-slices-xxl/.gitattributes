@@ -1,0 +1,9 @@
+# The HTML combines a CRLF template with an LF bundle. Keep its exact bytes.
+world-slices-xxl.html -text -diff
+**/src/template.html text eol=crlf
+*.js text eol=lf
+*.mjs text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.txt text eol=lf

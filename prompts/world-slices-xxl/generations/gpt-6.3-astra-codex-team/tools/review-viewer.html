@@ -1,0 +1,132 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Great Turn · Picture review</title>
+<style>
+:root{color-scheme:dark;--paper:#f7f1de;--sun:#fac966;--slate:#9fb3bb;--line:#34464c;--night:#0b1519}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--night);color:var(--paper);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+body{padding:clamp(12px,2.2vw,36px) clamp(14px,3.4vw,74px)}
+button,a,select{font:inherit;color:inherit;touch-action:manipulation}
+button,select{background:none;border:1px solid var(--line);border-radius:4px;min-height:38px;padding:6px 14px;cursor:pointer}
+select{background:var(--night);max-width:100%}
+button:hover,select:hover{background:#20363d}
+button[aria-pressed=true]{background:var(--paper);color:#10212a;border-color:var(--paper)}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+header,footer,nav,.choices,.controls,.caption{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,nav,footer,.caption{justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+h1{font:400 clamp(26px,2.4vw,44px)/1.04 Georgia,serif;letter-spacing:-.6px;margin:6px 0}
+small,#number,.meta{font:12px/1.4 Consolas,monospace;color:var(--slate);letter-spacing:1.5px;text-transform:uppercase}
+small,#number{color:var(--sun)}
+a{color:var(--sun);text-decoration-thickness:1px;text-underline-offset:4px}
+nav{margin:16px 0 8px}.choices{gap:6px}
+#title{font:400 clamp(20px,2vw,32px) Georgia,serif}
+.caption{margin:10px 0}
+.controls{justify-content:center;gap:6px}
+#scale{font-size:13px;margin-left:10px}
+#viewport{max-height:calc(100svh - 275px);min-height:200px;overflow:auto;position:relative;background:#071013}
+#picture{width:min(100%,max(356px,(100svh - 275px)*16/9));aspect-ratio:16/9;margin:auto;position:relative;user-select:none;isolation:isolate}
+#picture img{width:100%;height:100%;display:block;position:absolute;object-fit:contain;pointer-events:none}
+#picture.full{width:1920px}
+#picture.split{aspect-ratio:32/9;width:100%}
+#picture.split.full{width:3840px}
+#picture.split img{width:50%}
+#picture.split #new{left:50%}
+#picture.wipe #new{clip-path:inset(0 0 0 var(--at))}
+#picture.left #new,#picture.right #old,#picture:not(.wipe) input,#picture:not(.wipe) #divider{display:none}
+#divider{position:absolute;left:var(--at);top:0;height:100%;width:2px;background:white;box-shadow:0 0 7px #000a;pointer-events:none;transform:translateX(-1px)}
+#divider::before{content:"‹   ›";white-space:pre;font:bold 20px/42px "Segoe UI",sans-serif;color:#11292d;background:#fffaf1;box-shadow:0 1px 9px #0006;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;width:42px;height:42px;border-radius:50%}
+#picture input{appearance:none;position:absolute;background:transparent;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#picture input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#picture:focus-within #divider{background:var(--sun);width:4px}
+footer{margin-top:13px;color:var(--slate);font-size:14px}
+#hint{max-width:920px}.info{display:flex;gap:18px;flex-wrap:wrap}
+#problem{color:var(--sun)}
+@media(max-width:760px){#viewport{max-height:72svh;min-height:0}#picture{width:100%}nav{gap:12px}.controls{justify-content:start}button,select{padding:6px 10px;font-size:14px}#scale{margin-left:0}.meta{font-size:11px}.caption{margin-top:19px}footer{font-size:13px}.choices{flex:1 1 auto}#country{flex:1}#number{display:none}}
+</style>
+</head>
+<body>
+<header>
+<div><small>World Slices XXL &nbsp; / &nbsp; Picture review</small><h1>The Great Turn</h1></div>
+<div class="choices" role="group" aria-label="Comparison set">
+<button data-set="match">Landscapes</button><button data-set="street">Streets</button><button data-set="inside">Interiors</button><button data-set="section">Cross sections</button>
+</div>
+</header>
+<nav>
+<div class="choices"><button id="prev" aria-label="Previous pair">←</button><select id="country" aria-label="Choose comparison"></select><button id="next" aria-label="Next pair">→</button></div>
+<div class="controls" role="group" aria-label="Image layout">
+<button data-layout="left" id="a">XL</button><button data-layout="wipe">Wipe</button><button data-layout="right" id="b">XXL</button><button data-layout="split">Side by side</button><button id="scale" aria-pressed="false">100%</button>
+</div>
+</nav>
+<div class="caption"><span id="title" aria-live="polite"></span><span class="meta" id="labels"></span><span id="number"></span></div>
+<div id="viewport">
+ <div id="picture" class="wipe" style="--at:50%">
+ <img id="old" alt=""><img id="new" alt=""><div id="divider"></div>
+ <input type="range" min="0" max="100" step=".1" value="50" aria-label="Move the divider">
+ </div>
+</div>
+<div id="problem" role="alert" hidden></div>
+<footer>
+<div id="hint">Drag the divider. Use ← and → to change the pair, or 1 and 2 to switch between full images.</div>
+<div class="info"><a id="first">Left PNG</a><a id="last">Right PNG</a><a id="pair">Paired PNG</a><a href="final/assessment.md">Review notes</a></div>
+</footer>
+<script>
+const $=s=>document.getElementById(s)
+const names=['Japan','Egypt','Iceland','Brazil','United States','India','Australia','Kenya','Italy','Norway','Indonesia','China','Peru','Mexico','France','Canada']
+const xl=['02_japan','03_egypt','05_iceland','06_brazil','07_united_states','08_india','09_australia','10_kenya']
+const sections=[['The disc','01_overview','9.7'],['The tomb','04_cutface_egypt_tomb','s1-tomb'],['The reef','11_cutface_brazil_reef','s3-reef'],['The core','12_core','100.1']]
+let set='match',i=3,layout='wipe'
+const pic=$('picture'),slider=pic.querySelector('input')
+function mode(l){
+ layout=l
+ for(let b of document.querySelectorAll('[data-layout]')){let k=b.dataset.layout;pic.classList.toggle(k,k===l);b.setAttribute('aria-pressed',k===l)}
+}
+function populate(k){
+ set=k
+ for(let b of document.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',b.dataset.set===k)
+ let values=set==='section'?sections.map(s=>s[0]):names.slice(0,8).map((s,j)=>set==='match'?s:s+' / '+names[j+8])
+ $('country').replaceChildren(...values.map((s,j)=>new Option((j+1)+'   '+s,j)))
+ show(i%values.length)
+}
+function show(j){
+ const areas=set==='section',original=set==='match'||areas,n=areas?4:8
+ i=(j+n)%n;$('country').value=i
+ const label=original?(areas?sections[i][0]:names[i]):names[i]+'    /    '+names[i+8]
+ let src=areas?sections[i][1]:xl[i]
+ let a=original?'comparisons/'+src+'.png':'final/eye/'+i+'-'+set+'.png'
+ let b=original?'final/'+(areas?sections[i][2]:i+'-match')+'.png':'final/eye/'+(i+8)+'-'+set+'.png'
+ let pair=areas?'XL-'+src.slice(0,2):i+1+'-'+(original?names[i].replace(' ','-'):set)
+ $('title').textContent=label;$('labels').textContent=original?'Sonnet XL  /  Astra XXL   ·   1920 × 1080':'Surface A  /  Surface B   ·   Eye 1.62 m'
+ $('number').textContent=String(i+1).padStart(2,'0')+'   /   0'+n
+ $('problem').hidden=true
+ $('a').textContent=original?'XL':'Side A';$('b').textContent=original?'XXL':'Side B'
+ $('old').alt=original?'Sonnet XL reference, '+label:names[i]+' '+set
+ $('new').alt=original?'Astra XXL, '+label:names[i+8]+' '+set
+ $('old').src=$('first').href=a;$('new').src=$('last').href=b
+ $('pair').href='final/comparison/'+pair+'.png'
+ history.replaceState(null,'','#'+set+'-'+i)
+}
+for(let b of document.querySelectorAll('[data-set]'))b.onclick=()=>populate(b.dataset.set)
+for(let b of document.querySelectorAll('[data-layout]'))b.onclick=()=>mode(b.dataset.layout)
+for(let id of ['old','new'])$(id).onerror=()=>{$('problem').hidden=false;$('problem').textContent='This comparison needs the neighbouring PNG folders. Open the review from its original directory.'}
+$('prev').onclick=()=>show(i-1);$('next').onclick=()=>show(i+1)
+$('country').onchange=e=>show(+e.target.value)
+$('scale').onclick=()=>{$('scale').setAttribute('aria-pressed',pic.classList.toggle('full'));$('viewport').scrollLeft=0}
+slider.oninput=()=>pic.style.setProperty('--at',slider.value+'%')
+document.onkeydown=e=>{
+ if(e.target.matches('input,select')||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='ArrowRight')show(i+1)
+ if(e.key==='ArrowLeft')show(i-1)
+ if(e.key==='1')mode('left')
+ if(e.key==='2')mode('right')
+ if(e.key==='3')mode('wipe')
+}
+const initial=location.hash.match(/^#(match|street|inside|section)-(\d)$/)
+if(initial){set=initial[1];i=+initial[2]}
+mode('wipe');populate(set)
+</script>
+</body>
+</html>

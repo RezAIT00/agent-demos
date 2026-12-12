@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>World Slices XXL · The Great Turn</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1b25;color:#fff;font:14px/1.45 system-ui,sans-serif;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}
+button,select,input{color:inherit;font:inherit;cursor:pointer;accent-color:#f8c682}button,select{border:1px solid #fff2;background:#0d222ec9;border-radius:16px;min-height:38px;padding:7px 13px;backdrop-filter:blur(15px)}
+button:hover,button:focus-visible,select:focus-visible,button[aria-pressed=true]{background:#29677d;color:white;outline:1px solid #ffe1ac}button:active{transform:translateY(1px)}input{min-width:42px}
+#launch{position:fixed;bottom:8vh;left:50%;transform:translateX(-50%);border-radius:40px;display:flex;align-items:center;gap:14px;white-space:nowrap;padding:14px 24px;background:#102533df;letter-spacing:.02em;box-shadow:0 6px 35px #07111840}
+#launch svg{width:17px;height:17px;fill:#ffdc96}#launch small{color:#c2d5d8;font-variant-numeric:tabular-nums}
+#bar{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:min(97%,780px);padding:7px;background:#0d202bda;border:1px solid #fff3;border-radius:24px;backdrop-filter:blur(16px);box-shadow:0 4px 35px #0923313d}
+#bar button{white-space:nowrap;border:0;background:#ffffff0c}#bar button:hover{background:#ffffff24}#bar span{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;margin:0 6px}
+#seek{flex:1}#open{position:fixed;right:20px;top:18px;display:flex;gap:9px;align-items:center;letter-spacing:.01em}
+#menu{position:fixed;right:14px;top:68px;width:min(362px,calc(100vw - 28px));max-height:calc(100dvh - 162px);padding:18px 18px;background:#102430f2;border-radius:20px;box-shadow:0 5px 34px #0a233540;backdrop-filter:blur(18px);border:1px solid #fff2;overflow:auto}
+#menu h2{font:normal 24px/1.2 Georgia,serif;margin:0 0 10px}#menu h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 7px;color:#ffdaa0}
+#menu p{font-size:12px;line-height:1.6;color:#d3e3e9;margin:8px 2px}#menu button,#menu select{font-size:13px;border-radius:9px;text-align:left;background:#ffffff09}#menu button:hover{background:#ffffff20}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:5px}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#menu select{width:100%;background:#122d3c;margin:3px 0 8px}
+#turner{position:fixed;left:50%;bottom:85px;transform:translateX(-50%);background:#071827b0;border-radius:70px 70px 18px 18px;width:154px;touch-action:none;cursor:ew-resize;backdrop-filter:blur(5px);border:1px solid #fff2}
+#turner svg{display:block}#label{position:fixed;top:21px;left:20px;background:#112636d8;border:1px solid #fff3;padding:9px 16px;border-radius:22px;pointer-events:none;font-size:13px}
+#pad{position:fixed;left:14px;bottom:84px;display:grid;grid-template-columns:repeat(3,44px);gap:4px;touch-action:none}
+#pad button{touch-action:none;font-size:17px}.fade{opacity:0;pointer-events:none}#bar,#open,#label,#pad,#turner{transition:opacity .34s}
+[hidden]{display:none!important}body.cinema>*:not(canvas){display:none!important}
+@media(max-width:600px){#bar{gap:3px;bottom:9px;padding:5px}#bar button{font-size:12px;padding:5px 9px}#bar span{font-size:11px;margin:0 1px}#bar #restart{display:none}#label{max-width:52vw;top:13px;left:9px}#open{right:10px;top:11px}#menu{top:58px}#launch{bottom:13vh}}
+</style></head><body>
+<button id="launch" aria-label="Play The Great Turn from the start with sound"><svg viewBox="0 0 20 20"><path d="M3 1 19 10 3 19Z"/></svg><strong>Play the film</strong><small>3:12</small></button>
+<div id="label" hidden role="status"></div>
+<button id="open" aria-controls="menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"><circle cx="10" cy="10" r="8.6"/><path d="m14 5-2.1 6.6L6 15l2.5-6.3Z" fill="#ffd48f"/></svg>Explore</button>
+<div id="bar" hidden>
+<button id="toggle" aria-label="Freeze or resume time">Pause</button>
+<input type="range" id="seek" min="0" max="192" step=".016666666667" value="0" aria-label="Film time in seconds"/>
+<span id="stamp">0:00</span>
+<button id="return" title="Return to the flight · T">Film</button>
+<button id="restart" title="Replay and reset everything">Replay</button>
+<button id="mute" aria-label="Toggle sound">Sound on</button>
+</div>
+<div id="turner" hidden tabindex="0" role="slider" aria-label="Turn the eight continents" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0">
+<svg viewBox="0 0 154 90" fill="none"><path d="M15 74A62 62 0 0 1 139 74" stroke="#fff9" stroke-width="2"/><circle id="handle" cx="15" cy="74" r="8" fill="#ffcf80" stroke="white"/><text x="77" y="67" id="degrees" text-anchor="middle" fill="white" font-size="16">0°</text></svg></div>
+<div id="pad" hidden><button data-key="q" aria-label="Descend">−</button><button data-key="w" aria-label="Forward">↑</button><button data-key="e" aria-label="Ascend">+</button><button data-key="a" aria-label="Left">←</button><button data-key="s" aria-label="Back">↓</button><button data-key="d" aria-label="Right">→</button></div>
+<aside id="menu" hidden aria-label="Journey controls">
+<h2>The Great Turn</h2>
+<div class="row"><button data-act="0">Overview · 0</button><button data-act="c">Ocean ring · C</button><button data-act="r">Train · R</button><button data-act="b">Turn · B</button></div>
+<h3>Destinations</h3><select id="country" aria-label="Select a country"></select>
+<div class="row"><button data-act="aerial">Approach</button><button data-act="street">Street</button><button data-act="inside">Workshop</button><button data-act="sit">Window seat</button><button data-act="macro">Macro detail</button><button data-act="section">Shared section</button><button data-act="ferry">Boat deck</button><button data-act="lift">Rio lift</button></div>
+<h3>Navigation</h3>
+<div class="row"><button data-act="f">Fly · F</button><button data-act="g">Walk · G</button><button data-act="orbit">Orbit</button><button data-act="l" id="horizon">Local sky · L</button><button data-act="use">Move awning</button><button data-act="step">Step off</button><button data-act="v">Portrait film</button><button data-act="replay">Replay wide</button></div>
+<p>Drag to orbit, right-drag to pan. Wheel or pinch to approach. In flight, drag to look and use WASD, Q and E. Hold Shift to accelerate.</p>
+<p>Use 1–8 for the first eight countries. Add Shift to visit their partners. R cycles the three carriage views. Space freezes time. T rejoins the film. M toggles sound.</p>
+<p>Drag the arc in overview to hold a turn at any point. Use the local horizon to follow the land. Tap a workshop awning to move it.</p>
+</aside>
+<script>/*APP*/</script></body></html>

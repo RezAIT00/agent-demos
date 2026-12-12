@@ -1,0 +1,42 @@
+# Light and material pass
+
+This is the revision of the first XXL renderer. All shared renderer changes are in src/light.js. No additional dependencies or image files are required. Each rendered surface comes from the scene.
+
+## Camera and integration
+
+- The renderer keeps the existing mat(type), uniforms, sky, post, pcam and quad interfaces. The shared mapS depth texture now has hardware comparison enabled. Shader extensions should call shade(worldPositionWithNormalBias) or shadeNormal(worldNormal) from the shared material header instead of reading raw depth from mapS.
+- The current camera.js controls the orthographic shadow span, texel snapping, clipping and near-blade visibility. It should continue excluding transparent materials from the depth pass. The camera changes removed intruding cliffs from the Kenya, Brazil and India matches. At an altitude above the landscape, the haze now rolls in later so a summit survives the approach.
+- In this revision the main pass uses linear RGBA16F on supported hardware. The train window, custom countries and torus retain their separate rendering logic. Color clipping can still occur in an 8-bit auxiliary reflection target. The post pass applies a mild ACES fit, a soft toe, edge-aware antialiasing, contact occlusion from depth, highlight bloom and static grain. Exposure depends on camera height, so seeking has no time-history dependency.
+- Four local lamps are chosen from visible instanced emissive objects near the camera. The fifth score fades lights at the selection boundary. These practical lights are unshadowed and can leak through a thin wall. They complement the fixed sun, blue-hour fill and warm light from the core.
+- The cloud underside uses a seeded 3D density field, light scattering, a central clearing and a soft projection calculated from each blade's current inverse transform. At the fixed sun angle the cast shadows fall mainly beyond the first overview's frame. Blade silhouettes on cloud are approximations. They do not include individual buildings or topography.
+- Keep the light camera's depth range larger than its shadow span. Only one region has directional depth shadows at a time. The active camera currently skips that depth pass during parts of the Turn and levels of detail can change the caster set. Where the depth map is disabled, the shader traces the fixed sun through the rigid wedge volumes in blade space. It clips against the top and bottom planes, both radial walls, the circular outer arc and a short chord across the inner arc. This fallback approximates the geology and omits relief, buildings and the carved galleries.
+
+## Materials and water
+
+The eleven new material names are sand, wood, brick, leaf, foam, asphalt, tile, snow, cloth, wet and marble. The existing terrain, stone, base, iron, glass, town, window, mist, lit and lava also have new shading. The common kernel uses filtered metric textures, surface derivatives, GGX-like direct specular, Fresnel sky reflections, and sky and ground irradiance. Use explicit geometry for features that affect silhouettes.
+
+The water material uses one color and depth snapshot per main pass, depth-dependent absorption, a refracted view of the actual bed, glints, approximate caustics, edge foam and screen-space reflection. Pool, ocean and aquarium are lowercase optional string variants for calm, rougher and clear cutaway surfaces. A reflected ray that misses the image falls back to sky. The wet finish writes depth with the rest of the opaque scene and stores its clearcoat weight in the free alpha channel for reflection in the final pass. This keeps submerged wet geometry behind the surface. Near the waterline, a short depth test darkens the water adjoining a hull or bank. Neither the reflection path nor local lamps perform full scene ray tracing. Country-specific shaders can replace these materials. The opening and closing window use the independent reflected camera, and the ring has its own layered optical model in core.js.
+
+## Checks
+
+- All twelve original PNG references inspected at source resolution. The references are never sampled by the page.
+- Dedicated material-rig.fixture.js proof rendered 24 variants in daylight and on the underside. For a diagnostic run, copy that file to review/light/test.js, run node proof.mjs light board night bench, then remove review/light/test.js. The visible night board is intentionally upside down in the global frame. With test.js absent, node proof.mjs light includes the country and section builds.
+- Set FULL=1 in the environment for 1920×1080. The coordinated pass9 proof loaded all 16 countries and reported 10342 ms from application start to ready on the RTX 5090 in Edge D3D11. The 19 shots include both overviews, the window, the Nile, the Taj garden, Sydney Harbour, an orca surfacing and two rooms. Duplicate captures of the A overview at 9.25 seconds and the train at 186.5 seconds each matched byte for byte after jumps to other times. The pass9 subdirectory preserves this version for comparison. These are individual proof checks. I did not measure live frame rate or the final encodes.
+- The pass8 draft emitted an unresolved ivory variable in Norway. Norway loaded cleanly in pass9. Earlier temporary issues in the working Hong Kong and Venice rooms and on the Peru macro camera also cleared. The contact sheets are snapshots of different in-progress versions.
+- In response to the first visual review I lowered indirect fill below ledges, cooled recessed faces and strengthened near-contact occlusion while keeping the response curve the same. Water now retains filtered wind highlights farther from the eye. The custom reflecting pool in Agra keeps its geometric reflection.
+
+## Turn, light direction and limitations
+
+The fixed direction stays at the angle specified in engine.js. Its elevation is 30.51 degrees. In a separate proof with 19.94 degrees, the Canadian water picked up a long reflection from the sun but the rainbow in the Iceland waterfall disappeared from the matched composition. See trial-compare.jpg with the original angle at left and the lower angle at right. That experimental sun never entered the shared build.
+
+With the 3400 m translation in world.js, the direct solar rays clear the other slabs at every sampled point on the sunlit planes. The same geometry obscures parts of the low sky as it rises. During the roll the shader tests the solar direction and a second ray into that bright horizon. The second ray affects indirect sky fill only. At the vertical hold, four blades obstruct the low sky over portions of four neighbours. Expect a partial, cool shadow on those surfaces. A broad hard solar eclipse of one country by another would require a different light direction, travel or geometry. The single local depth map still shades actual near objects during ordinary flight.
+
+Run node review/light/shadow-check.cjs to check the solar direction and add horizon as the argument to check the low sky. The CPU test uses the current world transforms, an analytic rock envelope and 3072 surface points per pose. At 96 seconds, 273 of 3072 points on the planes facing the low sky had a blocked ray. No plane shadowed itself. This is a geometric diagnostic. It does not predict the area visible to the film camera, the effect of mountains or the brightness of the resulting image.
+
+The 16:44–16:47 CT revision generated an ANGLE X4000 warning about f_shadeNormal in the integrated profile and the queued pass10 experiment. I changed that function to initialize visibility at entry and return through a single exit. The subsequent perf1 build compiled this revision without that warning.
+
+## Final proof
+
+The pass11 run built all 16 countries and rendered 27 PNG frames at 1920×1080 in Edge D3D11 on the RTX 5090. This snapshot reported 12752 ms to ready. No incomplete-country messages, compilation warnings or errors appeared. See pass11-countries.jpg and pass11-film.jpg for the sampled views. The waterfall rainbow is visible at the original fixed sun elevation.
+
+The diagnostic pixel-check.cjs compares lossless frames without re-rendering. Both 96 s and 186.5 s repeated byte for byte after intervening views. The 9.25 s pair had 14 differing pixels out of 2073600, confined to x 1032–1049, y 593–607. Nine pixels changed by more than three levels and the peak channel delta was 27. See blocker.md and pixel-check.log. Frame-seeking determinism for the final full build should be checked separately.
