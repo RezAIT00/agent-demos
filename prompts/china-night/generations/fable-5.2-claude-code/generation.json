@@ -1,0 +1,57 @@
+{
+  "label": "Fable 5.2 (Claude Code)",
+  "date": "2026-12-12",
+  "harness": "Claude Code 2.1.337 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-fable-5-2",
+  "model_reported": "claude-fable-5-2",
+  "reasoning_effort": "xhigh",
+  "fast_mode": false,
+  "build_time_minutes": 88.9,
+  "build_time_seconds": 5333,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-13T02:11:23Z",
+    "final_reply": "2026-12-13T03:40:16Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 through ANGLE (Direct3D 11), per NOTES.md",
+  "three_js": "0.170.0",
+  "renderer": "the agent's own instanced-voxel scene on three.js WebGL: about 46,200 static and 2,700 animated boxes in two InstancedMeshes with procedural shader patterns, about 780 coloured point lights baked into a 208x124x126 3D light volume, a 4096 px PCF-soft moon shadow map, GTAO, bloom and ACES, and planar reflections on every water level; each frame rendered at 3240x3240 with MSAA off and downscaled with Lanczos; captured with playwright-core 1.49.1 driving headless Edge 158 through ANGLE (Direct3D 11), lossless PNG frames piped into ffmpeg 8.1 (agent's description)",
+  "render_seconds": 108,
+  "scene_stats": {
+    "static_voxel_boxes": 46200,
+    "animated_voxel_boxes": 2700,
+    "baked_point_lights": 780,
+    "drones": 330,
+    "source_files": 17,
+    "html_lines": 1511,
+    "html_bytes": 158583
+  },
+  "video": {
+    "file": "china-night.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 14, faststart",
+    "audio": null,
+    "size_bytes": 22030428
+  },
+  "determinism": "bit-exact by the agent's checks: six pairs of out-of-order repeat renders and renderAt(12), renderAt(24) and renderAt(-12) against renderAt(0) all had 0 differing values at 3240x3240",
+  "tokens": {
+    "source": "Claude Code session log (91 API responses, deduplicated by message id); matches T3 Code's turn record exactly",
+    "input_total": 17227920,
+    "input_uncached": 184,
+    "input_cache_read": 16733486,
+    "input_cache_write_1h": 494250,
+    "input_cache_write_5m": 0,
+    "output_total_incl_reasoning": 452759,
+    "reasoning": 292935
+  },
+  "estimated_api_price_usd": 29.37,
+  "price_basis": "Claude Fable 5.2 list prices at standard speed: $8 / 1M input, $40 / 1M output, $0.20 / 1M cache read, $16 / 1M one-hour cache write",
+  "concurrent_runs": ["china-night gpt-6.3-astra-codex, on the same PC from 02:11:46Z to 02:35:00Z"],
+  "follow_up_messages": [],
+  "notes": "The repo owner asked an orchestrating Claude Opus 5.5 session for a colourful, accurate night version of the Tokyo demo, then switched the subject to China. That session wrote prompt.md in the format of the China prompt and started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in. T3 Code added two lines in front: a note that another agent had sent the message, and \"Act as the implementation sub-agent for this task.\" The GPT-6.3 Astra generation got the same text 23 seconds later. Both ran at once on one PC (NVIDIA GeForce RTX 3090) and shared its GPU for the first 23 minutes. There were no follow-up messages. The session log shows no subagents, web search, web fetch or skills. In its first 20 seconds it listed the owner's local demo folders, including this run's parent folder (the prompt and task files, which hold the same text) and the GPT-6.3 Astra output folder, which was still empty. About 31 minutes in it read the first 80 lines of an earlier generation's capture script (Disney World, GPT-6.2 Sol, render.mjs) for known-good browser flags. It opened no other generation's scene code. build_time_minutes is wall-clock from the prompt to the final reply (88 min 53 s); NOTES.md rounds it to about 1 h 30 min. The agent's files are copied unchanged, except that the local folder path in NOTES.md is replaced with <this folder>.",
+  "pricing_note": "Estimated API price = the run's tokens at Anthropic's list prices on 2026-12-12. The run went through a subscription plan, so nothing was billed per token. T3 Code's turn record also lists 365,123 input and 16,171 output tokens of other usage outside the main agent, with no model named; they are not included.",
+  "not_in_repo": "node_modules (npm install restores playwright-core 1.49.1 from package.json)"
+}
