@@ -1,0 +1,55 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "date": "2026-12-12",
+  "harness": "Codex CLI 0.177.4 (via T3 Code), as a delegated agent",
+  "model_requested": "gpt-6.3-astra",
+  "model_reported": "gpt-6.3-astra",
+  "reasoning_effort": "xhigh",
+  "service_tier": "default (Standard; Fast off), as the Codex rollout's thread settings record",
+  "build_time_minutes": 23.2,
+  "build_time_seconds": 1394,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-13T02:11:46Z",
+    "final_reply": "2026-12-13T02:35:00Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090 through ANGLE (Direct3D 11), per NOTES.md",
+  "three_js": "0.180.0",
+  "renderer": "procedural instanced scene on three.js WebGL: 50,286 solid parts, 1,554 animated groups and 288 drones, a 224x168x160 baked coloured-light volume plus moving lights, a 3072 px moon shadow map, depth-based AO, five-scale bloom and ACES, and a reflected camera for the water; each frame rendered at 3240x3240 and downscaled with Lanczos; captured with playwright-core 1.66.0 driving Edge through ANGLE (Direct3D 11), lossless PNG frames piped into ffmpeg (agent's description)",
+  "scene_stats": {
+    "solid_parts": 50286,
+    "animated_groups": 1554,
+    "drones": 288,
+    "html_lines": 1051,
+    "html_bytes": 58560
+  },
+  "video": {
+    "file": "china-night.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "h264 High, yuv420p, BT.709, CRF 15, faststart",
+    "audio": null,
+    "size_bytes": 21116628
+  },
+  "determinism": "by the agent's checks: repeated out-of-order captures at 1.375 s and 3 s matched byte for byte, and the 0 s and 12 s frames share one SHA-256; proof/ holds the seam strip and its luma measurements",
+  "tokens": {
+    "source": "Codex rollout log (78 token-count events); matches T3 Code's turn record exactly",
+    "input_total": 6463289,
+    "input_uncached": 88889,
+    "input_cache_read": 6374400,
+    "input_cache_write": 0,
+    "output_total_incl_reasoning": 50075,
+    "reasoning": 5683,
+    "largest_request_input": 139678
+  },
+  "estimated_api_price_usd": 5.26,
+  "estimated_api_price_usd_at_fast_tier": 10.53,
+  "price_basis": "OpenAI Standard tier, short context (every request was under 272K input tokens): $8 / 1M input, $0.40 / 1M cached input, $40 / 1M output; Fast is double",
+  "concurrent_runs": ["china-night fable-5.2-claude-code, on the same PC from 02:11:23Z to 03:40:16Z"],
+  "follow_up_messages": [],
+  "notes": "The repo owner asked an orchestrating Claude Opus 5.5 session for a colourful, accurate night version of the Tokyo demo, then switched the subject to China. That session wrote prompt.md in the format of the China prompt and started this agent as a delegated task with no parent history. The task message was prompt.md word for word with the output folder filled in. T3 Code added two lines in front: a note that another agent had sent the message, and \"Act as the implementation sub-agent for this task.\" The Fable 5.2 generation got the same text 23 seconds earlier. Both ran at once on one PC (NVIDIA GeForce RTX 3090) and shared its GPU while this run lasted. There were no follow-up messages. The rollout log shows only shell (exec) and wait tool calls: no subagents, web search or web fetch. In its first 15 seconds it read the installed demo-china skill's SKILL.md and PROMPT.md (the daytime China brief, which shares this prompt's island layout and delivery section) and checked its own output folder. It opened no other generation's folder. Its NOTES.md cites web pages for its reference facts, but the session had no web access, so those links were written from memory and are unverified. build_time_minutes is wall-clock from the prompt to the final reply (23 min 14 s); NOTES.md reports 22 min 56 s. Its npm tooling is not copied. The agent's files are copied unchanged.",
+  "pricing_note": "Estimated API price = the run's tokens at the model's official list prices on 2026-12-12, for the tier the run used. The run went through a subscription plan, so nothing was billed per token.",
+  "not_in_repo": "node_modules (playwright-core 1.66.0, installed with --no-save as NOTES.md shows)"
+}

@@ -1,0 +1,48 @@
+Create a single self-contained HTML file using three.js that renders a cinematic voxel diorama of CHINA AT NIGHT on a floating island. Bring China's most famous night scenes together in one miniature world, and make it as colorful as China really is after dark: gold-floodlit historic buildings, red lanterns everywhere, LED skylines that change color, and every light reflected in the water. Every light must be true to the real place, so that someone who has been there would recognize it instantly. The Shanghai skyline across the Huangpu is the hero; the Great Wall, the Forbidden City and the Li River make the rest of the island read as China at a glance.
+
+## Island and composition
+
+- Build one irregular sky island with stepped stone strata, broken ledges, exposed roots and a jagged underside, with small warm lamps where paths reach the rim. Keep the tallest tower, the waterfalls and the underside comfortably within the square frame.
+- Put Shanghai at the back right: the Lujiazui towers on a curve of the Huangpu River, with the Bund's historic waterfront facing them across the water. Let the Great Wall climb a high ridge along the back left. Place the Forbidden City on a broad terrace in the middle, with a lantern street and night market outside its gate. Run the Li River valley along the front, between steep karst peaks, and let it pour off the island in broad waterfalls.
+- Keep the Shanghai skyline, the Great Wall ridge and the palace roofs as three distinct silhouettes through the whole camera move.
+- Around the island, float three small islets, each one famous night scene in miniature: Chongqing's Hongyadong, a stack of stilt houses on a cliff glowing gold from every window and eave; a Harbin ice-and-snow castle lit from inside in shifting candy colors; and Xi'an's Big Wild Goose Pagoda, floodlit gold, with a fountain in front.
+
+## Landmarks, as they really look at night
+
+- **Lujiazui, Shanghai.** Oriental Pearl Tower: three tall columns, a big lower sphere and a smaller upper sphere lit magenta-pink and violet with LED patterns running over them, and a thin mast. Shanghai Tower: the tallest, a twisting glass tower lit cool white and blue, with light spiralling up its facade and red aircraft beacons at the top. Shanghai World Financial Center: the "bottle opener" with its trapezoidal opening at the top, its edges outlined in light. Jin Mao Tower: a tiered, pagoda-like silhouette lit gold. Get the real height order right: Shanghai Tower (632 m) > SWFC (492 m) > Oriental Pearl with its mast (468 m) > Jin Mao (421 m). Fill in around them with lower towers whose LED facades play slow, synchronized color waves. Leave clear gaps between the four main towers.
+- **The Bund.** Across the river, a long row of stone neoclassical and Art Deco buildings floodlit warm gold, including a clock tower and a green pyramid roof, with a riverside promenade crowded with people.
+- **Huangpu River.** Cruise boats outlined in multicolored LEDs and small ferries crossing; the skyline's colors stretch into long, rippling reflections on the water.
+- **Great Wall.** Lit as at Simatai on a night tour: a continuous wall with paired crenellated parapets, individual grey stone courses and stair flights that follow the ridge, with warm lamps along the walkway so the wall draws a glowing S-curve across the dark mountains. Four watchtowers of different sizes, glowing from inside through their arched windows. Show the nearest tower's brick arches and battlements.
+- **Forbidden City.** Red walls and golden glazed roofs floodlit warm against the night: the Meridian Gate with its projecting wings, layered courtyards, white marble balustrades, and the Hall of Supreme Harmony on its three-tiered white marble platform, with broad double-eaved golden roofs and red columns. A corner tower with its intricate multi-eaved roof stands at the edge of the moat, reflected in the still water. Hang red lanterns along the gate.
+- **Li River and Guilin.** Clusters of steep limestone karst peaks, gently uplit in soft color the way Guilin lights them, with thin mist low between them. The Sun and Moon Pagodas on a small lake: the nine-story Sun Pagoda glowing gold and the seven-story Moon Pagoda glowing silver-white, both reflected. Cormorant fishermen on bamboo rafts with a hanging lantern at the bow and cormorants perched on the raft. A grey stone arch bridge, stepped rice terraces and a few farmhouses with lit windows.
+
+## Life and color
+
+- A lantern street and night market outside the palace gate: rows of red lanterns under the eaves, colorful awnings, food stalls with steam and grill smoke, and crowds moving between them. If you draw any Chinese characters on signs, they must be real, correctly formed characters; otherwise use abstract light patterns.
+- A lantern festival over the plaza: a long, glowing dragon lantern in Chinese style (serpentine body, scales in many colors, whiskers and horns) carried on poles by a line of people so it ripples like a wave, lotus lanterns floating on the moat, and a few sky lanterns rising from the river.
+- Square dancers in a plaza moving in sync, people on electric scooters with headlights, couples on the Bund promenade, walkers with lanterns on the Great Wall stairs.
+- A white Fuxing high-speed train with lit windows loops around the lower terrace, crosses a stone viaduct and disappears into a tunnel.
+- A drone light show above the Huangpu: a few hundred points of light morphing between simple shapes (a lotus, a koi, a heart).
+- In a bamboo grove beside the terraces, one giant panda asleep in the fork of a tree and another quietly munching bamboo.
+- All districts show motion from the first frame: water ripples, waterfall spray, swaying lanterns, LED facade shows, boats, the train, people, mist and drifting sky lanterns.
+
+## Camera and lighting
+
+- Night: a deep blue-violet sky with stars and a full moon, cool moonlight on everything the city lights don't reach, and light haze so lamps and beams show volume. Every lit place must actually throw its own colored light onto its surroundings (gold pools on stone, red glow on the palace walls, LED color washing over the river), not just glow as dots on a dark island. Strong but controlled bloom with no blown-out white blobs, soft shadows, ambient occlusion, ACES tone mapping, and reflections in all the water. Every frame should be full of saturated color, with no muddy black areas.
+- Make a seamless 12-second loop. On a smooth raised orbit, sweep across a roughly 45-degree total range and back, with a slight push-in that returns to the opening distance. Keep the whole island visible. Match the camera pose and motion across the seam, and give the train, people, boats, LED shows, drones, lanterns and effects repeating motion whose periods divide 12 s, so everything continues across the seam.
+
+## Delivery
+
+Work only inside `{{FOLDER}}` (create it if missing), apart from tool installs and caches. If you need a local HTTP server, use a random high port (4xxxx).
+
+1. `china-night.html` is the single self-contained file. The only external dependency allowed is three.js (core plus `examples/jsm` addons) from an exact pinned version on jsDelivr or unpkg via an import map. Generate all models, textures, lighting and lettering in code. Opened normally, the page plays the loop live. With `?render=1`, expose `window.renderAt(t)` with time in seconds. It must pose the whole scene and render exactly one frame independent of the wall clock or previously rendered frames. `renderAt(12)` must produce the same image as `renderAt(0)`.
+2. `china-night.mp4` is rendered from that same file at 1080×1080, 30 fps, and exactly 12.0 seconds (360 frames). Encode H.264 High, yuv420p, CRF 18 or lower, and `-movflags +faststart`. The video is silent and contains no added titles, overlays, or UI.
+   - Capture frames at `t = frame / 30` for frame indices 0 through 359. Drive the machine's Chrome or Edge with locally installed `playwright-core` or `puppeteer-core`, call `renderAt` for each frame, and pipe the frames into ffmpeg. Never screen-record in real time.
+   - Verify the WebGL renderer uses the real GPU with `WEBGL_debug_renderer_info`. If Chrome falls back to SwiftShader on Windows, try `--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist` or run headed.
+   - Capture at a higher resolution and downscale for crisp edges. Verify the output with `ffprobe`.
+3. `stills/` contains 3–4 PNG frames extracted from the finished video.
+4. `NOTES.md` records what you built, key techniques, the real-world reference facts you used for each landmark and its night lighting, the exact render command, and total build time.
+
+Inspect renders during the build (open the PNGs with your image-reading tool) and critique them harshly. Is every landmark instantly recognizable, with its real shape, proportions and night colors? Does the scene read as China at night, full of color, with the lights actually lighting the stone, roofs, water and crowds around them, rather than glowing dots on a dark island? Do the Shanghai skyline, the Great Wall and the palace stay distinct through the sweep? Fix muddy darkness, blown-out bloom, flat lighting, z-fighting, clipping, aliasing, floating objects and dead, static areas. Verify that seeking to a time twice gives the same image and that the endpoint matches the opening frame. Watch the encoded loop across its seam and review frames from the start, every three seconds and the end.
+
+In your final reply, provide the absolute paths to `china-night.html` and `china-night.mp4`, the `ffprobe` resolution, fps, frame count, duration and file size, and a 3–5 line summary.
