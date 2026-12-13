@@ -1,0 +1,1 @@
+const fs=require('fs');let parts='head sim.js motion.js material.js forms.js town.js environs.js camera.js post.js sound.js play.js'.split(' ');fs.writeFileSync('lava-lamp-world.html',parts.map(x=>fs.readFileSync('work/'+x,'utf8')).join('\n')+'\n</script></body></html>');

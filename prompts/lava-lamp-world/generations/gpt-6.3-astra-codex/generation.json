@@ -1,0 +1,43 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model_requested": "astra 6.3 (xhigh, Fast)",
+  "model_reported": "gpt-6.3-astra",
+  "harness": "Codex CLI 0.177.1 via T3 Code, as a delegated agent (provider instance codex_codex_cli, serviceTier priority)",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-11",
+  "timeline_local": {
+    "prompt_sent": "2026-12-11T13:51:07-06:00",
+    "final_reply": "2026-12-11T14:31:11-06:00"
+  },
+  "build_time_minutes": 40.1,
+  "build_time_seconds": 2404,
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "concurrent_runs": [
+    "rio-carnival (until 13:51)",
+    "bubble-world v2 (until 14:24)",
+    "rio comparison encode (gpu-turns queue)"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "lava-lamp-world.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "audio": "aac LC 48 kHz stereo",
+    "size_bytes": 116507128
+  },
+  "notes": "Demo day part 2. Prompt from agent-demos origin/main 3f89107 (the PR #20 rewrite), sent word for word with {{FOLDER}} filled in, as a fresh delegated task with no parent history. An earlier run on the superseded prompt (folder without -2) was cancelled at ~13:50. Builder reports -14.0 LUFS, -2.9 dBTP, loop diff 0.0000, all 400 sampled frames passing colour, 40 W bulb, 3,772 residents; it calls the look 'stylized miniature' rather than photoreal. final_reply is when the orchestrator received the completion notice.",
+  "video_share": {
+    "file": "lava-lamp-world_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "audio": "aac LC 48 kHz stereo (copied from the original)",
+    "size_bytes": 89101364,
+    "encode": "two-pass x264 High at 17.5 Mb/s from the agent's 116,507,128-byte CRF 15 original, to fit GitHub's 100 MB file limit"
+  }
+}

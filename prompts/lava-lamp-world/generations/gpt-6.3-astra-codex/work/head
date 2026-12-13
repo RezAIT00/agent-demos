@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title></title>
+<style>
+*{margin:0}body{background:#06040b;display:grid;place-items:center;height:100dvh;overflow:hidden}canvas{width:min(100vw,80dvh);height:min(125vw,100dvh);display:block;touch-action:none}
+button{position:absolute;width:68px;height:68px;border-radius:50%;border:1px solid #fff7;box-shadow:0 6px 35px #0003;background:#341a3540;backdrop-filter:blur(9px);cursor:pointer;transition:.3s}button:hover{background:#ffd8b334;transform:scale(1.1)}
+button:after{content:'';display:block;margin:auto;transform:translateX(2px);background:#fff8e8;clip-path:polygon(10% 0,99% 50%,10% 100%);width:23px;height:27px}
+#wait{position:absolute;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff28;border-top-color:#ffdeb7;animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<body><div id="wait"></div><button hidden aria-label="Play"></button>
+<script>const renderMode=new URLSearchParams(location.search).has('render');if(renderMode)document.querySelector('#wait').hidden=true;window.ready=new Promise((r,j)=>{window.done=r;window.fail=j});window.addEventListener('error',e=>fail(e.error||e.message))</script>
+<script type="module">
+import * as G from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const PI=Math.PI,TAU=PI*2,{sin,cos,sqrt,abs,min,max,pow,exp,floor}=Math,V=(...p)=>new G.Vector3(...p),rgb=h=>new G.Color(h),rng=s=>()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296;
+const opt=new URLSearchParams(location.search),w=renderMode?+(opt.get('w')||1620):1080,H=w*1.25;
+const gpu=new G.WebGLRenderer({powerPreference:'high-performance',antialias:false,alpha:false,preserveDrawingBuffer:renderMode});
+gpu.setSize(w,H,false);document.body.appendChild(gpu.domElement);gpu.autoClear=true;
+const sea=new G.Scene,room=new G.Scene,camera=new G.PerspectiveCamera(57,.8,.028,3500),U=value=>({value}),uni={tick:U(0),watt:U(1),join:U(0),snap:U(0),neck:U(1),cold:U(0),outside:U(0),focus:U(8),lens:U(2),pixel:U(new G.Vector2(1/w,1/H)),roll:U(0)};
+const vset=(o,p)=>o.position.set(...p),rs=(v,a,b)=>a+(b-a)*v();
+
