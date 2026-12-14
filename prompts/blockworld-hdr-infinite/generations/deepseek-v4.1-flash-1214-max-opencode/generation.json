@@ -1,0 +1,93 @@
+{
+  "label": "DeepSeek V4.1 Flash 1214 (max)",
+  "harness": "OpenCode v2.5.0 (T3 Code), as a delegated agent",
+  "model_requested": "deepseek/deepseek-flash",
+  "model_reported": "DeepSeek-V4.1-Flash-1214",
+  "model_release_date": "2026-12-14",
+  "provider": "DeepSeek API (direct, not OpenRouter)",
+  "reasoning_effort": "max (OpenCode variant, DeepSeek's highest)",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Vulkan for the final capture)",
+  "three_js": "0.170.0",
+  "render_seconds": 73.3,
+  "render_command": "npm install; node render.mjs",
+  "date": "2026-12-14",
+  "cold_start": false,
+  "how_it_was_made": "Not a cold start with prompt.md. It was a follow-up turn in the same OpenCode session (ses_d8b77f3eeffeeM2wwbOIA4a2To) that had just built the DeepSeek V4.1 Flash 1214 (max) Blockworld HDR generation in C:\\Users\\rdp\\demos\\blockworld-hdr\\2026-12-14-deepseek-v4.1-flash-1214-max. The agent was told to copy that finished build into a new folder and revise it: keep the first ~4 s, replace the rest with seeded chunk-based infinite terrain, keep flying forever in the live page and add ?free=1 free-fly. The exact message is in REVISION-REQUEST.md. prompt.md was written afterwards from that request. Frames 0-127 (0.000-4.233 s) render pixel-identical to the base Blockworld HDR build.",
+  "build_time_minutes": 48.4,
+  "build_time_seconds": 2904,
+  "build_time_scope": "revision turn only; see base_build and cumulative for the full cost of getting here",
+  "timeline_local": {
+    "prompt_sent": "2026-12-14T07:56:22-06:00",
+    "final_reply": "2026-12-14T08:44:46-06:00"
+  },
+  "tokens": {
+    "input": 584334,
+    "cached_input": 66650112,
+    "output": 114888,
+    "reasoning": 213018
+  },
+  "model_steps": 179,
+  "context_compactions": 1,
+  "price_usd": 0.4843,
+  "price_note": "DeepSeek off-peak rates (the turn ran 13:56-14:44 UTC)",
+  "base_build": {
+    "what": "the Blockworld HDR generation this revision started from (prompts/blockworld-hdr/prompt.md, cold start; not in this repo)",
+    "timeline_local": {
+      "prompt_sent": "2026-12-14T06:30:02-06:00",
+      "final_reply": "2026-12-14T07:50:40-06:00"
+    },
+    "build_time_seconds": 4838,
+    "tokens": {
+      "input": 1929702,
+      "cached_input": 187812224,
+      "output": 287389,
+      "reasoning": 355537
+    },
+    "model_steps": 347,
+    "price_usd": 1.2386
+  },
+  "cumulative": {
+    "what": "base Blockworld HDR build + this revision; excludes a 1.5 min unrelated cost question between them ($0.0661)",
+    "build_time_seconds": 7742,
+    "build_time_minutes": 129.0,
+    "tokens": {
+      "input": 2514036,
+      "cached_input": 254462336,
+      "output": 402277,
+      "reasoning": 568555
+    },
+    "model_steps": 526,
+    "price_usd": 1.7229
+  },
+  "whole_session_price_usd": 1.789,
+  "concurrent_runs": [],
+  "follow_up_messages": [],
+  "video": {
+    "file": "blockworld-hdr.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "H.264 High@4.2, yuv420p, BT.709, faststart",
+    "crf": 16,
+    "audio": null,
+    "size_bytes": 82845952
+  },
+  "scene_stats": {
+    "html_lines": 7261,
+    "html_bytes": 363376,
+    "world_seed": 20261214,
+    "chunk_size_blocks": 32,
+    "load_radius_m": 420,
+    "chunks_loaded_final_frame": 652,
+    "home_valley_cubes": 72703
+  },
+  "notes": "DeepSeek V4.1 Flash 1214 was released on 2026-12-14 and called directly on the DeepSeek API as deepseek-flash through OpenCode v2.5.0 with the max variant, on a PC with an RTX 5090. The revision request was sent by an orchestrating Claude Opus 5.5 session as a follow-up in the agent's existing T3 Code delegated-task thread; T3 Code put a note in front that the orchestrating agent sent the message. Timeline, token counts, steps (assistant model calls) and cost come from OpenCode's session export; input excludes the cached-input reads, which are listed separately.",
+  "not_in_repo": [
+    "node_modules",
+    "src/ modules and build.mjs (they are inlined into blockworld-hdr.html)",
+    "renders/ scratch frames and the render log, render_report.json, ffprobe.txt",
+    "QA and development helpers preview.mjs, qa_compare.mjs, qa_det.mjs, qa_live.mjs and qa_scan.mjs"
+  ]
+}
