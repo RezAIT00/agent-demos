@@ -28,6 +28,24 @@ The page is one 3,467-line HTML file on three.js 0.170.0, with GTAO, bloom and a
 - **Timing:** it ran alongside three other DeepSeek V4.1 Flash 1214 `max` builds (New York, Tokyo, Blockworld HDR) on the same PC with an NVIDIA GeForce RTX 5090, so the four shared the GPU.
 - **Token counts:** from OpenCode's session record; the input figure excludes cached-input reads.
 
+## November 24, 2026 generation
+
+| Generation | First still | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [Claude Sonnet 5.5 (xhigh)](generations/sonnet-5.5-xhigh-claude-code/) | <img src="generations/sonnet-5.5-xhigh-claude-code/stills/paris_t00s.png" width="260" alt="Claude Sonnet 5.5 (xhigh), first still"> | Claude Code (T3 Code) | xhigh | 44m 36s | [video](generations/sonnet-5.5-xhigh-claude-code/paris.mp4) · [html](generations/sonnet-5.5-xhigh-claude-code/paris.html) · [notes](generations/sonnet-5.5-xhigh-claude-code/NOTES.md) |
+
+Claude Sonnet 5.5 (`claude-sonnet-5-5`) ran at `xhigh` effort as a subagent in Claude Code 2.1.331. It built the scene in 44m 36s over 72 model responses, with 168 uncached input tokens, 21,245,158 cache-read and 781,294 cache-write tokens, and 288,194 output tokens (Claude Code does not count reasoning tokens separately). It needed no follow-up messages.
+
+The scene has warm late-afternoon light, a hazy pale sky with drifting voxel clouds, and a tall dark-red lattice tower with curved legs, arches, timber scaffolds, cranes and forges. Cream Haussmann rows with zinc roofs and smoking chimneys frame the Champ de Mars yard, and a park, a three-arch bridge, a riverboat and two waterfalls fill the front. 513 people, horse carts, carriages and pigeons keep it moving. From the camera's distance the tower looks nearly finished: the half-built second level and the skeleton top are hard to make out. The Seine runs as a mostly straight channel along the front, the underside is plain brown earth rather than colourful strata, and the tower's tip comes close to the top of the frame.
+
+The page is one 2,206-line HTML file on three.js 0.170.0, built by `node build.mjs` from the sources in `src/`, with about 177k instanced static voxels, baked per-voxel AO, an 8192 shadow map and bloom on the sparks. `SS=2 node capture.mjs video paris.mp4` renders it at 2560×1440 on the GPU through Edge and downscales it to 1280×720 (CRF 15), taking 144 s.
+
+**How the run was set up.**
+- **Starting the run:** an orchestrating Claude Opus 5.5 session had first spawned the Sonnet 5.5 subagent to answer an unrelated short question from memory, with no tools. It then sent `prompt.md` word for word, with the output folder filled in, as a follow-up message. Claude Code put "The coordinator sent a message while you were working:" in front and "Address this before completing your current task." after it.
+- **The skill:** the agent opened the installed `demo-paris` skill before it started. The skill's prompt text is the same as `prompt.md`.
+- **Timing:** a second Sonnet 5.5 `xhigh` Paris subagent started 10 seconds later on the same PC with an NVIDIA GeForce RTX 5090, so the two shared the GPU. That run is not in this repo. The build time runs from the prompt message to the final reply in the subagent's session record; `NOTES.md` gives about 45 minutes.
+- **Token counts:** from Claude Code's session record, counting only the Paris part of the subagent's session. No price was computed.
+
 ## December 5, 2026 generation
 
 | Generation | First still | Harness | Effort | Build time | Files |
