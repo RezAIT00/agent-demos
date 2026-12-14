@@ -1,0 +1,57 @@
+{
+  "label": "DeepSeek V4.1 Flash 1214 (max)",
+  "harness": "OpenCode v2.5.0 (T3 Code), as a delegated agent",
+  "model_requested": "deepseek/deepseek-flash",
+  "model_reported": "DeepSeek-V4.1-Flash-1214",
+  "model_release_date": "2026-12-14",
+  "provider": "DeepSeek API (direct, not OpenRouter)",
+  "reasoning_effort": "max (OpenCode variant, DeepSeek's highest)",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Direct3D 11)",
+  "three_js": "0.170.0",
+  "render_seconds": 138,
+  "render_command": "npm install; node tools/render.mjs --out=paris.mp4 --crf=15",
+  "date": "2026-12-14",
+  "build_time_minutes": 27.5,
+  "build_time_seconds": 1650,
+  "timeline_local": {
+    "prompt_sent": "2026-12-14T06:29:46-06:00",
+    "final_reply": "2026-12-14T06:57:16-06:00"
+  },
+  "tokens": {
+    "input": 1838407,
+    "cached_input": 24242560,
+    "output": 137464,
+    "reasoning": 202989
+  },
+  "model_steps": 91,
+  "price_usd": 0.55,
+  "concurrent_runs": [
+    "new-york (DeepSeek V4.1 Flash 1214, max)",
+    "tokyo (DeepSeek V4.1 Flash 1214, max)",
+    "blockworld-hdr (DeepSeek V4.1 Flash 1214, max)"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "paris.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "H.264 High, yuv420p, BT.709, faststart",
+    "crf": 15,
+    "audio": null,
+    "size_bytes": 11547741
+  },
+  "scene_stats": {
+    "html_lines": 3467,
+    "html_bytes": 180477,
+    "people": 348
+  },
+  "notes": "DeepSeek V4.1 Flash 1214 was released on 2026-12-14 and called directly on the DeepSeek API as deepseek-flash through OpenCode v2.5.0 with the max variant. Started by an orchestrating Claude Opus 5.5 session as a T3 Code delegated task with prompt.md word for word and its output folder filled in. T3 Code put two lines in front: a note that the orchestrating agent sent the message, and \"Act as the implementation sub-agent for this task.\" It ran alongside three other DeepSeek V4.1 Flash 1214 max builds (New York, Tokyo, Blockworld HDR) on the same PC, sharing the GPU. Timeline, token counts, steps and cost come from OpenCode's session record; input excludes the cached-input reads, which are listed separately.",
+  "not_in_repo": [
+    "node_modules",
+    "renders/ scratch frames and test clips",
+    "development helpers gpu-check.mjs, tools/shot.mjs and tools/live-check.mjs"
+  ]
+}

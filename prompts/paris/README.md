@@ -11,6 +11,23 @@ Each generation delivers:
 
 Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty output folder.
 
+## December 14, 2026 generation
+
+| Generation | First still | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [DeepSeek V4.1 Flash 1214 (max)](generations/deepseek-v4.1-flash-1214-max-opencode/) | <img src="generations/deepseek-v4.1-flash-1214-max-opencode/stills/paris_01_t0.8s.png" width="260" alt="DeepSeek V4.1 Flash 1214 (max), first still"> | OpenCode (T3 Code) | max | 27m 30s | [video](generations/deepseek-v4.1-flash-1214-max-opencode/paris.mp4) · [html](generations/deepseek-v4.1-flash-1214-max-opencode/paris.html) · [notes](generations/deepseek-v4.1-flash-1214-max-opencode/NOTES.md) |
+
+`DeepSeek-V4.1-Flash-1214` came out on December 14, 2026. It was called directly on the DeepSeek API as `deepseek-flash` through OpenCode v2.5.0, with the `max` variant, DeepSeek's highest effort. It built the scene in 27m 30s over 91 model steps, with 1,838,407 input tokens (plus 24,242,560 cached), 137,464 output and 202,989 reasoning tokens, for about $0.55. It needed no follow-up messages.
+
+The scene has warm late-afternoon light and a tall, see-through X-braced lattice with curved legs, a railed first platform, creeper cranes and rivet sparks. Cream Haussmann rows with zinc mansards wrap the Champ de Mars yard, and the underside is banded rock fading from ochre to violet. 348 people, carts, carriages, a paddle steamer and pigeons keep it moving. The half-built second level and skeleton top are hard to tell from a finished tower at this distance, the Seine runs as a nearly straight canal along the front edge, and the tower's tip comes close to the top of the frame.
+
+The page is one 3,467-line HTML file on three.js 0.170.0, with GTAO, bloom and a custom grade pass. `node tools/render.mjs` renders it at 2560×1440 on the GPU through Edge and downscales it to 1280×720 (CRF 15), taking 138 s.
+
+**How the run was set up.**
+- **Starting the run:** an orchestrating Claude Opus 5.5 session started it as a T3 Code delegated task with `prompt.md` word for word and the output folder filled in. T3 Code put two lines in front: a note that the orchestrating agent sent the message, and "Act as the implementation sub-agent for this task."
+- **Timing:** it ran alongside three other DeepSeek V4.1 Flash 1214 `max` builds (New York, Tokyo, Blockworld HDR) on the same PC with an NVIDIA GeForce RTX 5090, so the four shared the GPU.
+- **Token counts:** from OpenCode's session record; the input figure excludes cached-input reads.
+
 ## December 5, 2026 generation
 
 | Generation | First still | Harness | Effort | Build time | Files |
