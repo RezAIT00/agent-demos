@@ -1,0 +1,54 @@
+{
+  "label": "Claude Sonnet 5.5 (xhigh)",
+  "harness": "Claude Code 2.1.331 (T3 Code), as a subagent of an orchestrating Claude Code session",
+  "model_requested": "sonnet (Claude Code Agent tool model alias)",
+  "model_reported": "claude-sonnet-5-5",
+  "model_release_date": null,
+  "provider": "Anthropic API (through Claude Code)",
+  "reasoning_effort": "xhigh",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Direct3D 11)",
+  "three_js": "0.170.0",
+  "render_seconds": 144,
+  "render_command": "npm install; node build.mjs; SS=2 node capture.mjs video paris.mp4",
+  "date": "2026-11-24",
+  "build_time_minutes": 44.6,
+  "build_time_seconds": 2676,
+  "timeline_local": {
+    "prompt_sent": "2026-11-24T08:47:51-06:00",
+    "final_reply": "2026-11-24T09:32:27-06:00"
+  },
+  "tokens": {
+    "input": 168,
+    "cache_read_input": 21245158,
+    "cache_write_input": 781294,
+    "output": 288194,
+    "reasoning": null
+  },
+  "model_steps": 72,
+  "price_usd": null,
+  "concurrent_runs": [
+    "paris (Claude Sonnet 5.5, xhigh, a second subagent started 10 s later; not in this repo)"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "paris.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 420,
+    "duration_seconds": 14.0,
+    "codec": "H.264 High, yuv420p, faststart",
+    "crf": 15,
+    "audio": null,
+    "size_bytes": 13604778
+  },
+  "scene_stats": {
+    "html_lines": 2206,
+    "html_bytes": 119244,
+    "people": 513
+  },
+  "notes": "Claude Sonnet 5.5 ran at xhigh effort as a general-purpose subagent inside Claude Code 2.1.331, launched from T3 Code. The orchestrating session (Claude Opus 5.5) had first spawned it to answer an unrelated one-paragraph question from its own knowledge (no tools); after that answer it sent prompt.md word for word, with the output folder filled in, as a follow-up message. Claude Code wrapped that message as \"The coordinator sent a message while you were working:\" before it and \"Address this before completing your current task.\" after it. The agent then opened the installed demo-paris skill, whose prompt text is the same as prompt.md. A second Sonnet 5.5 xhigh Paris subagent started 10 seconds later on the same PC and shared the GPU; that run is not in this repo. Timeline, steps and token counts come from the subagent's Claude Code session record and cover only the Paris part (from the prompt message on). Input is uncached input only; cache reads and cache writes are listed separately. Claude Code does not record reasoning tokens separately (they are included in output), and no price was computed. NOTES.md gives the build as 08:48:02 to 09:33, about 45 minutes; the session record gives 44m 36s from prompt to final reply. The agent sent one more short reply at 09:44 after a leftover background watcher timed out; nothing changed after the 09:32 reply.",
+  "not_in_repo": [
+    "node_modules"
+  ]
+}

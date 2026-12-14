@@ -1,0 +1,2206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paris 1888 - voxel diorama</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  #c{display:block;width:min(100vw,calc(100vh*16/9))!important;height:min(100vh,calc(100vw*9/16))!important}
+  body.capture #c{width:1280px!important;height:720px!important}
+  body.capture{display:block}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<script type="module">
+if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+// ---- 00_util.js
+
+// ---------------------------------------------------------------- math + noise
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const frac = (x) => x - Math.floor(x);
+const easeInOut = (t) => t * t * (3 - 2 * t);
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let _rng = mulberry32(1888);
+const rnd = () => _rng();
+const rr = (a, b) => a + (b - a) * _rng();
+const ri = (a, b) => Math.floor(a + (b - a + 1) * _rng());
+const pick = (a) => a[Math.floor(_rng() * a.length)];
+
+function ihash(x, y, z, s) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177) + Math.imul(s | 0, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function vn2(x, y, s = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = ihash(xi, yi, 0, s), b = ihash(xi + 1, yi, 0, s), c = ihash(xi, yi + 1, 0, s), d = ihash(xi + 1, yi + 1, 0, s);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v);
+}
+function vn3(x, y, z, s = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const h = (a, b, c) => ihash(xi + a, yi + b, zi + c, s);
+  return lerp(
+    lerp(lerp(h(0, 0, 0), h(1, 0, 0), u), lerp(h(0, 1, 0), h(1, 1, 0), u), v),
+    lerp(lerp(h(0, 0, 1), h(1, 0, 1), u), lerp(h(0, 1, 1), h(1, 1, 1), u), v), w);
+}
+function fbm2(x, y, s = 0, o = 4) {
+  let a = 0.5, f = 1, sum = 0, n = 0;
+  for (let i = 0; i < o; i++) { sum += a * vn2(x * f, y * f, s + i * 17); n += a; a *= 0.5; f *= 2.03; }
+  return sum / n;
+}
+
+// ---------------------------------------------------------------- colour helpers (sRGB hex)
+const hexRGB = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+const rgbHex = (r, g, b) => (clamp(r | 0, 0, 255) << 16) | (clamp(g | 0, 0, 255) << 8) | clamp(b | 0, 0, 255);
+function mulHex(h, f) { const [r, g, b] = hexRGB(h); return rgbHex(r * f, g * f, b * f); }
+function mixHex(a, b, t) {
+  const A = hexRGB(a), B = hexRGB(b);
+  return rgbHex(lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t));
+}
+function jitHex(h, amt, x, y, z, s = 0) { return mulHex(h, 1 + (ihash(x, y, z, s) - 0.5) * 2 * amt); }
+const SRGB_LUT = new Float32Array(256);
+for (let i = 0; i < 256; i++) { const c = i / 255; SRGB_LUT[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+const _tc = new THREE.Color();
+const linHex = (h) => { _tc.setHex(h); return _tc; };   // THREE converts sRGB hex -> linear working space
+
+// ---------------------------------------------------------------- polyline paths
+class Path {
+  constructor(pts, closed = false, step = 0.5) {
+    // Catmull-Rom densify
+    const P = pts.map((p) => ({ x: p[0], z: p[1] }));
+    const n = P.length;
+    const out = [];
+    const segs = closed ? n : n - 1;
+    const get = (i) => (closed ? P[((i % n) + n) % n] : P[clamp(i, 0, n - 1)]);
+    for (let i = 0; i < segs; i++) {
+      const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+      const len = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+      const k = Math.max(2, Math.ceil(len / step));
+      for (let j = 0; j < k; j++) {
+        const t = j / k, t2 = t * t, t3 = t2 * t;
+        const f = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push({ x: f(p0.x, p1.x, p2.x, p3.x), z: f(p0.z, p1.z, p2.z, p3.z) });
+      }
+    }
+    if (!closed) out.push({ x: P[n - 1].x, z: P[n - 1].z });
+    this.pts = out; this.closed = closed;
+    this.cum = [0];
+    const m = closed ? out.length : out.length - 1;
+    for (let i = 0; i < m; i++) {
+      const a = out[i], b = out[(i + 1) % out.length];
+      this.cum.push(this.cum[i] + Math.hypot(b.x - a.x, b.z - a.z));
+    }
+    this.length = this.cum[this.cum.length - 1];
+  }
+  at(s) {
+    const L = this.length;
+    if (this.closed) s = ((s % L) + L) % L; else s = clamp(s, 0, L);
+    // binary search
+    let lo = 0, hi = this.cum.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (this.cum[mid] <= s) lo = mid; else hi = mid; }
+    const a = this.pts[lo], b = this.pts[(lo + 1) % this.pts.length];
+    const seg = this.cum[hi] - this.cum[lo] || 1;
+    const t = (s - this.cum[lo]) / seg;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    return { x: a.x + dx * t, z: a.z + dz * t, yaw: Math.atan2(dx, dz) };
+  }
+}
+function pingpong(s, L, pause = 0.0) {
+  // triangle wave over [0,L] with smooth ends. returns [pos, dirSign]
+  const P = 2 * L; let m = ((s % P) + P) % P;
+  const dir = m < L ? 1 : -1; const pos = m < L ? m : P - m;
+  return [pos, dir];
+}
+
+
+// ---- 01_voxel.js
+// ---------------------------------------------------------------- rounded voxel geometry
+function makeBevelBox(r = 0.09) {
+  const h = 0.5 - r, co = [-0.5, -h, h, 0.5];
+  const P = [], N = [], I = [];
+  let base = 0;
+  for (let a = 0; a < 3; a++) for (const s of [1, -1]) {
+    const b = (a + 1) % 3, c = (a + 2) % 3;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const v = [0, 0, 0]; v[a] = 0.5 * s; v[b] = co[i]; v[c] = co[j];
+      const cl = v.map((x) => clamp(x, -h, h));
+      const d = [v[0] - cl[0], v[1] - cl[1], v[2] - cl[2]];
+      const l = Math.hypot(d[0], d[1], d[2]);
+      const n = [d[0] / l, d[1] / l, d[2] / l];
+      P.push(cl[0] + n[0] * r, cl[1] + n[1] * r, cl[2] + n[2] * r);
+      N.push(n[0], n[1], n[2]);
+    }
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const i00 = base + i * 4 + j, i10 = base + (i + 1) * 4 + j, i01 = base + i * 4 + j + 1, i11 = base + (i + 1) * 4 + j + 1;
+      if (s > 0) I.push(i00, i10, i11, i00, i11, i01); else I.push(i00, i11, i10, i00, i01, i11);
+    }
+    base += 16;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setIndex(I);
+  g.computeBoundingSphere();
+  return g;
+}
+const BEVEL_GEO = makeBevelBox(0.09);
+const BEVEL_GEO_SOFT = makeBevelBox(0.16);
+
+// ---------------------------------------------------------------- dense voxel grid
+class Grid {
+  constructor(size, ox, oy, oz, minX, minY, minZ, nx, ny, nz) {
+    this.size = size; this.ox = ox; this.oy = oy; this.oz = oz;
+    this.minX = minX; this.minY = minY; this.minZ = minZ;
+    this.nx = nx; this.ny = ny; this.nz = nz;
+    this.d = new Uint32Array(nx * ny * nz);
+  }
+  inb(x, y, z) { x -= this.minX; y -= this.minY; z -= this.minZ; return x >= 0 && y >= 0 && z >= 0 && x < this.nx && y < this.ny && z < this.nz; }
+  idx(x, y, z) { return ((y - this.minY) * this.nz + (z - this.minZ)) * this.nx + (x - this.minX); }
+  set(x, y, z, hex) { if (this.inb(x, y, z)) this.d[this.idx(x, y, z)] = (hex | 0x1000000) >>> 0; }
+  get(x, y, z) { return this.inb(x, y, z) ? this.d[this.idx(x, y, z)] : 0; }
+  has(x, y, z) { return this.inb(x, y, z) && this.d[this.idx(x, y, z)] !== 0; }
+  clear(x, y, z) { if (this.inb(x, y, z)) this.d[this.idx(x, y, z)] = 0; }
+  box(x0, y0, z0, x1, y1, z1, hex) { // inclusive
+    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.set(x, y, z, typeof hex === 'function' ? hex(x, y, z) : hex);
+  }
+  // world -> cell
+  cx(wx) { return Math.floor((wx - this.ox) / this.size); }
+  cy(wy) { return Math.floor((wy - this.oy) / this.size); }
+  cz(wz) { return Math.floor((wz - this.oz) / this.size); }
+}
+
+const _NB = [];
+for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+  if (!dx && !dy && !dz) continue;
+  const l = Math.hypot(dx, dy, dz);
+  _NB.push([dx, dy, dz, dx / l, dy / l, dz / l]);
+}
+
+// Turn exposed voxels into instance data, with baked directional occlusion.
+function gridToInstances(g, aoStrength = 0.62, jitter = 0.05) {
+  const { nx, ny, nz, d, size } = g;
+  const M = [], C = [];
+  const at = (x, y, z) => (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz && d[(y * nz + z) * nx + x] !== 0);
+  for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const v = d[(y * nz + z) * nx + x];
+    if (!v) continue;
+    let ex = 0, ey = 0, ez = 0;
+    if (!at(x - 1, y, z)) ex -= 1;
+    if (!at(x + 1, y, z)) ex += 1;
+    if (!at(x, y - 1, z)) ey -= 1;
+    if (!at(x, y + 1, z)) ey += 1;
+    if (!at(x, y, z - 1)) ez -= 1;
+    if (!at(x, y, z + 1)) ez += 1;
+    // fully hidden, or a thin sheet exposed on both sides (no net normal) is still drawn
+    const exposed = (!at(x - 1, y, z)) || (!at(x + 1, y, z)) || (!at(x, y - 1, z)) || (!at(x, y + 1, z)) || (!at(x, y, z - 1)) || (!at(x, y, z + 1));
+    if (!exposed) continue;
+    let ao = 1;
+    const nl = Math.hypot(ex, ey, ez);
+    if (nl > 0.01) {
+      const nxn = ex / nl, nyn = ey / nl, nzn = ez / nl;
+      let occ = 0, wsum = 0;
+      for (let k = 0; k < 26; k++) {
+        const nb = _NB[k];
+        const w = nb[3] * nxn + nb[4] * nyn + nb[5] * nzn;
+        if (w <= 0.05) continue;
+        wsum += w;
+        if (at(x + nb[0], y + nb[1], z + nb[2])) occ += w;
+      }
+      ao = 1 - aoStrength * (wsum > 0 ? occ / wsum : 0);
+    }
+    const j = 1 + (ihash(x + g.minX, y + g.minY, z + g.minZ, 11) - 0.5) * 2 * jitter;
+    const f = ao * j;
+    const r = SRGB_LUT[(v >> 16) & 255] * f, gg = SRGB_LUT[(v >> 8) & 255] * f, b = SRGB_LUT[v & 255] * f;
+    C.push(r, gg, b);
+    M.push(g.ox + (x + g.minX + 0.5) * size, g.oy + (y + g.minY + 0.5) * size, g.oz + (z + g.minZ + 0.5) * size);
+  }
+  return { n: C.length / 3, pos: M, col: C, size };
+}
+function instancesToMesh(data, material, geo = BEVEL_GEO, opts = {}) {
+  const n = data.n;
+  const mesh = new THREE.InstancedMesh(geo, material, n);
+  const arr = mesh.instanceMatrix.array;
+  const s = data.size;
+  for (let i = 0; i < n; i++) {
+    const o = i * 16;
+    arr[o] = s; arr[o + 1] = 0; arr[o + 2] = 0; arr[o + 3] = 0;
+    arr[o + 4] = 0; arr[o + 5] = s; arr[o + 6] = 0; arr[o + 7] = 0;
+    arr[o + 8] = 0; arr[o + 9] = 0; arr[o + 10] = s; arr[o + 11] = 0;
+    arr[o + 12] = data.pos[i * 3]; arr[o + 13] = data.pos[i * 3 + 1]; arr[o + 14] = data.pos[i * 3 + 2]; arr[o + 15] = 1;
+  }
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(data.col), 3);
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.castShadow = opts.cast !== false; mesh.receiveShadow = opts.receive !== false;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+function gridToMesh(g, material, aoStrength, jitter, geo) {
+  return instancesToMesh(gridToInstances(g, aoStrength, jitter), material, geo);
+}
+
+// ---------------------------------------------------------------- dynamic box pool (animated parts)
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+class DynPool {
+  constructor(max, material, opts = {}) {
+    this.max = max; this.n = 0;
+    this.mesh = new THREE.InstancedMesh(opts.geo || BEVEL_GEO, material, max);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = opts.cast !== false; this.mesh.receiveShadow = opts.receive !== false;
+    this.mesh.count = 0;
+    this.m = this.mesh.instanceMatrix.array; this.c = this.mesh.instanceColor.array;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  }
+  begin() { this.n = 0; }
+  // push a 4x4 matrix (already includes scale) with sRGB hex colour (scaled by k) or raw linear rgb
+  push(mat, hex, k = 1) {
+    if (this.n >= this.max) return;
+    const o = this.n * 16; const e = mat.elements;
+    for (let i = 0; i < 16; i++) this.m[o + i] = e[i];
+    const c = this.n * 3;
+    this.c[c] = SRGB_LUT[(hex >> 16) & 255] * k; this.c[c + 1] = SRGB_LUT[(hex >> 8) & 255] * k; this.c[c + 2] = SRGB_LUT[hex & 255] * k;
+    this.n++;
+  }
+  pushRGB(mat, r, g, b) {
+    if (this.n >= this.max) return;
+    const o = this.n * 16; const e = mat.elements;
+    for (let i = 0; i < 16; i++) this.m[o + i] = e[i];
+    const c = this.n * 3; this.c[c] = r; this.c[c + 1] = g; this.c[c + 2] = b; this.n++;
+  }
+  end() {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+// Part helper: world matrix = parent * T(pos) * R(euler) * T(pivotOffset) * S(size)
+const _lm = new THREE.Matrix4(), _lm2 = new THREE.Matrix4(), _pm = new THREE.Matrix4();
+function partMat(out, parent, px, py, pz, rx, ry, rz, ox, oy, oz, sx, sy, sz) {
+  _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e);
+  _v.set(px, py, pz);
+  _lm.compose(_v, _q, _s.set(1, 1, 1));
+  _lm2.makeTranslation(ox, oy, oz);
+  _pm.makeScale(sx, sy, sz);
+  out.copy(parent).multiply(_lm).multiply(_lm2).multiply(_pm);
+  return out;
+}
+function rootMat(out, x, y, z, yaw, pitch = 0, roll = 0, s = 1) {
+  _e.set(pitch, yaw, roll, 'YXZ'); _q.setFromEuler(_e);
+  out.compose(_v.set(x, y, z), _q, _s.set(s, s, s));
+  return out;
+}
+
+
+// ---- 02_world.js
+// ================================================================ WORLD (coarse 1-unit voxels)
+const GY = 1;                       // world height of the ground surface
+const WG = new Grid(1, 0, 0, 0, -128, -64, -88, 256, 108, 194);
+const idx2 = (x, z) => (x + 128) + (z + 88) * 256;
+const MASK = { road: new Uint8Array(256 * 194), curb: new Uint8Array(256 * 194), bld: new Uint8Array(256 * 194), yard: new Float32Array(256 * 194), track: new Uint8Array(256 * 194), prop: new Uint8Array(256 * 194), park: new Uint8Array(256 * 194) };
+
+const ISL = { rx: 119, rz: 90, cz: 8, p: 4 };
+function islandS(x, z) {
+  const ax = Math.abs(x / ISL.rx), az = Math.abs((z - ISL.cz) / ISL.rz);
+  let s = Math.pow(Math.pow(ax, ISL.p) + Math.pow(az, ISL.p), 1 / ISL.p);
+  const ang = Math.atan2(z - ISL.cz, x);
+  s += (fbm2(Math.cos(ang) * 2.4 + 20, Math.sin(ang) * 2.4 + 20, 7, 3) - 0.5) * 0.12;
+  s += (vn2(x * 0.16, z * 0.16, 4) - 0.5) * 0.035;
+  return s;
+}
+function colDepth(x, z) {
+  const s = islandS(x, z);
+  if (s >= 1) return 0;
+  const t = 1 - s;
+  let d = 11 + 33 * Math.pow(t, 0.62);
+  d += (fbm2(x * 0.06, z * 0.06, 3, 4) - 0.5) * 16;
+  d += (vn2(x * 0.3, z * 0.3, 12) - 0.5) * 3.5;
+  for (const st of STALAC) { const dd = Math.hypot(x - st.x, z - st.z); if (dd < st.r) d += st.l * Math.pow(1 - dd / st.r, 1.3); }
+  return clamp(Math.floor(d), 3, 62);
+}
+const STALAC = [];
+{
+  const r0 = mulberry32(77);
+  for (let i = 0; i < 16; i++) {
+    const a = r0() * TAU, rad = 8 + r0() * 70;
+    STALAC.push({ x: Math.cos(a) * rad * 1.3, z: ISL.cz + Math.sin(a) * rad * 0.9, r: 7 + r0() * 9, l: 8 + r0() * 16 });
+  }
+}
+
+// ---------------------------------------------------------------- river
+function segDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az; const l2 = dx * dx + dz * dz;
+  let t = l2 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0; t = clamp(t, 0, 1);
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+const RIV = { cx: 24, zA: 44, zB: 74 };
+function riverDist(x, z) {
+  const wz = z - 2.2 * Math.sin(x * 0.05 + 0.7);
+  const wx = x - 1.4 * Math.sin(z * 0.08 + 2.0);
+  return Math.min(segDist(wx, wz, -150, RIV.zA, RIV.cx, RIV.zA), segDist(wx, wz, RIV.cx, RIV.zA, RIV.cx, RIV.zB), segDist(wx, wz, RIV.cx, RIV.zB, 150, RIV.zB));
+}
+const riverHW = (x, z) => 8.3 + (vn2(x * 0.07, z * 0.07, 9) - 0.5) * 1.6;
+function riverCenterZ(x) { // centre-line z of band B (for boat)
+  return RIV.zB + 2.2 * Math.sin(x * 0.05 + 0.7);
+}
+
+// ---------------------------------------------------------------- palettes
+const GRASS = [0x6f9448, 0x648a41, 0x7a9c4e, 0x5d8239, 0x70964a];
+const DIRT = [0xa9835a, 0x9c7a52, 0xb08c63, 0x937049, 0xa27d55];
+const SOIL = [0x7b5b3b, 0x6f5236, 0x84633f];
+const STRATA = [0xb9a07a, 0x5c4f47, 0x9c8466, 0x453e3b, 0xc4ab82, 0x6d5c4e, 0xa38c6c, 0x504640];
+const COBBLE = [0x8d8a83, 0x96928a, 0x85827b, 0x9d988e];
+const QUAY = [0xb6ae9c, 0xa9a190, 0xbdb5a3, 0x9f9786];
+function rockColor(x, y, z, k, depth) {
+  const w = k * 0.24 + (fbm2(x * 0.03 + 3, z * 0.03 + 9, 5, 2) - 0.5) * 1.1 + (vn3(x * 0.08, y * 0.5, z * 0.08, 2) - 0.5) * 0.35;
+  const bi = Math.floor(w);
+  let c = STRATA[((bi % 8) + 8) % 8];
+  c = mixHex(c, 0x4c4a55, clamp((k / Math.max(depth, 8)) * 0.55, 0, 0.55));
+  const edgeFrac = ihash(bi, 0, 0, 3);
+  c = mulHex(c, 0.9 + edgeFrac * 0.16);
+  return jitHex(c, 0.07, x, y, z, 3);
+}
+
+// ---------------------------------------------------------------- roads
+function paintRoad(pts, hw, flag = 'road') {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const x0 = Math.floor(Math.min(ax, bx) - hw - 1), x1 = Math.ceil(Math.max(ax, bx) + hw + 1);
+    const z0 = Math.floor(Math.min(az, bz) - hw - 1), z1 = Math.ceil(Math.max(az, bz) + hw + 1);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      if (x < -128 || x > 127 || z < -88 || z > 105) continue;
+      const d = segDist(x + 0.5, z + 0.5, ax, az, bx, bz);
+      if (d <= hw) {
+        const ii = idx2(x, z);
+        if (flag === 'road') { MASK.road[ii] = 1; if (d > hw - 1.1) MASK.curb[ii] = 1; }
+        else MASK.track[ii] = 1;
+      }
+    }
+  }
+}
+const ROADS = [
+  [[[-96, -53], [96, -53]], 5],
+  [[[-84.5, -53], [-84.5, 33]], 5],
+  [[[84.5, -53], [84.5, 60]], 5],
+  [[[-84, 30], [12, 30]], 3],
+  [[[-92, 58.5], [14, 58.5]], 4.5],
+  [[[34, 58.5], [91, 58.5]], 4.5],
+  [[[60, -50], [60, 58]], 2.5],
+  [[[-74, 90], [80, 90]], 4.2],
+  [[[-60, 58], [-60, 90]], 2.5],
+  [[[10, 60], [10, 90]], 2.5],
+];
+for (const [p, hw] of ROADS) paintRoad(p, hw);
+// cart track ring around the tower
+const TOWER = { x: 0, z: -8 };
+const CART_RING = [[-46, -40], [0, -44], [46, -40], [50, -8], [46, 19], [0, 22], [-46, 19], [-50, -8]];
+paintRoad([...CART_RING, CART_RING[0]], 2.1, 'track');
+
+function inYard(x, z) {
+  const edge = 4 + (vn2(x * 0.1, z * 0.1, 21) - 0.5) * 5;
+  const dx = Math.max(-84 - x, x - 88), dz = Math.max(-50 - z, z - 34);
+  return Math.max(dx, dz) < edge * 0.0 ? 1 : 0;
+}
+
+// ---------------------------------------------------------------- terrain fill
+function buildTerrain() {
+  for (let z = -88; z < 106; z++) for (let x = -128; x < 128; x++) {
+    const xc = x + 0.5, zc = z + 0.5;
+    const s = islandS(xc, zc);
+    if (s >= 1) continue;
+    const depth = colDepth(xc, zc);
+    const rd = riverDist(xc, zc), hw = riverHW(xc, zc);
+    let kind = 'land';
+    if (rd < hw) kind = 'river'; else if (rd < hw + 2.4) kind = 'quay';
+    const ii = idx2(x, z);
+    const topY = kind === 'river' ? -4 : 0;
+    // top colour
+    let top;
+    if (kind === 'quay') top = QUAY[(x * 7 + z * 13 + (x >> 2)) & 3];
+    else if (kind === 'river') top = 0x7e7566;
+    else if (MASK.road[ii]) {
+      top = MASK.curb[ii] ? 0xb2ab9b : COBBLE[((x >> 0) + (z >> 0) * 3 + ((x ^ z) & 1)) & 3];
+    } else if (MASK.track[ii]) top = DIRT[3];
+    else {
+      const yardDx = Math.max(-72 - xc, xc - 72), yardDz = Math.max(-46 - zc, zc - 26.5);
+      const m = Math.max(yardDx, yardDz) + (vn2(xc * 0.12, zc * 0.12, 21) - 0.5) * 5;
+      if (m < 0) { MASK.yard[ii] = 1; top = DIRT[Math.floor(vn2(xc * 0.5, zc * 0.5, 5) * 4.99)]; if (vn2(xc * 0.08, zc * 0.08, 6) > 0.62) top = mixHex(top, 0x7a5c3d, 0.4); }
+      else { top = GRASS[Math.floor(vn2(xc * 0.7, zc * 0.7, 8) * 4.99)]; if (s > 0.9) top = mulHex(top, 0.92); }
+    }
+    for (let k = 0; k <= depth; k++) {
+      const y = topY - k;
+      let c;
+      if (k === 0) c = top;
+      else if (kind === 'quay' && y >= -4) c = QUAY[(x * 5 + z * 3 + y) & 3];
+      else if (y > topY - 3 && kind !== 'quay') {
+                c = jitHex(SOIL[Math.abs(x * 3 + z * 5 + y) % 3], 0.08, x, y, z, 4);
+        if (s > 0.88 && ihash(x, y, z, 5) > 0.25 * (y === topY - 1 ? 1 : 2)) c = jitHex(GRASS[(x + z) & 3], 0.1, x, y, z, 6);
+      } else {
+        c = rockColor(xc, y, zc, -y, depth);
+        if (s > 0.86 && y > -6 && ihash(x, y, z, 7) > 0.78 - (s - 0.86) * 3) c = jitHex(GRASS[(x + y) & 3], 0.12, x, y, z, 8); // ivy / moss
+      }
+      WG.set(x, y, z, c);
+    }
+    // quay coping
+    if (kind === 'quay') WG.set(x, 0, z, rd < hw + 1.2 ? 0xd2cab8 : top);
+  }
+}
+buildTerrain();
+
+// river stairs & mooring posts handled later (props)
+
+// ---------------------------------------------------------------- bridge (arches face +/-z)
+const BR = { x0: 9, x1: 39, z0: 54, z1: 63, arches: [[10, 18], [20, 28], [30, 38]], rise: 2.9 };
+function bridgeTop(x) { const u = Math.min(x - BR.x0, BR.x1 - x); return clamp(1 + Math.floor(u / 1.4), 1, 4); }
+function buildBridge() {
+  const openSet = new Set();
+  for (let x = BR.x0; x <= BR.x1; x++) {
+    const yTop = bridgeTop(x);
+    for (let z = BR.z0; z <= BR.z1; z++) {
+      const xc = x + 0.5;
+      for (let y = -4; y <= yTop; y++) {
+        const yc = y + 0.5;
+        let open = false;
+        for (const [a, b] of BR.arches) {
+          const cx = (a + b) / 2, hw = (b - a) / 2;
+          if (xc > a && xc < b) {
+            const h = BR.rise * Math.sqrt(Math.max(0, 1 - ((xc - cx) / hw) ** 2));
+            if (yc > -2 && yc <= h && y < yTop - 1) open = true;
+          }
+        }
+        if (open) { if (y > -4) WG.clear(x, y, z); openSet.add(x + ',' + y); continue; }
+        let inOpening = false;
+        for (const [a, b] of BR.arches) if (xc > a && xc < b) inOpening = true;
+        if (inOpening && y <= -2) continue;                 // water / bed stays
+        if (y <= 0 && WG.has(x, y, z) && y < -1) continue; // keep existing ground/quay below
+        let c;
+        if (y === yTop) c = (z === BR.z0 || z === BR.z1) ? 0xd6cdb9 : COBBLE[(x + z) & 3];
+        else c = jitHex(((x + y) & 1) ? 0xbfb5a0 : 0xb3a994, 0.06, x, y, z, 31);
+        WG.set(x, y, z, c);
+      }
+      // parapet
+      if (z === BR.z0 || z === BR.z1) {
+        WG.set(x, yTop + 1, z, (x % 5 === 0) ? 0xe6dec9 : 0xcfc6b0);
+        if (x % 5 === 0) WG.set(x, yTop + 2, z, 0xe9e1cd);
+      }
+    }
+  }
+  // lighter voussoir ring around each opening
+  for (let x = BR.x0; x <= BR.x1; x++) for (let y = -2; y <= 4; y++) {
+    if (openSet.has(x + ',' + y)) continue;
+    let near = false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (openSet.has((x + dx) + ',' + (y + dy))) near = true;
+    if (!near) continue;
+    for (const z of [BR.z0, BR.z1]) if (WG.has(x, y, z)) WG.set(x, y, z, jitHex(0xe6dec8, 0.04, x, y, z, 33));
+  }
+  // keystones
+  for (const [a, b] of BR.arches) {
+    const cx = Math.floor((a + b) / 2);
+    for (const zz of [BR.z0, BR.z1]) { WG.set(cx, 3, zz, 0xcfc4a8); WG.set(cx - 1, 3, zz, 0xcfc4a8); }
+  }
+}
+buildBridge();
+function bridgeDeckY(x) { return bridgeTop(Math.floor(x)) + 1 + 0.02; } // world y of walking surface (top of deck cell)
+
+// ---------------------------------------------------------------- Haussmann buildings
+const WALLS = [0xece0c3, 0xe9d9a8, 0xded5c0, 0xe6d0b6, 0xf0e6cc, 0xe2d7b4];
+const ZINC = [0x7f8a98, 0x6c7886, 0x8892a0, 0x74808e];
+function mapU(facing, x0, z0, w, d) {
+  switch (facing) {
+    case '+z': return (u, v) => [x0 + u, z0 + d - 1 - v];
+    case '-z': return (u, v) => [x0 + w - 1 - u, z0 + v];
+    case '+x': return (u, v) => [x0 + d - 1 - v, z0 + u];
+    default: return (u, v) => [x0 + v, z0 + w - 1 - u]; // '-x'
+  }
+}
+const OUT = { '+z': [0, 1], '-z': [0, -1], '+x': [1, 0], '-x': [-1, 0] };
+const BUILDINGS = [];
+const BUILDINGS_CH = [];
+function haussmann(x0, z0, w, d, F, facing, o = {}) {
+  const wall = o.wall || pick(WALLS), zinc = o.zinc || pick(ZINC);
+  const base = mixHex(wall, 0xb9ab8c, 0.55);
+  const m = mapU(facing, x0, z0, w, d);
+  const yW = 4 + 3 * (F - 1);
+  const hip = o.hip || 0;
+  const wnd = (s, y) => {
+    // window column pattern on a face of length len, returns 0 wall, 1 window, 2 shutter
+    return 0;
+  };
+  for (let v = 0; v < d; v++) for (let u = 0; u < w; u++) {
+    const [X, Z] = m(u, v);
+    MASK.bld[idx2(X, Z)] = 1;
+    const faceFront = v === 0, faceBack = v === d - 1, sideL = u === 0, sideR = u === w - 1;
+    const onFace = faceFront || faceBack;
+    for (let y = 1; y <= yW; y++) {
+      let c = wall;
+      const fl = y <= 4 ? 0 : 1 + Math.floor((y - 5) / 3);
+      const ry = y <= 4 ? y : (y - 5) % 3;     // 0,1 = window rows, 2 = spandrel
+      const exposed = onFace || sideL || sideR;
+      if (exposed) {
+        const s = (faceFront || faceBack) ? u : v;
+        if (y <= 4) {
+          c = base;
+          if (onFace && (u % 6 === 2 || u % 6 === 3) && y <= 3 && u > 0 && u < w - 1) c = (faceFront && (u % 6 === 2 || u % 6 === 3)) ? (y === 3 && (u % 6 === 2 || u % 6 === 3) ? 0x4a3a2e : 0x2f3640) : base; // shopfront / arches
+          if (onFace && (u % 6 === 2 || u % 6 === 3) && y === 4) c = mulHex(base, 1.08);
+          if (y === 4) c = mulHex(c, 1.05);
+        } else {
+          if (s % 3 === 1 && s > 0 && s < ((faceFront || faceBack) ? w - 1 : d - 1) && ry < 2) {
+            c = ((ihash(X, y, Z, 41) > 0.82) ? 0xd9b46a : 0x3b4859);
+            if (ry === 1 && fl === F - 1 && ihash(X, 0, Z, 43) > 0.5) c = 0x4d5b6e;
+          } else if ((s % 3 === 0 || s % 3 === 2) && ry < 2 && o.shutters && s > 0 && s < ((faceFront || faceBack) ? w - 1 : d - 1)) c = o.shutters;
+          else if (ry === 2) c = mulHex(wall, 1.04);
+          else c = wall;
+          if (y === 5) c = mulHex(c, 1.06);
+        }
+        if (y === yW) c = 0xf1e9d5;
+      }
+      WG.set(X, y, Z, jitHex(c, 0.03, X, y, Z, 51));
+    }
+    // balcony rails (outside facade) on floor 2 and top floor
+    if (faceFront && u > 0 && u < w - 1) {
+      const [bx, bz] = (() => { const o2 = OUT[facing]; return [X + o2[0], Z + o2[1]]; })();
+      for (const fl of [2, F - 1]) {
+        if (fl > F - 1 || fl < 1) continue;
+        const y = 5 + 3 * (fl - 1);
+        if (!WG.has(bx, y, bz)) WG.set(bx, y, bz, 0x2c2f36);
+      }
+      // cornice
+      if (!WG.has(bx, yW, bz)) WG.set(bx, yW, bz, 0xe6dcc4);
+      if (!WG.has(bx, 4, bz)) WG.set(bx, 4, bz, 0xcfc3a8);
+    }
+  }
+  // mansard roof
+  const insets = [1, 1, 2, 3];
+  for (let k = 0; k < 4; k++) {
+    const y = yW + 1 + k, ins = insets[k];
+    for (let v = ins; v < d - ins; v++) for (let u = hip ? ins : 0; u < (hip ? w - ins : w); u++) {
+      const [X, Z] = m(u, v);
+      let c = zinc;
+      if (k === 3) c = mulHex(zinc, 1.12);
+      if (((u + v) & 7) === 0) c = mulHex(c, 0.93);
+      if (k === 0 && v === ins) c = mulHex(zinc, 0.86);
+      WG.set(X, y, Z, jitHex(c, 0.035, X, y, Z, 52));
+    }
+  }
+  // dormers on the facade side + back side
+  for (let u = 3; u < w - 2; u += 5) {
+    for (const side of [0, 1]) {
+      const v = side ? d - 1 : 0;
+      for (const du of [-1, 0, 1]) {
+        const [X, Z] = m(u + du, v);
+        WG.set(X, yW + 1, Z, du === 0 ? 0x3b4859 : 0xece0c3);
+        WG.set(X, yW + 2, Z, du === 0 ? 0xece0c3 : (du === -1 || du === 1 ? 0xe2d6bb : 0xece0c3));
+      }
+      const [X2, Z2] = m(u, v); WG.set(X2, yW + 3, Z2, 0x6a7482);
+      // dormer window is in the front face of the roof (row v=side? facade) - add dark glass
+      const [X3, Z3] = m(u, side ? d - 1 : 0); WG.set(X3, yW + 1, Z3, 0x3b4859);
+    }
+  }
+  // chimneys
+  const nch = Math.max(2, Math.floor(w / 9));
+  for (let i = 0; i < nch; i++) {
+    const u = Math.floor(((i + 0.5) / nch) * w) + ri(-1, 1);
+    const vv = Math.floor(d / 2) + ri(-1, 1);
+    const [X, Z] = m(clamp(u, 1, w - 2), vv);
+    for (let y = yW + 5; y <= yW + 7; y++) WG.set(X, y, Z, jitHex(0xa5593d, 0.08, X, y, Z, 53));
+    WG.set(X, yW + 8, Z, 0x4a3b36); BUILDINGS_CH.push([X + 0.5, yW + 9.2, Z + 0.5]);
+    WG.set(X + 1, yW + 5, Z, 0xa5593d); WG.set(X + 1, yW + 6, Z, 0x964c34);
+  }
+  BUILDINGS.push({ x0, z0, w, d, F, facing, yTop: yW + 5 });
+}
+
+function footprintOK(x0, z0, w, d, lim = 0.9) {
+  for (const [x, z] of [[x0, z0], [x0 + w, z0], [x0, z0 + d], [x0 + w, z0 + d], [x0 + w / 2, z0], [x0 + w / 2, z0 + d], [x0, z0 + d / 2], [x0 + w, z0 + d / 2]]) {
+    if (islandS(x, z) > lim) return false;
+    if (riverDist(x, z) < riverHW(x, z) + 3) return false;
+  }
+  return true;
+}
+function row(axis, fixed, from, to, depth, facing, floorsFn, opt) {
+  // axis 'x': buildings along x at z=fixed ; axis 'z': along z at x=fixed
+  let p = from;
+  while (p < to - 12) {
+    const w = ri(17, 27);
+    const e = Math.min(p + w, to);
+    const ww = e - p; if (ww < 12) break;
+    const F = floorsFn();
+    const x0 = axis === 'x' ? p : fixed, z0 = axis === 'x' ? fixed : p;
+    const bw = axis === 'x' ? ww : depth, bd = axis === 'x' ? depth : ww;
+    const lenAlong = ww, dep = depth;
+    if (footprintOK(x0, z0, bw, bd, opt.lim || 0.88)) haussmann(x0, z0, lenAlong, dep, F, facing, opt.o ? opt.o() : {});
+    p = e;
+  }
+}
+const floorsRand = () => pick([5, 5, 6, 5, 4, 6, 5]);
+function buildCity() {
+  _rng = mulberry32(4242);
+  row('x', -72, -108, 108, 14, '+z', floorsRand, { lim: 0.93, o: () => ({ shutters: _rng() > 0.55 ? 0x6e8a86 : 0 }) });
+  row('z', -104, -56, 26, 14, '+x', floorsRand, { lim: 0.93, o: () => ({ shutters: _rng() > 0.55 ? 0x7a8a6e : 0 }) });
+  row('z', 90, -56, 58, 14, '-x', floorsRand, { lim: 0.93, o: () => ({ shutters: _rng() > 0.55 ? 0x6e7e8a : 0 }) });
+  // low riverside buildings far left, facing the river
+  row('x', 64, -108, -50, 11, '-z', () => 3, { lim: 0.93, o: () => ({ shutters: 0x7a8a6e }) });
+}
+buildCity();
+
+// ---------------------------------------------------------------- trees, lamps, props
+const TREEGREENS = [0x4f7a3a, 0x5e8a41, 0x3f6a33, 0x6b9a4a, 0x587f3a];
+const treeSpots = [];
+function tree(x, z, h = 0) {
+  if (MASK.prop[idx2(x, z)] || MASK.bld[idx2(x, z)]) return false;
+  if (WG.get(x, 0, z) === 0) return false;
+  const rd = riverDist(x + .5, z + .5); if (rd < riverHW(x, z) + 3) return false;
+  if (x >= BR.x0 - 2 && x <= BR.x1 + 2 && z >= BR.z0 - 2 && z <= BR.z1 + 2) return false;
+  h = h || ri(3, 4);
+  const sc = rr(0.9, 1.25);
+  for (let y = 1; y <= h; y++) WG.set(x, y, z, jitHex(0x6b4a2e, 0.1, x, y, z, 61));
+  const R = 2.1 * sc, cy = h + 1.4;
+  const gc = pick(TREEGREENS);
+  for (let dz = -3; dz <= 3; dz++) for (let dy = -2; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const q = (dx * dx) / (R * R) + ((dy - 0.5) * (dy - 0.5)) / (R * R * 0.85) + (dz * dz) / (R * R);
+    if (q < 1 && ihash(x + dx, cy + dy, z + dz, 62) > 0.12) {
+      const yy = Math.round(cy + dy);
+      if (!WG.has(x + dx, yy, z + dz)) WG.set(x + dx, yy, z + dz, mulHex(gc, 0.86 + 0.07 * dy + (ihash(x + dx, yy, z + dz, 63) - 0.5) * 0.18));
+    }
+  }
+  MASK.prop[idx2(x, z)] = 1; treeSpots.push([x, z, h]);
+  return true;
+}
+function treeLine(ax, az, bx, bz, step, jit = 0.8) {
+  const L = Math.hypot(bx - ax, bz - az), n = Math.floor(L / step);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n; const x = Math.round(lerp(ax, bx, t) + rr(-jit, jit)), z = Math.round(lerp(az, bz, t) + rr(-jit, jit));
+    tree(x, z);
+  }
+}
+function lamp(x, z, h = 5) {
+  if (MASK.prop[idx2(x, z)] || MASK.bld[idx2(x, z)] || WG.get(x, 0, z) === 0) return;
+  for (let y = 1; y <= h; y++) WG.set(x, y, z, 0x2a2d33);
+  WG.set(x, h + 1, z, 0xf2e2a8); WG.set(x, h + 2, z, 0x2a2d33);
+  MASK.prop[idx2(x, z)] = 1;
+}
+function crate(x, y, z, c = 0xa17a4a) { WG.set(x, y, z, jitHex(c, 0.1, x, y, z, 70)); }
+
+function buildProps() {
+  _rng = mulberry32(999);
+  // boulevard trees
+  treeLine(-96, -57.2, 96, -57.2, 7); treeLine(-96, -48.8, 96, -48.8, 7);
+  treeLine(-89.3, -47, -89.3, 30, 7); treeLine(-79.8, -47, -79.8, 22, 7);
+  treeLine(79.8, -47, 79.8, 56, 7); treeLine(89.3, -47, 89.3, 56, 7);
+  treeLine(-84, 32.2, 8, 32.2, 6.5);                 // north quay promenade
+  treeLine(-74, 86.5, 80, 86.5, 6.5); treeLine(-74, 93.5, 80, 93.5, 7);
+  // bridge approach avenues
+  treeLine(-80, 54.2, 5, 54.2, 7); treeLine(-80, 63.2, 5, 63.2, 7);
+  treeLine(42, 54.2, 86, 54.2, 7); treeLine(42, 63, 86, 63, 7);
+  // park in SW block: random trees
+  for (let i = 0; i < 12; i++) { const x = ri(-100, 4), z = ri(66, 82); if (WG.get(x, 0, z)) tree(x, z); }
+  // rim trees (back + sides)
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * TAU; const r = rr(0.86, 0.95);
+    const x = Math.round(Math.cos(a) * ISL.rx * r), z = Math.round(ISL.cz + Math.sin(a) * ISL.rz * r);
+    if (islandS(x, z) < 0.96 && !MASK.road[idx2(x, z)] && !MASK.yard[idx2(x, z)]) tree(x, z, ri(3, 5));
+  }
+  // east yard / lawn trees
+  for (let i = 0; i < 25; i++) { const x = ri(64, 80), z = ri(-44, 50); if (!MASK.yard[idx2(x, z)] && !MASK.road[idx2(x, z)]) tree(x, z); }
+  // lamps
+  for (let x = -88; x <= 8; x += 12) lamp(x, 31);
+  for (let x = -96; x <= 96; x += 16) { lamp(x, -53); }
+  for (let z = -44; z <= 28; z += 14) { lamp(-84, z); }
+  for (let z = -44; z <= 54; z += 14) { lamp(84, z); }
+  for (let x = -70; x <= 78; x += 14) lamp(x, 90);
+}
+
+// girder stacks, sheds, engine, lumber
+function girderStack(cx, cz, len, alongX, layers = 5) {
+  for (let l = 0; l < layers; l++) {
+    for (let r = -2; r <= 2; r++) {
+      if ((r & 1) && l % 2) continue;
+      for (let i = 0; i < len; i++) {
+        const x = alongX ? cx - (len >> 1) + i : cx + r, z = alongX ? cz + r : cz - (len >> 1) + i;
+        const c = (l % 2) ? 0x8a3b24 : 0xb04a26;
+        WG.set(x, 1 + l * 2, z, jitHex(c, 0.1, x, l, z, 72));
+        if (l > 0 || true) WG.set(x, 2 + l * 2, z, ((i % 5 === 1) || (i % 5 === 4)) ? 0x9a7a52 : 0x5e3324);
+      }
+    }
+    // sleepers
+    for (const i of [1, len - 2]) for (let r = -3; r <= 3; r++) {
+      const x = alongX ? cx - (len >> 1) + i : cx + r, z = alongX ? cz + r : cz - (len >> 1) + i;
+      WG.set(x, 2 + l * 2, z, 0xa07d52);
+    }
+  }
+  for (let r = -3; r <= 3; r++) for (let i = 0; i < len; i++) { const x = alongX ? cx - (len >> 1) + i : cx + r, z = alongX ? cz + r : cz - (len >> 1) + i; MASK.prop[idx2(x, z)] = 1; }
+}
+function lumber(cx, cz, w, d, h) {
+  for (let y = 1; y <= h; y++) for (let z = cz; z < cz + d; z++) for (let x = cx; x < cx + w; x++)
+    WG.set(x, y, x === cx || x === cx + w - 1 ? z : z, jitHex(y % 2 ? 0xc3a070 : 0xb48e5e, 0.07, x, y, z, 73));
+  for (let z = cz; z < cz + d; z++) for (let x = cx; x < cx + w; x++) MASK.prop[idx2(x, z)] = 1;
+}
+function shed(x0, z0, w, d, o = {}) {
+  const wood = o.wood || 0xa5784b, roof = o.roof || 0x80868f;
+  for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) {
+    MASK.prop[idx2(x, z)] = 1; MASK.bld[idx2(x, z)] = 1;
+    const edge = (x === x0 || x === x0 + w - 1 || z === z0 || z === z0 + d - 1);
+    if (!edge) continue;
+    for (let y = 1; y <= 4; y++) {
+      let c = ((x + z) & 1) ? wood : mulHex(wood, 0.88);
+      if (y === 1) c = mulHex(c, 0.85);
+      WG.set(x, y, z, jitHex(c, 0.05, x, y, z, 75));
+    }
+  }
+  // door + windows
+  const dx = x0 + (w >> 1);
+  WG.set(dx, 1, z0 + d - 1, 0x3b2a1c); WG.set(dx, 2, z0 + d - 1, 0x3b2a1c); WG.set(dx, 3, z0 + d - 1, 0x3b2a1c);
+  for (const wx of [x0 + 2, x0 + w - 3]) { WG.set(wx, 3, z0 + d - 1, 0xb9cfd8); WG.set(wx, 3, z0, 0xb9cfd8); }
+  // gable roof with ridge along x
+  const half = Math.ceil(d / 2);
+  for (let k = 0; k < half; k++) for (let x = x0 - 1; x <= x0 + w; x++) for (const z of [z0 + k - 0, z0 + d - 1 - k]) {
+    if (z < z0 - 0 || z > z0 + d - 1) continue;
+    const y = 5 + k; const c = ((x & 1) ? roof : mulHex(roof, 0.9));
+    WG.set(x, y, z, jitHex(c, 0.04, x, y, z, 76));
+  }
+  for (let k = 0; k < half; k++) for (let z = z0 + k; z <= z0 + d - 1 - k; z++) { WG.set(x0, 5 + k, z, mulHex(wood, 0.92)); WG.set(x0 + w - 1, 5 + k, z, mulHex(wood, 0.92)); }
+  if (o.chimney) { const cx = x0 + w - 3, cz = z0 + (d >> 1); for (let y = 5 + half - 1; y <= 5 + half + 3; y++) WG.set(cx, y, cz, 0x403633); o.chimneyPos = [cx + .5, 5 + half + 4, cz + .5]; }
+}
+const SPOTS = { chimneys: [] };
+function buildYardProps() {
+  _rng = mulberry32(31337);
+  const stacks = [[-39, -26, 11, true], [-40, 4, 11, true], [40, -28, 11, true], [44, 4, 10, true], [-16, -40, 10, false], [18, -39, 11, false], [-24, 21, 10, true], [26, 21, 10, true]];
+  for (const [x, z, l, ax] of stacks) girderStack(x, z, l, ax);
+  girderStack(0, 10, 7, true, 2); girderStack(0, -26, 7, true, 2); girderStack(0, -8, 6, true, 2);
+  lumber(-66, -20, 8, 4, 3); lumber(-67, -14, 8, 4, 4); lumber(62, -6, 8, 4, 3); lumber(60, 18, 7, 4, 4); lumber(-60, 18, 6, 4, 3);
+  const s1 = { chimney: true }; shed(-64, -42, 12, 8, s1); SPOTS.chimneys.push(s1.chimneyPos);
+  shed(50, -44, 11, 7, { roof: 0x74604a }); shed(-60, 4, 9, 6); shed(56, 10, 9, 6, { wood: 0xb08a5c });
+  shed(-30, 14, 8, 5, { roof: 0x74604a });
+  // rope fence along south of tower area
+  for (let x = -42; x <= 42; x += 6) { for (let y = 1; y <= 2; y++) WG.set(x, y, 26, 0x5a4330); MASK.prop[idx2(x, 26)] = 1; }
+  for (let x = -42; x <= 42; x++) if (((x % 6) + 6) % 6 !== 0) WG.set(x, 2, 26, 0xc9b88e);
+  // steam engine (locomobile) near east leg
+  const ex = 33, ez = -34;
+  for (let y = 2; y <= 5; y++) for (let z = ez - 3; z <= ez + 3; z++) for (let x = ex; x <= ex + 9; x++) {
+    const dz = z - ez, dy = y - 3.6; if (dz * dz + dy * dy <= 5.2) WG.set(x, y, z, ((x - ex) % 4 === 3) ? 0xb79a45 : jitHex(0x35453a, 0.05, x, y, z, 80));
+  }
+  for (let y = 1; y <= 5; y++) for (let z = ez - 2; z <= ez + 2; z++) for (let x = ex - 3; x < ex; x++) WG.set(x, y, z, jitHex(y > 1 ? 0x4a3a2e : 0x2d2d30, 0.06, x, y, z, 81));
+  for (let y = 6; y <= 7; y++) for (let x = ex - 3; x < ex; x++) for (let z = ez - 2; z <= ez + 2; z++) WG.set(x, y, z, 0x5a4a3a);
+  for (let y = 6; y <= 12; y++) for (const [cx2, cz2] of [[ex + 8, ez], [ex + 9, ez], [ex + 8, ez + 1], [ex + 9, ez + 1]]) WG.set(cx2, y, cz2 - 0, y === 12 ? 0xb79a45 : 0x25262b);
+  SPOTS.engineChimney = [ex + 9, 13.2, ez + 1];
+  for (const wz of [ez - 4, ez + 4]) {
+    for (let a = 0; a < 40; a++) { const t = a / 40 * TAU; for (const [r, wx] of [[2.3, ex + 1], [1.5, ex + 8]]) { const yy = Math.round(2.4 + Math.sin(t) * r), xx = Math.round(wx + Math.cos(t) * r); WG.set(xx, yy, wz, 0x6e2b24); } }
+  }
+  SPOTS.flywheel = [ex + 4.5, 6.8, ez + 4.8, 2.4];
+  for (let z = ez - 5; z <= ez + 5; z++) for (let x = ex - 4; x <= ex + 10; x++) MASK.prop[idx2(x, z)] = 1;
+  // barrels & crates scatter in yard
+  for (let i = 0; i < 70; i++) {
+    const x = ri(-68, 68), z = ri(-44, 24); if (!MASK.yard[idx2(x, z)] || MASK.prop[idx2(x, z)] || Math.abs(x) < 29 && Math.abs(z + 8) < 29) continue;
+    crate(x, 1, z, pick([0xa17a4a, 0x8a6a40, 0x6e4e30])); if (rnd() > 0.6) crate(x, 2, z); MASK.prop[idx2(x, z)] = 1;
+  }
+  // dirt mounds
+  for (const [mx, mz] of [[-48, -26], [50, 10], [-52, 14], [30, -46]]) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const h = Math.round(2.6 - Math.hypot(dx, dz) * 0.8); for (let y = 1; y <= h; y++) WG.set(mx + dx, y, mz + dz, jitHex(0x9a7448, 0.1, mx + dx, y, mz + dz, 82)); }
+  // foundations: masonry piers under tower legs (coarse)
+  // tower stone pad
+  for (let z = -42; z <= 26; z++) for (let x = -34; x <= 34; x++) {
+    const ii = idx2(x, z);
+    if (Math.abs(x) < 33 && Math.abs(z - TOWER.z) < 35 && WG.get(x, 0, z)) WG.set(x, 0, z, jitHex(mixHex(0x8a6a45, 0x6d5338, vn2(x * 0.2, z * 0.2, 90)), 0.06, x, 0, z, 91));
+  }
+  // quay stairs + bollards
+  for (let i = 0; i < 3; i++) for (const sx of [-60, -30, 56, 84]) { /* placeholder */ }
+}
+function buildPark() {
+  _rng = mulberry32(2468);
+  // fountain
+  const fx = -24, fz = 75;
+  for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+    const d = Math.hypot(dx, dz);
+    if (d < 5.4) { MASK.prop[idx2(fx + dx, fz + dz)] = 1; WG.set(fx + dx, 0, fz + dz, d < 4.2 ? jitHex(0x5fa8c8, 0.06, dx, 0, dz, 140) : 0xcfc6b0); }
+    if (d >= 4.2 && d < 5.4) { WG.set(fx + dx, 1, fz + dz, 0xd8cfba); if (d > 4.7) WG.set(fx + dx, 2, fz + dz, 0xe2dac6); }
+  }
+  for (let y = 1; y <= 5; y++) WG.set(fx, y, fz, 0xd8cfba);
+  WG.set(fx, 6, fz, 0xece4d0);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { WG.set(fx + dx, 1, fz + dz, 0xd8cfba); WG.set(fx + dx, 2, fz + dz, 0xd8cfba); }
+  SPOTS.fountain = [fx + 0.5, 7.2, fz + 0.5];
+  // flowerbeds
+  const FL = [0xd04a5a, 0xe8c24a, 0xe88ab0, 0xf2f0e8, 0x8a6ad0, 0xe8803a];
+  for (const [bx, bz, w, d] of [[-42, 69, 9, 3], [-10, 69, 9, 3], [-42, 82, 9, 3], [-10, 82, 9, 3], [-24, 66, 7, 2], [-24, 84, 7, 2], [-3, 75, 3, 8], [-47, 75, 3, 8]]) {
+    for (let z = bz; z < bz + d; z++) for (let x = bx; x < bx + w; x++) {
+      const edge = (x === bx || x === bx + w - 1 || z === bz || z === bz + d - 1);
+      MASK.prop[idx2(x, z)] = 1;
+      if (edge) WG.set(x, 1, z, jitHex(0x3f6a33, 0.1, x, 1, z, 141));
+      else WG.set(x, 1, z, FL[Math.floor(ihash(x >> 1, z, 0, 142) * FL.length)]);
+    }
+  }
+}
+buildPark();
+buildYardProps();
+buildProps();
+// trees in the parks must come after props to avoid overlaps (already guarded by MASK.prop)
+
+
+// ---- 02z_render.js
+// ================================================================ RENDERER / LIGHTS / CAMERA
+const DURATION = 14;
+const QS = new URLSearchParams(location.search);
+const CAPTURE = QS.has('capture');
+let SS = parseFloat(QS.get('ss') || (QS.has('capture') ? '2' : '1.25'));
+const VW = 1280, VH = 720;
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0xe6c9a6, 1);
+renderer.domElement.id = 'c';
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xe2b99a, 0.0008);
+const camera = new THREE.PerspectiveCamera(30, VW / VH, 20, 3000);
+
+// sky dome
+const SUN_DIR = new THREE.Vector3(-0.75, 0.62, 0.42).normalize();
+{
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { sunDir: { value: SUN_DIR.clone() }, res: { value: new THREE.Vector2(1280, 720) } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vD; uniform vec3 sunDir; uniform vec2 res;
+      void main(){
+        vec3 d = normalize(vD);
+        float h = d.y;
+        float t = smoothstep(-0.72, -0.06, d.y);
+        vec3 bottom = vec3(0.17,0.32,0.66);
+        vec3 midc = vec3(0.62,0.58,0.76);
+        vec3 top = vec3(1.0,0.70,0.46);
+        vec3 col = mix(bottom, midc, smoothstep(0.0,0.55,t));
+        col = mix(col, top, smoothstep(0.50,1.0,t));
+        float sd = max(dot(d, sunDir), 0.0);
+        vec2 uv = gl_FragCoord.xy / res;
+        float gl = exp(-pow(length((uv - vec2(0.12, 1.02)) * vec2(1.6, 1.0)) * 1.9, 2.0));
+        col += vec3(1.0,0.62,0.30) * gl * 0.55;
+        col += vec3(1.0,0.72,0.42) * pow(sd, 6.0) * 0.25;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), mat);
+  sky.renderOrder = -10; sky.frustumCulled = false;
+  scene.add(sky); window.__skyMat = mat;
+}
+
+// lights
+const sun = new THREE.DirectionalLight(0xffcf94, 3.9);
+const SUN_TARGET = new THREE.Vector3(0, 10, 6);
+sun.position.copy(SUN_TARGET).addScaledVector(SUN_DIR, 420);
+sun.target.position.copy(SUN_TARGET);
+sun.castShadow = true;
+sun.shadow.mapSize.set(CAPTURE ? 8192 : 4096, CAPTURE ? 8192 : 4096);
+const SC = sun.shadow.camera; SC.left = -175; SC.right = 175; SC.top = 160; SC.bottom = -160; SC.near = 50; SC.far = 900;
+sun.shadow.bias = -0.00035; sun.shadow.normalBias = 0.28; sun.shadow.radius = 2.2;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xb4cdf0, 0x9a8468, 1.0);
+scene.add(hemi);
+const fill = new THREE.DirectionalLight(0x9db6e6, 0.55);
+fill.position.set(60, 90, 300); scene.add(fill);
+
+// materials
+const matStatic = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0.0 });
+const matDyn = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.0 });
+const matGlow = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+// post
+let composer, bloomPass;
+function setupComposer() {
+  const w = Math.round(VW * SS), h = Math.round(VH * SS);
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = VW + 'px'; renderer.domElement.style.height = VH + 'px';
+  const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+  composer = new EffectComposer(renderer, rt);
+  composer.setPixelRatio(1); composer.setSize(w, h);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.85, 0.75, 1.5);
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+  if (window.__skyMat) window.__skyMat.uniforms.res.value.set(w, h);
+}
+setupComposer();
+
+// camera path
+const camTarget = new THREE.Vector3();
+function placeCamera(t) {
+  if (window.__cam) { const c = window.__cam; camera.fov = c.fov || 30; camera.updateProjectionMatrix(); camera.position.set(c.x, c.y, c.z); camera.lookAt(c.tx, c.ty, c.tz); camera.updateMatrixWorld(); return; }
+  const u = clamp(t / DURATION, 0, 1);
+  const e = lerp(u, u * u * (3 - 2 * u), 0.55);
+  const az = (-15 + 25 * e) * PI / 180;
+  const R = lerp(385, 345, e);
+  const el = lerp(19.5, 17.5, e) * PI / 180;
+  camTarget.set(lerp(2, 0, e), lerp(24, 33, e), lerp(8, 0, e));
+  camera.position.set(camTarget.x + R * Math.sin(az) * Math.cos(el), camTarget.y + R * Math.sin(el), camTarget.z + R * Math.cos(az) * Math.cos(el));
+  camera.lookAt(camTarget);
+  camera.updateMatrixWorld();
+}
+
+const UPDATERS = [];          // fn(t)
+function renderAt(t) {
+  placeCamera(t);
+  for (const fn of UPDATERS) fn(t);
+  composer.render();
+}
+window.renderAt = renderAt;
+
+
+// ---- 03_tower.js
+// ================================================================ THE TOWER (fine 0.5-unit voxels)
+// Local tower coordinates: lx,lz relative to tower axis, ly = height above ground. 1 unit = 2 fine voxels.
+const FS = 0.5;
+const TG = new Grid(FS, TOWER.x, GY, TOWER.z, -70, -2, -70, 140, 264, 140);
+const TW = { P1: 24, P2: 48, P3: 92, TOP: 112, W0: 27, kW: 0.0249, L0: 11, kL: 0.025 };
+const Wf = (y) => TW.W0 * Math.exp(-TW.kW * y);          // outer half-width of the tower at height y
+const Lf = (y) => TW.L0 * Math.exp(-TW.kL * y);          // width of one leg's section
+const TWM = { decks: {}, stage: [], scaff: [], walk: [], forges: [], cranes: [], rivets: [], steam: [], lamps: [] };
+
+const fc = (v) => Math.floor(v / FS + 1e-6);
+function tset(lx, ly, lz, hex) { TG.set(fc(lx), fc(ly), fc(lz), hex); }
+// thick voxel line from a to b ([lx,ly,lz]); th in fine cells; col = hex or fn(cx,cy,cz)
+function tline(a, b, th, col, node = 0) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const len = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(len / 0.18));
+  const seen = new Set();
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const px = a[0] + dx * t, py = a[1] + dy * t, pz = a[2] + dz * t;
+    const mx = Math.round(px / FS - th / 2), my = Math.round(py / FS - th / 2), mz = Math.round(pz / FS - th / 2);
+    for (let yy = 0; yy < th; yy++) for (let zz = 0; zz < th; zz++) for (let xx = 0; xx < th; xx++) {
+      const cx = mx + xx, cy = my + yy, cz = mz + zz;
+      const key = (cx + 200) * 1000000 + (cy + 200) * 1000 + (cz + 200);
+      if (seen.has(key)) continue; seen.add(key);
+      let c = typeof col === 'function' ? col(cx * FS, cy * FS, cz * FS) : col;
+      if (node && (i === 0 || i === n)) c = mixHex(c, 0xc0693a, 0.35);
+      TG.set(cx, cy, cz, jitHex(c, 0.055, cx, cy, cz, 101));
+    }
+  }
+}
+// iron colours: older dark brown low down, fresher red-brown higher, bright red-lead on new members
+function ironCol(y, kind) {
+  const f = clamp(y / 112, 0, 1);
+  let c = mixHex(0x4d2a20, 0x84432b, Math.pow(f, 0.9) * 0.95);
+  if (kind === 'brace') c = mixHex(c, 0xb25a30, 0.2);
+  if (kind === 'ring') c = mixHex(c, 0x3c2822, 0.25);
+  if (kind === 'fresh') c = mixHex(0xb24f2a, 0xd0653a, 0.2);
+  return c;
+}
+const iron = (kind) => (x, y, z) => ironCol(y, kind);
+const post = (a, b, th = 2) => tline(a, b, th, iron('post'), 1);
+const brace = (a, b, th = 1) => tline(a, b, th, iron('brace'));
+const ring = (a, b, th = 2) => tline(a, b, th, iron('ring'));
+const fresh = (a, b, th = 1) => tline(a, b, th, iron('fresh'));
+const W = Wf, L = Lf;
+const hsh = (a, b, c) => ihash(a * 7 + 3, b * 13 + 5, c * 29 + 9, 17);
+
+// ---------------------------------------------------------------- masonry piers
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  const a = TW.W0 - TW.L0 / 2;
+  for (let cy = -1; cy <= 5; cy++) for (let cz = -17; cz <= 17; cz++) for (let cx = -17; cx <= 17; cx++) {
+    const lx = sx * a + cx * FS, lz = sz * a + cz * FS;
+    const edge = Math.max(Math.abs(cx), Math.abs(cz));
+    if (cy >= 4 && edge > 14) continue;
+    if (cy >= 5 && edge > 12) continue;
+    TG.set(fc(lx), cy, fc(lz), jitHex(((cx + cz + cy) & 1) ? 0x8b8883 : 0x7d7a76, 0.05, cx, cy, cz, 111));
+  }
+}
+
+// ---------------------------------------------------------------- legs
+const LV = [];
+function pushSeg(a, b, n) { for (let k = LV.length ? 1 : 0; k <= n; k++) LV.push(a + (b - a) * k / n); }
+pushSeg(0, 24, 4); pushSeg(24, 48, 5); pushSeg(48, 92, 11); pushSeg(92, 112, 5);
+
+function legPost(sx, sz, i, j, y) {
+  const w = W(y), l = L(y), a = w - l / 2;
+  return [sx * (a + i * l / 2), y, sz * (a + j * l / 2)];
+}
+const FACES = [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]];
+function buildLegs() {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    for (let n = 0; n < LV.length; n++) {
+      const y = LV[n], l = L(y);
+      const multi = l >= 2.7;
+      // posts between levels
+      if (n < LV.length - 1) {
+        const y2 = LV[n + 1];
+        const th = y < 60 ? 2 : 2;
+        if (multi) {
+          for (const i of [-1, 1]) for (const j of [-1, 1]) post(legPost(sx, sz, i, j, y), legPost(sx, sz, i, j, y2), th);
+        } else {
+          post(legPost(sx, sz, 0, 0, y), legPost(sx, sz, 0, 0, y2), 3);
+        }
+      }
+      if (!multi) continue;
+      // ring beams + plan diagonals
+      const heavy = (n % 2 === 0);
+      if (y > 48 && n % 2) { /* sparse rings up high */ } else for (const [[i1, j1], [i2, j2]] of FACES) ring(legPost(sx, sz, i1, j1, y), legPost(sx, sz, i2, j2, y), heavy ? 2 : 1);
+      // X bracing on the 4 faces
+      if (n < LV.length - 1) {
+        const y2 = LV[n + 1];
+        for (let f = 0; f < 4; f++) {
+          const [[i1, j1], [i2, j2]] = FACES[f];
+          const miss = y > 40 ? hsh(sx * 5 + f, n, sz) < (y - 40) / 90 : false;
+          const a1 = legPost(sx, sz, i1, j1, y), b1 = legPost(sx, sz, i2, j2, y);
+          const a2 = legPost(sx, sz, i1, j1, y2), b2 = legPost(sx, sz, i2, j2, y2);
+          const fr = hsh(n, f, sx * 3 + sz) > 0.93 && y > 30;
+          if (!miss) { (fr ? fresh : brace)(a1, b2); (fr ? fresh : brace)(b1, a2); }
+          else if (hsh(n, f, 5) > 0.5) brace(a1, b2);
+        }
+      }
+    }
+  }
+}
+buildLegs();
+
+// ---------------------------------------------------------------- arches + spandrels between legs (y < P1)
+function buildArches() {
+  const zf = 16;
+  const ys = 3, yc = 20, xs = W(ys) - L(ys) - 0.2;
+  for (const face of [0, 1, 2, 3]) {
+    const to = (u, y) => { // u lateral, return local coords on the face plane
+      switch (face) { case 0: return [u, y, zf]; case 1: return [u, y, -zf]; case 2: return [zf, y, u]; default: return [-zf, y, u]; }
+    };
+    // arch ring (3 cells thick), polyline along ellipse
+    const N = 56; let prev = null;
+    for (let k = 0; k <= N; k++) {
+      const th = PI * k / N;
+      const u = xs * Math.cos(th), y = ys + (yc - ys) * Math.sin(th);
+      const p = to(u, y);
+      if (prev) tline(prev, p, 3, iron('ring'));
+      prev = p;
+    }
+    // inner arch chord + radial spokes
+    for (let k = 1; k < 14; k++) {
+      const th = PI * k / 14;
+      const u0 = xs * Math.cos(th), y0 = ys + (yc - ys) * Math.sin(th);
+      brace(to(u0, y0), to(u0 * 0.86, ys + (y0 - ys) * 0.86 + 0.0), 1);
+    }
+    // spandrel lattice above the arch (diagonals both ways), clipped
+    const sp = 2.7;
+    for (let cy = fc(ys); cy <= fc(23); cy++) {
+      for (let cu = fc(-xs - 3.5); cu <= fc(xs + 3.5); cu++) {
+        const u = (cu + 0.5) * FS, y = (cy + 0.5) * FS;
+        const yy = y - ys;
+        const ell = (u / (xs + 0.9)) ** 2 + (yy / (yc - ys + 0.9)) ** 2;
+        const xin = W(y) - L(y) + 0.8;
+        if (ell < 1 && yy >= 0) continue;              // inside the arch opening
+        if (Math.abs(u) > xin) continue;                // outside the legs
+        if (y > 22.6) continue;
+        const d1 = ((u + y) % sp + sp) % sp, d2 = ((u - y) % sp + sp) % sp;
+        const on = d1 < 0.42 || d1 > sp - 0.06 || d2 < 0.42 || d2 > sp - 0.06;
+        if (!on) continue;
+        const p = to(u, y);
+        TG.set(fc(p[0]), cy, fc(p[2]), jitHex(ironCol(y, 'brace'), 0.06, cu, cy, face, 121));
+      }
+    }
+    // horizontal girder under the deck, and vertical posts at the arch springs
+    ring(to(-W(22) + L(22), 22.2, 0).map((v, i) => (i === 1 ? v : v)), to(W(22) - L(22), 22.2, 0), 2);
+    for (const side of [-1, 1]) { const u = side * (xs + 0.3); post(to(u, 0.5), to(u, ys + 1), 2); }
+  }
+}
+buildArches();
+
+// ---------------------------------------------------------------- inter-leg bracing above P1
+const LV2 = [];
+function pushSeg2(a, b, n) { for (let k = LV2.length ? 1 : 0; k <= n; k++) LV2.push(a + (b - a) * k / n); }
+pushSeg2(24, 48, 4); pushSeg2(48, 92, 9); pushSeg2(92, 112, 5);
+function faceFrame(f, y) {  // f: 0..3 -> returns function(u)->local pos on the outer face plane, and half lateral extent
+  const w = W(y), g = W(y) - L(y);
+  switch (f) {
+    case 0: return [(u) => [u, y, w], g];
+    case 1: return [(u) => [u, y, -w], g];
+    case 2: return [(u) => [w, y, u], g];
+    default: return [(u) => [-w, y, u], g];
+  }
+}
+function buildFaces() {
+  for (let f = 0; f < 4; f++) {
+    for (let n = 0; n < LV2.length; n++) {
+      const y = LV2[n];
+      const [pa, g] = faceFrame(f, y);
+      const heavy = (Math.abs(y - TW.P2) < 0.1 || Math.abs(y - TW.P1) < 0.1 || Math.abs(y - TW.P3) < 0.1);
+      if (y > TW.P1 + 0.1) ring(pa(-g), pa(g), heavy ? 3 : 1);
+      if (n < LV2.length - 1) {
+        const y2 = LV2[n + 1];
+        const [pb, g2] = faceFrame(f, y2);
+        const miss = y > 50 ? hsh(f * 11 + 1, n, 7) < (y - 50) / 110 : false;
+        const halfBuilt = (y > 47 && y < 62 && f === 2);          // east face above the second level not yet braced
+        if (halfBuilt) { if (hsh(n, f, 9) > 0.5) brace(pa(-g), pb(g2)); continue; }
+        if (!miss) {
+          const fr = hsh(n, f, 21) > 0.9;
+          (fr ? fresh : brace)(pa(-g), pb(g2)); (fr ? fresh : brace)(pa(g), pb(-g2));
+        } else if (hsh(n, f, 3) > 0.45) brace(pa(g), pb(-g2));
+      }
+    }
+  }
+}
+buildFaces();
+
+// ---------------------------------------------------------------- platforms
+const PLANK = [0xa77c52, 0xb3865a, 0x9a7048, 0xa97f55];
+function deckSlab(y, half, holeHalf, pred) {
+  for (let cx = fc(-half); cx <= fc(half); cx++) for (let cz = fc(-half); cz <= fc(half); cz++) {
+    const x = (cx + 0.5) * FS, z = (cz + 0.5) * FS;
+    if (Math.abs(x) < holeHalf && Math.abs(z) < holeHalf) continue;
+    if (pred && !pred(x, z)) continue;
+    for (const cy of [fc(y - 0.5), fc(y - 0.5) + 1]) TG.set(cx, cy, cz, jitHex(PLANK[(cx >> 1) & 3], 0.05, cx, cy, cz, 131));
+  }
+}
+function deckJoists(y, half, spacing, pred, hole = 0) {
+  for (let u = -Math.floor(half / spacing) * spacing; u <= half + 0.01; u += spacing) {
+    if (pred(u, -half) || true) {
+      // along z at x=u, along x at z=u
+      const a = [u, y - 1.0, -half], b = [u, y - 1.0, half];
+      const c = [-half, y - 1.0, u], d = [half, y - 1.0, u];
+      ring(a, b, 2); ring(c, d, 2);
+    }
+  }
+}
+function railing(y, half, holeHalf) {
+  const col = 0xd8ccb0;
+  // perimeter wall + rail
+  for (let cx = fc(-half); cx <= fc(half); cx++) for (let cz = fc(-half); cz <= fc(half); cz++) {
+    const x = (cx + 0.5) * FS, z = (cz + 0.5) * FS;
+    const edge = Math.max(Math.abs(x), Math.abs(z));
+    if (edge < half - 0.55) continue;
+    const cy0 = fc(y + 0.5);
+    TG.set(cx, cy0, cz, jitHex(col, 0.04, cx, cy0, cz, 141));
+    TG.set(cx, cy0 + 1, cz, jitHex(mulHex(col, 0.95), 0.04, cx, cy0 + 1, cz, 141));
+    if ((cx + cz) % 4 === 0) { TG.set(cx, cy0 + 2, cz, 0x2f2c2c); TG.set(cx, cy0 + 3, cz, 0x2f2c2c); }
+    else TG.set(cx, cy0 + 2, cz, 0x2f2c2c);
+  }
+  // hole rail
+  if (holeHalf) for (let cx = fc(-holeHalf - 0.5); cx <= fc(holeHalf + 0.5); cx++) for (let cz = fc(-holeHalf - 0.5); cz <= fc(holeHalf + 0.5); cz++) {
+    const x = (cx + 0.5) * FS, z = (cz + 0.5) * FS;
+    const e = Math.max(Math.abs(x), Math.abs(z));
+    if (e > holeHalf + 0.05 && e < holeHalf + 0.6) { const cy0 = fc(y + 0.5); TG.set(cx, cy0, cz, 0x3a2f2a); if ((cx + cz) % 3 === 0) TG.set(cx, cy0 + 1, cz, 0x3a2f2a); }
+  }
+}
+function buildPlatforms() {
+  // ---- P1 finished platform
+  const h1 = W(TW.P1) + 0.5;
+  deckJoists(TW.P1, h1 - 0.3, 3, () => true);
+  deckSlab(TW.P1, h1, 4.2);
+  railing(TW.P1, h1, 4.2);
+  // edge girder frieze under the deck
+  for (const [a, b] of [[[-h1, 22.5, h1], [h1, 22.5, h1]], [[-h1, 22.5, -h1], [h1, 22.5, -h1]], [[h1, 22.5, -h1], [h1, 22.5, h1]], [[-h1, 22.5, -h1], [-h1, 22.5, h1]]]) ring(a, b, 3);
+  TWM.decks.P1 = { y: TW.P1 + 0.5, half: h1, hole: 4.2 };
+
+  // ---- P2 half built: west half planked, east half bare joists
+  const h2 = W(TW.P2) + 0.5;
+  deckJoists(TW.P2, h2 - 0.2, 2.4, () => true);
+  deckSlab(TW.P2, h2, 2.2, (x, z) => x < -0.2 || (x < 1.6 && Math.abs(z) < 1.2));
+  // half railing on west + north sides only
+  for (let cx = fc(-h2); cx <= fc(h2); cx++) for (let cz = fc(-h2); cz <= fc(h2); cz++) {
+    const x = (cx + 0.5) * FS, z = (cz + 0.5) * FS;
+    const edge = Math.max(Math.abs(x), Math.abs(z));
+    if (edge < h2 - 0.55) continue;
+    if (x > 0 && !(z > 3)) continue;
+    const cy0 = fc(TW.P2 + 0.5);
+    TG.set(cx, cy0, cz, 0xd8ccb0); if ((cx + cz) % 3 === 0) TG.set(cx, cy0 + 1, cz, 0x2f2c2c);
+  }
+  ring([-h2, 46.5, h2], [h2, 46.5, h2], 3); ring([-h2, 46.5, -h2], [h2, 46.5, -h2], 3); ring([h2, 46.5, -h2], [h2, 46.5, h2], 3); ring([-h2, 46.5, -h2], [-h2, 46.5, h2], 3);
+  TWM.decks.P2 = { y: TW.P2 + 0.5, half: h2, joistTop: TW.P2 - 0.5 - 0.0 };
+
+  // ---- P3 skeleton
+  const h3 = W(TW.P3) + 0.4;
+  deckJoists(TW.P3, h3 - 0.1, 1.6, () => true);
+  ring([-h3, 94.8, h3], [h3, 94.8, h3], 2); ring([-h3, 94.8, -h3], [h3, 94.8, -h3], 2); ring([h3, 94.8, -h3], [h3, 94.8, h3], 2); ring([-h3, 94.8, -h3], [-h3, 94.8, h3], 2);
+  TWM.decks.P3 = { y: TW.P3 - 0.5, half: h3 };
+  // mast + hub on top
+  const hub = legPost(1, 1, 0, 0, TW.TOP);
+  tline([0, TW.TOP - 2, 0], [0, TW.TOP + 6, 0], 3, iron('fresh'), 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) ring([sx * hub[0], TW.TOP - 1, sz * hub[2]], [0, TW.TOP - 1, 0], 2);
+}
+buildPlatforms();
+
+// ---------------------------------------------------------------- timber scaffolding towers (under the legs)
+const WOOD = [0xb08a5a, 0xc29c68, 0x9c7a4e];
+function scaffoldTower(cx0, cz0, hgt, sizeUnits) {
+  const hs = sizeUnits / 2;
+  const levels = []; for (let y = 0; y <= hgt + 0.01; y += 3.5) levels.push(y);
+  const wc = (x, y, z) => WOOD[(Math.floor(x * 2) + Math.floor(z * 2) + Math.floor(y)) % 3 & 3 % 3];
+  const col = 0xb38d5c;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) tline([cx0 + sx * hs, 0.2, cz0 + sz * hs], [cx0 + sx * hs, hgt, cz0 + sz * hs], 2, col);
+  for (let n = 0; n < levels.length; n++) {
+    const y = levels[n];
+    for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) tline([cx0 + a[0] * hs, y, cz0 + a[1] * hs], [cx0 + b[0] * hs, y, cz0 + b[1] * hs], 1, col);
+    if (n < levels.length - 1) {
+      const y2 = levels[n + 1];
+      let fi = 0;
+      for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) {
+        if ((n + fi++) % 2) tline([cx0 + a[0] * hs, y, cz0 + a[1] * hs], [cx0 + b[0] * hs, y2, cz0 + b[1] * hs], 1, col);
+        else tline([cx0 + b[0] * hs, y, cz0 + b[1] * hs], [cx0 + a[0] * hs, y2, cz0 + a[1] * hs], 1, col);
+      }
+    }
+    // working platforms every 7
+    if (n % 2 === 0 && n > 0) {
+      for (let cx = fc(cx0 - hs); cx <= fc(cx0 + hs); cx++) for (let cz = fc(cz0 - hs); cz <= fc(cz0 + hs); cz++) TG.set(cx, fc(y), cz, jitHex(PLANK[(cx + cz) & 3], 0.05, cx, y, cz, 151));
+      TWM.scaff.push({ x: cx0, y: y + 0.5, z: cz0, hs: hs - 0.4 });
+    }
+  }
+  // ladder
+  for (let y = 0.5; y < hgt; y += 0.9) tline([cx0 + hs + 0.5, y, cz0 - 0.5], [cx0 + hs + 0.5, y, cz0 + 0.5], 1, 0x8a6a42);
+  tline([cx0 + hs + 0.5, 0, cz0 - 0.5], [cx0 + hs + 0.5, hgt, cz0 - 0.5], 1, 0x8a6a42); tline([cx0 + hs + 0.5, 0, cz0 + 0.5], [cx0 + hs + 0.5, hgt, cz0 + 0.5], 1, 0x8a6a42);
+}
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) scaffoldTower(sx * 11.2, sz * 11.2, 17.5, 3.6);
+
+// ---------------------------------------------------------------- timber staging hung off the legs (riveting platforms)
+function staging(sx, sz, y, face) {
+  // face 'z': outward normal (0,sz) ; 'x': outward normal (sx,0)
+  const w = W(y), l = L(y), a = w - l / 2;
+  const len = Math.max(4.8, l + 1.5), dep = 2.4;
+  let c0, nx, nz, ax, az; // centre of leg face, outward normal, tangent
+  if (face === 'z') { c0 = [sx * a, sz * w]; nx = 0; nz = sz; ax = 1; az = 0; } else { c0 = [sx * w, sz * a]; nx = sx; nz = 0; ax = 0; az = 1; }
+  const cxw = c0[0] + nx * (dep / 2 + 0.2), czw = c0[1] + nz * (dep / 2 + 0.2);
+  for (let u = -len / 2; u <= len / 2; u += FS) for (let v = -dep / 2; v <= dep / 2; v += FS) {
+    const x = cxw + ax * u + nx * v, z = czw + az * u + nz * v;
+    TG.set(fc(x), fc(y), fc(z), jitHex(PLANK[(fc(x) + fc(z)) & 3], 0.05, fc(x), y, fc(z), 161));
+  }
+  // struts back to the leg
+  for (const u of [-len / 2 + 0.3, len / 2 - 0.3]) {
+    tline([cxw + ax * u - nx * dep / 2, y - 0.2, czw + az * u - nz * dep / 2], [cxw + ax * u + nx * dep / 2 * 0.9, y - 2.4, czw + az * u + nz * dep / 2 * 0.9], 1, 0x8e6c44);
+  }
+  // outer rail
+  for (let u = -len / 2; u <= len / 2; u += FS * 2) {
+    const x = cxw + ax * u + nx * dep / 2, z = czw + az * u + nz * dep / 2;
+    tset(x, y + 0.5, z, 0x6e5337); tset(x, y + 1.0, z, 0x6e5337);
+  }
+  TWM.stage.push({ x: cxw, y: y + 0.5, z: czw, nx, nz, ax, az, len, dep, yaw: Math.atan2(-nx, -nz) });
+}
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  for (const y of [9.5, 16.5]) { staging(sx, sz, y, 'z'); staging(sx, sz, y, 'x'); }
+}
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) { staging(sx, sz, 34.2, sx * sz > 0 ? 'z' : 'x'); }
+
+// ---------------------------------------------------------------- walk beams (workers balance on these)
+{
+  for (const y of [30, 36, 42]) for (let f = 0; f < 4; f++) {
+    const [pa, g] = faceFrame(f, y);
+    TWM.walk.push({ a: pa(-g + 0.6), b: pa(g - 0.6), y: y + 0.5 });
+  }
+  for (const y of [54, 60, 68, 76]) for (let f = 0; f < 4; f += 1) {
+    if (hsh(y, f, 2) < 0.35) continue;
+    const [pa, g] = faceFrame(f, LV2.reduce((p, c) => (Math.abs(c - y) < Math.abs(p - y) ? c : p), 0));
+    const yy = LV2.reduce((p, c) => (Math.abs(c - y) < Math.abs(p - y) ? c : p), 0);
+    TWM.walk.push({ a: faceFrame(f, yy)[0](-g + 0.5), b: faceFrame(f, yy)[0](g - 0.5), y: yy + 0.5 });
+  }
+}
+window.__tower = TW;
+
+
+// ---- 04_dyn_core.js
+// ================================================================ DYNAMIC CORE (everything is a pure function of t)
+const POOL = new DynPool(34000, matDyn);
+const POOL_GLOW = new DynPool(6000, new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false, receive: false, geo: BEVEL_GEO_SOFT });
+const POOL_CLOUD = new DynPool(2400, new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { cast: false, receive: true, geo: BEVEL_GEO_SOFT });
+scene.add(POOL.mesh, POOL_GLOW.mesh, POOL_CLOUD.mesh);
+
+const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4();
+const tw = (lx, ly, lz) => [TOWER.x + lx, GY + ly, TOWER.z + lz];   // tower-local -> world
+
+// axis-aligned or yawed box helper
+function boxAt(pool, x, y, z, sx, sy, sz, hex, yaw = 0, k = 1) {
+  rootMat(M1, x, y, z, yaw); M2.makeScale(sx, sy, sz); M1.multiply(M2); pool.push(M1, hex, k);
+}
+function glowAt(x, y, z, s, r, g, b, yaw = 0) {
+  rootMat(M1, x, y, z, yaw, 0, 0, s); POOL_GLOW.pushRGB(M1, r, g, b);
+}
+
+// ---------------------------------------------------------------- water (voxel columns, animated colour + bob)
+const WATER = { cells: [], mesh: null, edge: [] };
+function buildWater() {
+  for (let z = -88; z < 106; z++) for (let x = -128; x < 128; x++) {
+    const xc = x + 0.5, zc = z + 0.5;
+    if (islandS(xc, zc) >= 1) continue;
+    const rd = riverDist(xc, zc), hw = riverHW(xc, zc);
+    if (rd >= hw) continue;
+    if (!WG.has(x, -4, z) || WG.has(x, -3, z)) continue;
+    WATER.cells.push([x, z]);
+    let out = false;
+    for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (islandS(xc + dx, zc + dz) >= 1) out = true;
+    if (out) WATER.edge.push([x, z]);
+  }
+  const n = WATER.cells.length;
+  const mesh = new THREE.InstancedMesh(BEVEL_GEO_SOFT, new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.05 }), n);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true;
+  WATER.mesh = mesh; scene.add(mesh);
+}
+buildWater();
+// the boat's wake pushes the water, so the boat path is needed here
+const BOAT = { x0: 38, speed: 3.9 };
+function boatX(t) { return BOAT.x0 + BOAT.speed * t; }
+function updateWater(t) {
+  const m = WATER.mesh.instanceMatrix.array, c = WATER.mesh.instanceColor.array;
+  const bx = boatX(t), bz = riverCenterZ(bx);
+  const deep = [0.03, 0.17, 0.27], light = [0.10, 0.36, 0.46];
+  for (let i = 0; i < WATER.cells.length; i++) {
+    const [x, z] = WATER.cells[i];
+    const a = Math.sin(x * 0.35 + t * 1.6 + z * 0.21) * 0.5 + Math.sin(z * 0.5 - t * 1.25 + x * 0.1) * 0.5;
+    const b = vn2(x * 0.25 + t * 0.55, z * 0.25 - t * 0.35, 3);
+    let wake = 0;
+    const dx = x + 0.5 - bx, dz = z + 0.5 - bz;
+    if (dx < 4 && dx > -34) { const spread = 1.5 + Math.max(0, -dx) * 0.25; const q = Math.abs(dz) / spread; if (q < 1.2) wake = (1 - q / 1.2) * (dx > 0 ? (1 - dx / 4) : Math.exp(dx / 18)); }
+    const bob = a * 0.12 + wake * 0.12 * Math.sin(dx * 1.2 - t * 6);
+    const o = i * 16;
+    m[o] = 1; m[o + 1] = 0; m[o + 2] = 0; m[o + 3] = 0; m[o + 4] = 0; m[o + 5] = 1; m[o + 6] = 0; m[o + 7] = 0; m[o + 8] = 0; m[o + 9] = 0; m[o + 10] = 1; m[o + 11] = 0;
+    m[o + 12] = x + 0.5; m[o + 13] = -2.5 + bob; m[o + 14] = z + 0.5; m[o + 15] = 1;
+    const k = clamp(0.35 + a * 0.28 + b * 0.55, 0, 1);
+    let r = lerp(deep[0], light[0], k), g = lerp(deep[1], light[1], k), bl = lerp(deep[2], light[2], k);
+    // glints
+    const gl = Math.max(0, Math.sin(x * 1.7 + z * 2.3 + t * 3.1) * Math.sin(x * 0.9 - z * 1.3 - t * 2.3)) ** 6;
+    r += gl * 0.5; g += gl * 0.45; bl += gl * 0.4;
+    if (wake > 0.2) { const f = wake * 0.9; r = lerp(r, 0.85, f); g = lerp(g, 0.9, f); bl = lerp(bl, 0.92, f); }
+    c[i * 3] = r; c[i * 3 + 1] = g; c[i * 3 + 2] = bl;
+  }
+  WATER.mesh.instanceMatrix.needsUpdate = true; WATER.mesh.instanceColor.needsUpdate = true;
+}
+UPDATERS.push(updateWater);
+
+// ---------------------------------------------------------------- waterfalls over the island rim
+function drawWaterfalls(t) {
+  for (let e = 0; e < WATER.edge.length; e++) {
+    const [x, z] = WATER.edge[e];
+    for (let d = 0; d < 7; d++) {
+      const per = 2.6, off = ihash(e, d, 1, 5) * per;
+      const age = ((t + off + d * per / 7) % per + per) % per;
+      const u = age / per;
+      const fall = 0.5 * 13 * age * age;
+      // push outward from the island centre
+      const ox = x - 0, oz = z - ISL.cz; const ol = Math.hypot(ox / ISL.rx, oz / ISL.rz) || 1;
+      const out = age * 0.55;
+      const px = x + 0.5 + (ox / ISL.rx) / ol * out + (ihash(e, d, 2, 6) - 0.5) * 0.8;
+      const pz = z + 0.5 + (oz / ISL.rz) / ol * out + (ihash(e, d, 3, 6) - 0.5) * 0.8;
+      const py = -2.2 - fall;
+      if (py < -62) continue;
+      const s = (1.0 - 0.5 * u) * (1 - sstep(0.85, 1, u));
+      boxAt(POOL, px, py, pz, s * 0.85, s * 2.2, s * 0.85, mixHex(0xe6f4fa, 0xa8cde0, ihash(e, d, 4, 1)), 0, 1.12);
+    }
+  }
+  // mist where the falls dissolve
+  const seen = new Set();
+  for (let e = 0; e < WATER.edge.length; e += 3) {
+    const [x, z] = WATER.edge[e];
+    for (let k = 0; k < 3; k++) {
+      const per = 4, age = (((t + ihash(e, k, 9, 2) * per) % per) + per) % per, u = age / per;
+      const ox = x - 0, oz = z - ISL.cz; const ol = Math.hypot(ox / ISL.rx, oz / ISL.rz) || 1;
+      const px = x + 0.5 + (ox / ISL.rx) / ol * (6 + u * 6), pz = z + 0.5 + (oz / ISL.rz) / ol * (6 + u * 6);
+      const s = (0.9 + u * 2.6) * (1 - sstep(0.55, 1, u));
+      boxAt(POOL, px, -49 - u * 5, pz, s, s * 0.7, s, 0xe2ecf2, ihash(e, k, 5, 5) * 6, 1.0);
+    }
+  }
+}
+UPDATERS.push(drawWaterfalls);
+
+// ---------------------------------------------------------------- smoke / steam puffs
+const SMOKE = [];
+function addSmoke(o) { SMOKE.push(Object.assign({ rate: 2, life: 4, rise: 1.6, wind: [0.5, -0.25], s0: 0.7, s1: 2.6, c0: 0x6a6a6e, c1: 0xb8b4b0, jit: 0.4, glow: false, id: SMOKE.length }, o)); }
+function drawSmoke(t) {
+  for (const s of SMOKE) {
+    const kmin = Math.ceil((t - s.life) * s.rate), kmax = Math.floor(t * s.rate);
+    for (let k = kmin; k <= kmax; k++) {
+      const ts = k / s.rate, age = t - ts, u = age / s.life;
+      if (u < 0 || u > 1) continue;
+      const h1 = ihash(k, s.id, 1, 9) - 0.5, h2 = ihash(k, s.id, 2, 9) - 0.5, h3 = ihash(k, s.id, 3, 9);
+      const rise = s.rise * age * (1 - 0.25 * u);
+      let px = s.x + s.wind[0] * age + h1 * s.jit * (1 + age * 0.5);
+      let pz = s.z + s.wind[1] * age + h2 * s.jit * (1 + age * 0.5);
+      let py = s.y + rise;
+      if (s.follow) { const o = s.follow(ts); px += o[0]; pz += o[1]; py += o[2] || 0; }
+      const size = lerp(s.s0, s.s1, Math.sqrt(u)) * (1 - sstep(0.72, 1, u) * 0.95);
+      const col = mixHex(s.c0, s.c1, sstep(0, 0.8, u));
+      boxAt(POOL, px, py, pz, size, size * (0.8 + 0.3 * h3), size, col, h3 * 6, 1.1);
+    }
+  }
+}
+UPDATERS.push(drawSmoke);
+
+// ---------------------------------------------------------------- voxel clouds
+const CLOUDS = [];
+function makeCloud(cx, cy, cz, sz, vx, seed) {
+  const r = mulberry32(seed);
+  const boxes = [];
+  const n = 26 + Math.floor(r() * 16);
+  for (let i = 0, tries = 0; i < n && tries < 400; tries++) {
+    const u = (r() - 0.5) * 2, v = (r() - 0.5) * 2;
+    const d = Math.hypot(u, v * 1.5); if (d > 1) continue;
+    const h = (1 - d * d) * 11 * sz * (0.45 + r() * 0.7) + 2.5 * sz;
+    const w = (5 + r() * 5) * sz;
+    boxes.push([u * 17 * sz, h * 0.5, v * 8 * sz, w, h, w * (0.8 + r() * 0.5), clamp(h / (11 * sz), 0, 1)]);
+    i++;
+  }
+  CLOUDS.push({ cx, cy, cz, vx, boxes });
+}
+{
+  const r = mulberry32(2024);
+  const spots = [[-235, -86, 90, 1.2], [-140, -100, 170, 1.2], [20, -108, 200, 1.4], [175, -92, 130, 1.2], [260, -78, 30, 1.3], [-270, -64, -30, 1.2], [-70, -94, -100, 1.3], [120, -102, -130, 1.2],
+    [-300, 0, -150, 1.5], [-200, 40, -200, 1.4], [260, 20, -200, 1.5], [330, -30, 60, 1.3], [-320, -30, 80, 1.3], [-40, -118, 70, 1.5],
+    [-205, 6, 10, 1.1], [215, -6, 30, 1.2], [-232, -52, 110, 1.2], [250, -56, 100, 1.2], [-180, 70, -80, 1.1], [190, 62, -60, 1.2]];
+  spots.forEach((s, i) => makeCloud(s[0], s[1], s[2], s[3], 0.8 + r() * 1.1, 500 + i * 13));
+}
+function drawClouds(t) {
+  for (const c of CLOUDS) {
+    for (const b of c.boxes) {
+      const x = c.cx + c.vx * t + b[0], y = c.cy + b[1], z = c.cz + b[2];
+      rootMat(M1, x, y, z, 0); M2.makeScale(b[3], b[4], b[5]); M1.multiply(M2);
+      POOL_CLOUD.push(M1, mixHex(0xc9bfd0, 0xfff6ea, Math.pow(b[6], 0.7)), 1.12);
+    }
+  }
+}
+UPDATERS.push(drawClouds);
+
+// ---------------------------------------------------------------- pool housekeeping (must be first/last in UPDATERS order)
+function beginPools() { POOL.begin(); POOL_GLOW.begin(); POOL_CLOUD.begin(); }
+function endPools() { POOL.end(); POOL_GLOW.end(); POOL_CLOUD.end(); }
+UPDATERS.unshift(beginPools);
+
+
+// ---- 05_rigs.js
+// ================================================================ RIGS (tiny voxel people, horses, carts, boat, birds, cranes)
+const SKIN = [0xe8b894, 0xd9a37c, 0xf0c8a4, 0xc68e68, 0xe2b08a];
+const COAT_M = [0x2b2b33, 0x3a3a44, 0x4a3a2e, 0x2f3b4a, 0x50443a, 0x1f2328, 0x5a4b3a];
+const PANTS_M = [0x2a2a30, 0x3c3a36, 0x4a4238, 0x33363e];
+const DRESS = [0x8c3a4a, 0x3a5f8c, 0xd6c07a, 0x4f7a4a, 0xb35a3c, 0xe0b0b8, 0x7a5a8c, 0xcfd6d8, 0xa04a6a, 0x5a8a8a];
+const WORK = [0x5b6f8a, 0x7a6a52, 0x8a8a7a, 0x6a5a4a, 0x4b5d6e, 0x8a5a3a];
+const PARASOL = [0xe8d4d8, 0xcfe0e6, 0xf0e2b0, 0xd8b0b8, 0xb8d0b4, 0xf4f0e8, 0xc8b8d8];
+const PEOPLE = [];
+let _pid = 0;
+function mkPerson(kind, o = {}) {
+  const r = rnd;
+  const P = Object.assign({ id: _pid++, kind, mode: 'stand', x: 0, y: GY, z: 0, yaw: 0, s: 1, ph: r() * 20, gp: 0, gs: 0, T: 0.6, ph0: r() * 2, look: false, point: false, hat: 'none' }, o);
+  P.skin = pick(SKIN);
+  if (kind === 'man') { P.coat = pick(COAT_M); P.pants = pick(PANTS_M); P.hat = r() > 0.28 ? 'top' : (r() > 0.4 ? 'bowler' : 'cap'); P.hatCol = pick([0x16161a, 0x1f1f24, 0x2c2622, 0x3a322c]); P.s = o.s || (0.97 + r() * 0.12); }
+  else if (kind === 'woman') { P.coat = pick(DRESS); P.pants = P.coat; P.hat = 'bonnet'; P.hatCol = pick(DRESS); P.parasol = o.parasol !== undefined ? o.parasol : r() > 0.35; P.pCol = pick(PARASOL); P.s = o.s || (0.93 + r() * 0.08); }
+  else if (kind === 'child') { P.coat = pick([0x6a8cb0, 0xb06a6a, 0xc0b070, 0x70a070]); P.pants = pick(PANTS_M); P.hat = r() > 0.5 ? 'cap' : 'none'; P.hatCol = 0x3a3a44; P.s = o.s || 0.68; }
+  else { P.coat = pick(WORK); P.pants = pick([0x4a4036, 0x3d3a40, 0x56483a]); P.hat = r() > 0.35 ? 'cap' : 'none'; P.hatCol = pick([0x3a332c, 0x2e2e34, 0x5a4a3a]); P.s = o.s || (0.98 + r() * 0.1); }
+  P.hair = pick([0x2a1f18, 0x4a3524, 0x7a5a38, 0x9a9a9a, 0x1a1a1a]);
+  PEOPLE.push(P);
+  return P;
+}
+const MA = new THREE.Matrix4(), MB = new THREE.Matrix4(), MT = new THREE.Matrix4(), MH = new THREE.Matrix4(), MF = new THREE.Matrix4();
+function drawPerson(P, t) {
+  const k = P.s;
+  let legSw = 0, armLp = 0, armRp = 0, armLr = 0, armRr = 0, lean = 0, bob = 0, headP = 0, headY = 0, sway = 0, tool = 0, sit = false;
+  const ph = P.ph;
+  switch (P.mode) {
+    case 'stand':
+      sway = Math.sin(t * 1.2 + ph) * 0.025; headY = Math.sin(t * 0.6 + ph * 3) * 0.45; headP = P.look ? -0.5 + Math.sin(t * 0.5 + ph) * 0.12 : 0;
+      if (P.point) { armRp = -2.45 + 0.12 * Math.sin(t * 0.9 + ph); armRr = -0.2; headP = -0.55; } else { armLp = Math.sin(t * 1.1 + ph) * 0.06; armRp = -Math.sin(t * 1.1 + ph) * 0.06; }
+      if (P.wave) { armRp = -2.9 + Math.sin(t * 6 + ph) * 0.35; }
+      break;
+    case 'walk':
+      legSw = Math.sin(P.gp) * 0.75 * P.gs; armLp = -legSw * 0.9; armRp = legSw * 0.9; bob = Math.abs(Math.sin(P.gp)) * 0.06 * k * P.gs; headY = Math.sin(t * 0.7 + ph) * 0.25; sway = Math.sin(P.gp) * 0.04 * P.gs;
+      if (P.look) headP = -0.35;
+      break;
+    case 'carry':
+      legSw = Math.sin(P.gp) * 0.55 * P.gs; armLp = -1.05; armRp = -1.05; bob = Math.abs(Math.sin(P.gp)) * 0.05 * k * P.gs; lean = -0.05;
+      break;
+    case 'hammer': {
+      const p = frac((t - P.ph0) / P.T); let a;
+      if (p < 0.55) a = lerp(-1.25, -2.8, easeInOut(p / 0.55)); else if (p < 0.72) a = lerp(-2.8, -1.38, Math.pow((p - 0.55) / 0.17, 1.4)); else a = lerp(-1.38, -1.25, (p - 0.72) / 0.28);
+      armRp = a; armLp = -0.55; lean = 0.1 + (p > 0.55 && p < 0.74 ? 0.12 * Math.min(1, (p - 0.55) / 0.17) : 0); headP = 0.25; tool = 1; legSw = 0.12;
+      break;
+    }
+    case 'hold': armRp = -1.3 + Math.sin(t * 38 + ph) * 0.03; armLp = -1.2; lean = 0.28; headP = 0.35; legSw = -0.1; break;
+    case 'heat':
+      lean = 0.5 + 0.1 * Math.sin(t * 2.2 + ph); armRp = -1.0 + Math.sin(t * 2.9 + ph) * 0.3; armLp = -0.75; tool = 2; headP = 0.3; legSw = 0.2;
+      break;
+    case 'shovel': {
+      const p = frac(t / 1.7 + ph);
+      lean = 0.15 + 0.45 * Math.sin(p * TAU) * 0.5 + 0.2; armRp = -0.9 + 0.5 * Math.sin(p * TAU); armLp = -0.8 + 0.5 * Math.sin(p * TAU); tool = 4; legSw = 0.15; headP = 0.3;
+      break;
+    }
+    case 'sit': sit = true; legSw = -1.45; armLp = -0.9; armRp = -0.9; headY = Math.sin(t * 0.5 + ph) * 0.3; bob = -0.62 * k; break;
+    case 'push': legSw = Math.sin(P.gp) * 0.55 * P.gs; armLp = -0.9; armRp = -0.9; lean = 0.22; bob = Math.abs(Math.sin(P.gp)) * 0.04 * k * P.gs; break;
+  }
+  rootMat(MA, P.x, P.y + bob, P.z, P.yaw);
+  const hipY = 0.78 * k;
+  if (P.kind === 'woman') {
+    partMat(MB, MA, 0, 0, 0, 0, 0, sway * 0.5, 0, 0.42 * k, 0, 0.74 * k, 0.84 * k, 0.6 * k); POOL.push(MB, P.coat, 0.92);
+    partMat(MB, MA, 0, 0, 0, 0, 0, 0, 0, 0.04 * k, 0, 0.8 * k, 0.1 * k, 0.66 * k); POOL.push(MB, mulHex(P.coat, 0.8));
+  } else {
+    for (const sg of [-1, 1]) { partMat(MB, MA, sg * 0.15 * k, hipY, 0, sg * legSw, 0, 0, 0, -0.39 * k, 0, 0.26 * k, 0.78 * k, 0.3 * k); POOL.push(MB, P.pants); }
+  }
+  partMat(MT, MA, 0, hipY, 0, lean, 0, sway, 0, 0, 0, 1, 1, 1);
+  partMat(MB, MT, 0, 0, 0, 0, 0, 0, 0, 0.36 * k, 0, 0.62 * k, 0.72 * k, 0.36 * k); POOL.push(MB, P.coat);
+  if (P.kind === 'worker' && P.apron) { partMat(MB, MT, 0, 0, 0.19 * k, 0, 0, 0, 0, 0.28 * k, 0, 0.5 * k, 0.5 * k, 0.04 * k); POOL.push(MB, 0x4a3a2c); }
+  if (P.kind === 'man') { partMat(MB, MT, 0, 0, 0.19 * k, 0, 0, 0, 0, 0.5 * k, 0, 0.14 * k, 0.5 * k, 0.03 * k); POOL.push(MB, 0xe8e2d4); }
+  // head + hat
+  partMat(MH, MT, 0, 0.72 * k, 0, headP, headY, 0, 0, 0, 0, 1, 1, 1);
+  partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.2 * k, 0, 0.4 * k, 0.4 * k, 0.4 * k); POOL.push(MB, P.skin);
+  switch (P.hat) {
+    case 'top':
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.4 * k, 0, 0.62 * k, 0.07 * k, 0.62 * k); POOL.push(MB, P.hatCol);
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.66 * k, 0, 0.4 * k, 0.5 * k, 0.4 * k); POOL.push(MB, P.hatCol);
+      break;
+    case 'bowler':
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.4 * k, 0, 0.54 * k, 0.06 * k, 0.54 * k); POOL.push(MB, P.hatCol);
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.52 * k, 0, 0.42 * k, 0.24 * k, 0.42 * k); POOL.push(MB, P.hatCol);
+      break;
+    case 'cap':
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.44 * k, 0.03 * k, 0.44 * k, 0.14 * k, 0.5 * k); POOL.push(MB, P.hatCol);
+      break;
+    case 'bonnet':
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.44 * k, -0.02 * k, 0.52 * k, 0.14 * k, 0.5 * k); POOL.push(MB, P.hatCol);
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.4 * k, -0.2 * k, 0.44 * k, 0.4 * k, 0.12 * k); POOL.push(MB, P.hair);
+      break;
+    default:
+      partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.4 * k, -0.02 * k, 0.42 * k, 0.1 * k, 0.44 * k); POOL.push(MB, P.hair);
+  }
+  // arms
+  const sleeve = P.coat;
+  partMat(MF, MT, -0.39 * k, 0.64 * k, 0, armLp, 0, armLr, 0, 0, 0, 1, 1, 1);
+  partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.3 * k, 0, 0.18 * k, 0.62 * k, 0.2 * k); POOL.push(MB, sleeve);
+  partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.64 * k, 0, 0.17 * k, 0.14 * k, 0.17 * k); POOL.push(MB, P.skin);
+  if (tool === 2) { partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -1.05 * k, 0, 0.05 * k, 0.8 * k, 0.05 * k); POOL.push(MB, 0x3a3a3c); }
+  partMat(MF, MT, 0.39 * k, 0.64 * k, 0, armRp, 0, armRr, 0, 0, 0, 1, 1, 1);
+  partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.3 * k, 0, 0.18 * k, 0.62 * k, 0.2 * k); POOL.push(MB, sleeve);
+  partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.64 * k, 0, 0.17 * k, 0.14 * k, 0.17 * k); POOL.push(MB, P.skin);
+  if (tool === 1) {
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.98 * k, 0, 0.08 * k, 0.6 * k, 0.08 * k); POOL.push(MB, 0x7a5a38);
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -1.32 * k, 0, 0.34 * k, 0.2 * k, 0.2 * k); POOL.push(MB, 0x4e4e54, 1.1);
+  } else if (tool === 4) {
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.98 * k, 0, 0.07 * k, 0.8 * k, 0.07 * k); POOL.push(MB, 0x7a5a38);
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -1.45 * k, 0.04 * k, 0.28 * k, 0.3 * k, 0.05 * k); POOL.push(MB, 0x6e6e74);
+  }
+  if (P.parasol) {
+    const tilt = 0.18;
+    partMat(MF, MT, 0.42 * k, 0.45 * k, 0.12 * k, 0, 0, -tilt, 0, 0, 0, 1, 1, 1);
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, 0.55 * k, 0, 0.045 * k, 1.5 * k, 0.045 * k); POOL.push(MB, 0x4a3a2c);
+    partMat(MB, MF, 0, 1.28 * k, 0, 0, 0, 0, 0, 0.0, 0, 1.9 * k, 0.15 * k, 1.9 * k); POOL.push(MB, P.pCol, 1.1);
+    partMat(MB, MF, 0, 1.4 * k, 0, 0, 0, 0, 0, 0.0, 0, 1.15 * k, 0.14 * k, 1.15 * k); POOL.push(MB, mulHex(P.pCol, 1.05), 1.1);
+  }
+}
+
+// ---------------------------------------------------------------- horse
+function drawHorse(x, y, z, yaw, phase, col, idle = false, hd = 0) {
+  const amp = idle ? 0.0 : 0.55;
+  const bob = idle ? 0 : Math.abs(Math.sin(phase)) * 0.05;
+  rootMat(MA, x, y + bob, z, yaw);
+  const body = col, dark = mulHex(col, 0.55), light = mulHex(col, 1.12);
+  partMat(MB, MA, 0, 1.45, 0, 0, 0, 0, 0, 0, 0, 0.84, 0.88, 2.35); POOL.push(MB, body);
+  partMat(MB, MA, 0, 1.5, 0.95, 0, 0, 0, 0, 0, 0, 0.86, 0.95, 0.62); POOL.push(MB, light);
+  partMat(MB, MA, 0, 1.46, -0.9, 0, 0, 0, 0, 0, 0, 0.88, 0.94, 0.62); POOL.push(MB, body);
+  const headBob = idle ? Math.sin(phase * 0.5 + hd) * 0.25 : Math.sin(phase * 2) * 0.05;
+  partMat(MF, MA, 0, 1.78, 1.2, 0.62 + headBob * 0.3, 0, 0, 0, 0, 0, 1, 1, 1);
+  partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, 0.47, 0, 0.38, 1.0, 0.44); POOL.push(MB, light);
+  partMat(MB, MF, 0, 0.5, -0.24, 0, 0, 0, 0, 0, 0, 0.12, 0.95, 0.12); POOL.push(MB, dark);
+  partMat(MH, MF, 0, 0.98, 0.05, 0.85 + headBob * 0.5, 0, 0, 0, 0, 0, 1, 1, 1);
+  partMat(MB, MH, 0, 0, 0, 0, 0, 0, 0, 0.3, 0, 0.34, 0.7, 0.38); POOL.push(MB, body);
+  partMat(MB, MH, 0, 0.62, 0.05, 0, 0, 0, 0, 0, 0.06, 0.3, 0.2, 0.32); POOL.push(MB, dark);
+  for (const [sx, sz, off] of [[-1, 1, 0], [1, 1, Math.PI], [-1, -1, Math.PI], [1, -1, 0]]) {
+    const sw = Math.sin(phase + off) * amp;
+    partMat(MF, MA, sx * 0.27, 1.05, sz * 0.88, sw, 0, 0, 0, 0, 0, 1, 1, 1);
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.5, 0, 0.23, 1.02, 0.25); POOL.push(MB, body);
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -1.02, 0.02, 0.26, 0.12, 0.3); POOL.push(MB, 0x2a2420);
+  }
+  partMat(MF, MA, 0, 1.75, -1.16, 0.25 + Math.sin(phase * 0.8 + hd) * 0.25, 0, 0, 0, 0, 0, 1, 1, 1);
+  partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, -0.45, 0, 0.15, 0.95, 0.15); POOL.push(MB, dark);
+}
+function drawWheel(parent, lx, ly, lz, ang, R, col = 0x6a4a2e) {
+  partMat(MF, parent, lx, ly, lz, ang, 0, 0, 0, 0, 0, 1, 1, 1);
+  for (let i = 0; i < 3; i++) { partMat(MB, MF, 0, 0, 0, i * PI / 3, 0, 0, 0, 0, 0, 0.11, R * 2, 0.15); POOL.push(MB, col); }
+  partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2, 0.28, 0.28); POOL.push(MB, 0x2c2a2a);
+  for (let i = 0; i < 8; i++) { const a = i * PI / 4 + PI / 8; partMat(MB, MF, 0, Math.cos(a) * R * 0.98, Math.sin(a) * R * 0.98, -a + PI / 2, 0, 0, 0, 0, 0, 0.13, 0.12, R * 0.82); POOL.push(MB, 0x2e2a28); }
+}
+function drawCart(x, y, z, yaw, wheelAng, loaded = true) {
+  rootMat(MA, x, y, z, yaw);
+  partMat(MB, MA, 0, 1.0, 0, 0, 0, 0, 0, 0, 0, 1.9, 0.16, 3.6); POOL.push(MB, 0x8a6a42);
+  for (const sx of [-1, 1]) { partMat(MB, MA, sx * 0.93, 1.25, 0, 0, 0, 0, 0, 0, 0, 0.12, 0.4, 3.6); POOL.push(MB, 0x7a5a38); }
+  partMat(MB, MA, 0, 1.25, -1.74, 0, 0, 0, 0, 0, 0, 1.9, 0.4, 0.12); POOL.push(MB, 0x7a5a38);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) drawWheel(MA, sx * 1.04, 0.66, sz * 1.15, wheelAng, 0.66);
+  for (const sx of [-1, 1]) { partMat(MB, MA, sx * 0.55, 0.95, 3.0, 0.04, 0, 0, 0, 0, 0, 0.1, 0.1, 3.3); POOL.push(MB, 0x5a4028); }
+  if (loaded) {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+      partMat(MB, MA, -0.55 + i * 0.37, 1.32 + j * 0.34, -0.1, 0, 0, 0, 0, 0, 0, 0.3, 0.3, 3.5); POOL.push(MB, (i + j) & 1 ? 0xb04a26 : 0x8a3b24);
+    }
+  }
+}
+function drawCarriage(x, y, z, yaw, wheelAng, phase) {
+  rootMat(MA, x, y, z, yaw);
+  partMat(MB, MA, 0, 1.45, -0.2, 0, 0, 0, 0, 0, 0, 1.9, 1.0, 2.6); POOL.push(MB, 0x1f2b26);
+  partMat(MB, MA, 0, 2.2, -0.2, 0, 0, 0, 0, 0, 0, 1.8, 0.55, 2.4); POOL.push(MB, 0xc9b27a);
+  for (const sx of [-1, 1]) { partMat(MB, MA, sx * 0.93, 2.22, -0.2, 0, 0, 0, 0, 0, 0, 0.06, 0.34, 1.2); POOL.push(MB, 0x3a4a5a); }
+  partMat(MB, MA, 0, 2.62, -0.2, 0, 0, 0, 0, 0, 0, 2.1, 0.14, 2.7); POOL.push(MB, 0x1a1c1e);
+  partMat(MB, MA, 0, 1.9, 1.5, 0, 0, 0, 0, 0, 0, 1.3, 0.3, 0.9); POOL.push(MB, 0x6a2a24);
+  partMat(MB, MA, 0, 1.05, -0.3, 0, 0, 0, 0, 0, 0, 1.4, 0.2, 3.0); POOL.push(MB, 0x2a2a2c);
+  for (const sx of [-1, 1]) for (const [sz, R] of [[1.2, 0.7], [-1.35, 0.8]]) drawWheel(MA, sx * 1.1, R, sz, wheelAng * (0.66 / R), R, 0x7a2a22);
+  for (const sx of [-1, 1]) { partMat(MB, MA, sx * 0.62, 1.0, 3.7, 0.0, 0, 0, 0, 0, 0, 0.1, 0.1, 4.5); POOL.push(MB, 0x2a2a2c); }
+}
+// ---------------------------------------------------------------- pigeons
+const BIRDS = [];
+{
+  const r = mulberry32(555);
+  for (let i = 0; i < 20; i++) BIRDS.push({ r: 15 + r() * 30, h: 10 + r() * 86, w: (0.22 + r() * 0.3) * (r() > 0.3 ? 1 : -1), a0: r() * TAU, hv: r() * 6, hamp: 1 + r() * 3, col: [0x9aa0aa, 0xb8bcc4, 0xe8e8e8, 0x6e727a, 0xa89a92][Math.floor(r() * 5)], fq: 3 + r() * 1.2, ph: r() * 6 });
+}
+function drawBirds(t) {
+  for (const b of BIRDS) {
+    const a = b.a0 + b.w * t;
+    const x = TOWER.x + Math.cos(a) * b.r, z = TOWER.z + Math.sin(a) * b.r;
+    const y = GY + b.h + b.hamp * Math.sin(a * 1.7 + b.hv) + 1.2 * Math.sin(t * 0.8 + b.ph);
+    const sgn = Math.sign(b.w);
+    const vx = -Math.sin(a) * sgn, vz = Math.cos(a) * sgn;
+    const yaw = Math.atan2(vx, vz);
+    rootMat(MA, x, y, z, yaw, 0.04 * Math.sin(t * 1.3 + b.ph), 0.32 * sgn * -1);
+    partMat(MB, MA, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.46, 0.3, 0.95); POOL.push(MB, b.col);
+    partMat(MB, MA, 0, 0.1, 0.55, 0, 0, 0, 0, 0, 0, 0.26, 0.26, 0.28); POOL.push(MB, mulHex(b.col, 0.85));
+    partMat(MB, MA, 0, 0.02, -0.62, 0.05, 0, 0, 0, 0, 0, 0.3, 0.06, 0.5); POOL.push(MB, mulHex(b.col, 0.75));
+    const fl = Math.sin(TAU * b.fq * t + b.ph) * 0.85;
+    for (const sg of [-1, 1]) {
+      partMat(MF, MA, sg * 0.2, 0.06, 0.05, 0, 0, sg * fl, 0, 0, 0, 1, 1, 1);
+      partMat(MB, MF, 0, 0, 0, 0, 0, 0, sg * 0.5, 0, 0, 1.0, 0.07, 0.5); POOL.push(MB, mulHex(b.col, 0.88));
+    }
+  }
+}
+UPDATERS.push(drawBirds);
+
+// ---------------------------------------------------------------- cranes
+const CRANES = [];
+function mkCrane(o) { CRANES.push(Object.assign({ s: 1, mast: 6, jib: 9, T: 14, off: 0, gl: 5, phiP: 0, phiL: 2.2, hLow: 1, hHigh: 30, hPlace: 25, id: CRANES.length, tint: 0xc0502a }, o)); }
+function craneTipHook(C, phi) { const px = C.x, pz = C.z, d = C.jib * C.s; return [px + Math.sin(phi) * d, pz + Math.cos(phi) * d]; }
+function drawCrane(C, t) {
+  const p = frac((t + C.off) / C.T), s = C.s;
+  let phi, h, mode; // mode 0 carrying pickup, 1 placed, 2 none
+  const e = easeInOut;
+  let showAtPickup = false, showCarried = false, showPlaced = false, scale = 1;
+  if (p < 0.38) { phi = C.phiP; h = lerp(C.hLow, C.hHigh, e(p / 0.38)); showCarried = true; }
+  else if (p < 0.58) { phi = lerp(C.phiP, C.phiL, e((p - 0.38) / 0.2)); h = C.hHigh; showCarried = true; }
+  else if (p < 0.76) { phi = C.phiL; h = lerp(C.hHigh, C.hPlace, e((p - 0.58) / 0.18)); showCarried = true; }
+  else if (p < 0.8) { phi = C.phiL; h = C.hPlace; showPlaced = true; }
+  else if (p < 0.9) { phi = lerp(C.phiL, C.phiP, e((p - 0.8) / 0.1)); h = lerp(C.hPlace, C.hHigh, e(Math.min(1, (p - 0.8) / 0.05))); showPlaced = true; }
+  else { phi = C.phiP; h = lerp(C.hHigh, C.hLow, e((p - 0.9) / 0.1)); showPlaced = p < 0.97; showAtPickup = p > 0.88; scale = p > 0.97 ? 1 : 1; }
+  const dirx = Math.sin(phi), dirz = Math.cos(phi);
+  const pivotY = C.y + C.mast * s;
+  const d = C.jib * s;
+  const tipx = C.x + dirx * d, tipz = C.z + dirz * d, tipY = pivotY + 0.45 * s;
+  const dark = 0x3e3733, mid = 0x5a4b42;
+  // base + mast
+  boxAt(POOL, C.x, C.y + 0.2 * s, C.z, 2.2 * s, 0.4 * s, 2.2 * s, dark);
+  const nR = Math.max(2, Math.floor(C.mast / 1.3));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) boxAt(POOL, C.x + sx * 0.55 * s, C.y + C.mast * s * 0.5, C.z + sz * 0.55 * s, 0.2 * s, C.mast * s, 0.2 * s, mid);
+  for (let i = 1; i <= nR; i++) {
+    const yy = C.y + (i / (nR + 0.5)) * C.mast * s;
+    for (const sg of [-1, 1]) { boxAt(POOL, C.x, yy, C.z + sg * 0.55 * s, 1.1 * s, 0.1 * s, 0.1 * s, mid); boxAt(POOL, C.x + sg * 0.55 * s, yy, C.z, 0.1 * s, 0.1 * s, 1.1 * s, mid); }
+  }
+  // cab + counterweight
+  rootMat(MA, C.x, pivotY, C.z, phi);
+  partMat(MB, MA, 0, 0.25 * s, -1.0 * s, 0, 0, 0, 0, 0, 0, 1.0 * s, 0.9 * s, 1.1 * s); POOL.push(MB, 0x6a2e26);
+  partMat(MB, MA, 0, 0.1 * s, -2.1 * s, 0, 0, 0, 0, 0, 0, 1.1 * s, 0.9 * s, 1.0 * s); POOL.push(MB, 0x7a7872);
+  partMat(MB, MA, 0, 0.3 * s, -0.5 * s, 0, 0, 0, 0, 0, 0, 0.25 * s, 0.25 * s, 3.0 * s); POOL.push(MB, mid);
+  // jib: two chords + struts
+  partMat(MB, MA, 0, 0.55 * s, d * 0.5, 0, 0, 0, 0, 0, 0, 0.16 * s, 0.14 * s, d); POOL.push(MB, mid);
+  partMat(MB, MA, 0, 0.0, d * 0.5, 0, 0, 0, 0, 0, 0, 0.16 * s, 0.14 * s, d); POOL.push(MB, mid);
+  const ns = Math.max(3, Math.floor(d / (1.5 * s)));
+  for (let i = 0; i < ns; i++) {
+    const z0 = (i / ns) * d, z1 = ((i + 1) / ns) * d, zc = (z0 + z1) / 2;
+    partMat(MB, MA, 0, 0.275 * s, zc, (i & 1 ? 1 : -1) * Math.atan2(0.55 * s, z1 - z0), 0, 0, 0, 0, 0, 0.09 * s, 0.1 * s, Math.hypot(0.55 * s, z1 - z0)); POOL.push(MB, dark);
+  }
+  partMat(MB, MA, 0, 0.275 * s, d, 0, 0, 0, 0, 0, 0, 0.3 * s, 0.7 * s, 0.14 * s); POOL.push(MB, dark);
+  // chain + hook + girder
+  const sway = Math.sin(t * 1.9 + C.id) * 0.1 * s * (1 + (p > 0.38 && p < 0.58 ? 2 : 0));
+  const hx = tipx + dirz * sway, hz = tipz - dirx * sway;
+  const chainLen = Math.max(0.1, tipY - h);
+  boxAt(POOL, tipx, tipY - chainLen / 2, tipz, 0.11 * s + 0.03, chainLen, 0.11 * s + 0.03, 0x2a2a2c);
+  boxAt(POOL, tipx, h, tipz, 0.4 * s, 0.35 * s, 0.3 * s, 0x2a2a2c);
+  const gl = C.gl;
+  const girderAt = (gx, gy, gz, yaw, sc) => {
+    const col = C.tint;
+    boxAt(POOL, gx, gy + 0.22 * sc, gz, 0.8 * sc, 0.12 * sc, gl * sc, col, yaw);
+    boxAt(POOL, gx, gy, gz, 0.14 * sc, 0.55 * sc, gl * sc, mulHex(col, 0.88), yaw);
+    boxAt(POOL, gx, gy - 0.22 * sc, gz, 0.8 * sc, 0.12 * sc, gl * sc, col, yaw);
+  };
+  if (showCarried) {
+    const gy = h - 1.1;
+    for (const sg of [-0.28, 0.28]) { boxAt(POOL, tipx + dirx * sg * gl, h - 0.55, tipz + dirz * sg * gl, 0.06, 1.0, 0.06, 0x2a2a2c); }
+    girderAt(tipx, gy, tipz, phi, 1);
+  } else if (showPlaced) {
+    const [px2, pz2] = craneTipHook(C, C.phiL);
+    girderAt(px2, C.hPlace - 1.1, pz2, C.phiL, 1);
+  }
+  if (showAtPickup && !showCarried) {
+    const [px1, pz1] = craneTipHook(C, C.phiP);
+    const sc = sstep(0.88, 0.92, p);
+    girderAt(px1, C.hLow - 1.1 + 0.0, pz1, C.phiP, sc);
+  }
+}
+function drawCranes(t) { for (const C of CRANES) drawCrane(C, t); }
+UPDATERS.push(drawCranes);
+
+
+// ---- 06_life.js
+// ================================================================ LIFE: crews, crowds, carts, boat, sparks, steam
+_rng = mulberry32(777);
+const PLANKS = [], BARROWS = [];
+const loc = (x, z, yaw, lx, lz) => [x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+const TEAMS = [];          // riveting teams (spark emitters)
+const FORGES = [];         // glowing coal baskets
+function bridgeY(x, z) {
+  if (x > BR.x0 + 0.5 && x < BR.x1 - 0.5 && z > BR.z0 - 0.5 && z < BR.z1 + 1.5) { const u = Math.min(x - BR.x0, BR.x1 - x); return 2.02 + clamp(u / 1.4, 0, 3); }
+  return GY;
+}
+
+// ---------------------------------------------------------------- tower crews
+function mkTeam(wx, wy, wz, yaw, rivX, rivY, rivZ, pushX, pushZ, o = {}) {
+  // riveter at (wx,wy,wz) facing yaw ; holder next to him ; spark point (rivX,rivY,rivZ)
+  const T = 0.5 + rnd() * 0.18, ph0 = rnd() * 3;
+  const rv = mkPerson('worker', { x: wx, y: wy, z: wz, yaw, mode: 'hammer', T, ph0, apron: true });
+  const right = [Math.cos(yaw), -Math.sin(yaw)];
+  const ho = mkPerson('worker', { x: wx + right[0] * -1.1 * (o.hs || 1), y: wy, z: wz + right[1] * -1.1 * (o.hs || 1), yaw, mode: 'hold' });
+  TEAMS.push({ x: rivX, y: rivY, z: rivZ, dx: pushX, dz: pushZ, T, ph0 });
+  if (o.heater) {
+    const [hx, hz] = o.heater;
+    mkPerson('worker', { x: hx, y: wy, z: hz, yaw: o.heaterYaw || 0, mode: 'heat', apron: true });
+    FORGES.push({ x: hx + Math.sin(o.heaterYaw || 0) * 0.95, y: wy + 0.35, z: hz + Math.cos(o.heaterYaw || 0) * 0.95 });
+  }
+}
+// hung staging on the legs
+for (const st of TWM.stage) {
+  const c = tw(st.x, st.y, st.z);
+  const nx = st.nx, nz = st.nz, ax = st.ax, az = st.az;
+  const yaw = st.yaw;
+  const pos = (u, v) => [c[0] + ax * u + nx * v, c[2] + az * u + nz * v];
+  const [rx, rz] = pos(-st.len * 0.22, -st.dep * 0.5 + 0.55);
+  const spot = [c[0] + ax * (-st.len * 0.22 + 0.5) - nx * (st.dep / 2 + 0.05), c[1] + 1.15, c[2] + az * (-st.len * 0.22 + 0.5) - nz * (st.dep / 2 + 0.05)];
+  const [hx, hz] = pos(st.len * 0.38, -0.2);
+  mkTeam(rx, c[1], rz, yaw, spot[0], spot[1], spot[2], nx, nz, { heater: [hx, hz], heaterYaw: Math.atan2(ax, az) });
+}
+// first platform: crews at the pylon bases
+{
+  const d = TWM.decks.P1; const y = GY + d.y;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    // facing the pylon along x
+    let c = tw(sx * 7.7, 0, sz * 11.8);
+    mkTeam(c[0], y, c[2], sx > 0 ? PI / 2 : -PI / 2, c[0] + sx * 1.0, y + 1.2, c[2] - sz * 0.6, -sx * 0.4, 0, { hs: sz, heater: tw(sx * 3.4, 0, sz * 12.6).filter((v, i) => i !== 1), heaterYaw: sz > 0 ? PI : 0 });
+    // facing the pylon along z
+    c = tw(sx * 11.8, 0, sz * 7.7);
+    mkTeam(c[0], y, c[2], sz > 0 ? 0 : PI, c[0] - sx * 0.6, y + 1.2, c[2] + sz * 1.0, 0, -sz * 0.4, { hs: sx });
+  }
+}
+// second platform west half
+for (const sz of [-1, 1]) {
+  const y = GY + TWM.decks.P2.y;
+  const c = tw(-3.9, 0, sz * 6.3);
+  mkTeam(c[0], y, c[2], -PI / 2, c[0] - 1.0, y + 1.2, c[2] - sz * 0.5, 0.4, 0, { hs: sz });
+  const c2 = tw(-6.6, 0, sz * 3.4); mkPerson('worker', { x: c2[0], y, z: c2[2], yaw: PI / 2, mode: 'stand', look: true });
+}
+// scaffold platforms
+for (const sc of TWM.scaff) {
+  const sx = Math.sign(sc.x), sz = Math.sign(sc.z);
+  const c = tw(sc.x, sc.y, sc.z);
+  const yaw = Math.atan2(sx, sz);
+  const fwd = [Math.sin(yaw), Math.cos(yaw)];
+  const rt = [Math.cos(yaw), -Math.sin(yaw)];
+  mkTeam(c[0] - fwd[0] * 0.5 + rt[0] * 0.5, c[1], c[2] - fwd[1] * 0.5 + rt[1] * 0.5, yaw, c[0] + fwd[0] * 0.5 + rt[0] * 0.5, c[1] + 1.2, c[2] + fwd[1] * 0.5 + rt[1] * 0.5, -fwd[0], -fwd[1], { hs: 0.9 });
+}
+// workers balancing along beams
+for (const wb of TWM.walk) {
+  const a = tw(wb.a[0], 0, wb.a[2]), b = tw(wb.b[0], 0, wb.b[2]);
+  const n = 1;
+  for (let i = 0; i < n; i++) addWalker('worker', [[a[0], a[2]], [b[0], b[2]]], { y: GY + wb.y, speed: 0.7 + rnd() * 0.4, look: true });
+}
+
+// ---------------------------------------------------------------- walkers (sinusoidal ping-pong along a polyline)
+function trimPts(pts, lane) { // keep only the part of a straight path whose (lane-offset) points lie on the island
+  const [a, b] = pts; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; const nx = dz / L, nz = -dx / L;
+  const at = (u) => [a[0] + dx * u + nx * lane, a[1] + dz * u + nz * lane];
+  const ok = (u) => { const p = at(u); return islandS(p[0], p[1]) < 0.9; };
+  let lo = 0.5, hi = 0.5; if (!ok(0.5)) return [[a[0] + dx * 0.5, a[1] + dz * 0.5], [a[0] + dx * 0.5 + 0.01, a[1] + dz * 0.5]];
+  while (lo > 0 && ok(lo - 0.01)) lo -= 0.01; while (hi < 1 && ok(hi + 0.01)) hi += 0.01;
+  return [[a[0] + dx * Math.max(0, lo), a[1] + dz * Math.max(0, lo)], [a[0] + dx * Math.min(1, hi), a[1] + dz * Math.min(1, hi)]];
+}
+function trimEnd(p, q) { // pull q inwards (towards p) until it is on the island
+  let [x, z] = q; for (let i = 0; i < 80 && islandS(x, z) > 0.86; i++) { x += (p[0] - x) * 0.05; z += (p[1] - z) * 0.05; } return [x, z];
+}
+function addWalker(kind, pts, o = {}) {
+  if (pts.length === 2 && !o.noTrim) { pts = trimPts(pts, o.lane || 0); }
+  const path = new Path(pts, false, 1.0);
+  const L = Math.max(0.5, path.length);
+  const sp = o.speed || (0.9 + rnd() * 0.5);
+  const w = 2 * sp / L, phi = (o.phase !== undefined ? o.phase : rnd() * TAU);
+  const P = mkPerson(kind, Object.assign({ mode: o.mode || 'walk', look: o.look, parasol: o.parasol }, o.pp || {}));
+  P.upd = (P, t) => {
+    const th = w * t + phi;
+    const m = L * 0.5 * (1 - Math.cos(th));
+    const v = Math.sin(th);
+    const q = path.at(m);
+    const nrm = [Math.cos(q.yaw), -Math.sin(q.yaw)];
+    P.x = q.x + nrm[0] * (o.lane || 0); P.z = q.z + nrm[1] * (o.lane || 0);
+    P.yaw = q.yaw + PI * sstep(-0.3, 0.3, -v);
+    P.y = o.yFn ? o.yFn(P.x, P.z) : (o.y !== undefined ? o.y : GY);
+    const D = (L / 2) * (2 * Math.floor(th / PI) + (1 - Math.cos(th - PI * Math.floor(th / PI))));
+    P.gp = D * 2.5; P.gs = Math.min(1, Math.abs(v) * 2.2);
+  };
+  return P;
+}
+// deck stroll / carrying on first platform
+{
+  const y = GY + TWM.decks.P1.y;
+  const rows = [[[-5.5, 13.4], [5.5, 13.4]], [[-5.5, -13.4], [5.5, -13.4]], [[13.4, -5.5], [13.4, 5.5]], [[-13.4, -5.5], [-13.4, 5.5]]];
+  for (const r of rows) { const A = tw(r[0][0], 0, r[0][1]), B = tw(r[1][0], 0, r[1][1]); addWalker('worker', [[A[0], A[2]], [B[0], B[2]]], { y, speed: 0.8 }); addWalker('worker', [[A[0], A[2]], [B[0], B[2]]], { y, speed: 0.8, lane: 0.9, phase: 2.0 }); }
+  // groups chatting near the hole
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.4; const c = tw(Math.cos(a) * 5.8, 0, Math.sin(a) * 5.8); mkPerson('worker', { x: c[0], y, z: c[2], yaw: a + PI + (rnd() - 0.5), mode: 'stand', look: i % 2 === 0 }); }
+}
+// P1 steam hoist engines (dynamic pool boxes) + steam
+const HOISTS = [[-6.8, 24.5, 9.8, 0], [6.6, 24.5, -10.0, PI], [-11.5, 24.5, -4, PI / 2]];
+for (const h of HOISTS) {
+  const w = tw(h[0], h[1], h[2]);
+  addSmoke({ x: w[0] + Math.sin(h[3]) * 0.0, y: w[1] + 3.1, z: w[2], rate: 2.4, life: 2.8, rise: 2.0, s0: 0.5, s1: 1.9, c0: 0xffffff, c1: 0xdcdcdc, wind: [0.45, -0.25], jit: 0.12 });
+}
+function drawHoists(t) {
+  for (const h of HOISTS) {
+    const w = tw(h[0], h[1], h[2]); const yaw = h[3];
+    rootMat(MA, w[0], w[1], w[2], yaw);
+    partMat(MB, MA, 0, 0.65, 0, 0, 0, 0, 0, 0, 0, 2.3, 1.1, 1.2); POOL.push(MB, 0x2f3a34);
+    partMat(MB, MA, 0, 0.35, 0, 0, 0, 0, 0, 0, 0, 2.4, 0.3, 1.3); POOL.push(MB, 0x7a2e26);
+    partMat(MB, MA, 0.8, 2.0, 0, 0, 0, 0, 0, 0, 0, 0.5, 2.2, 0.5); POOL.push(MB, 0x1e1e20);
+    partMat(MB, MA, 0.8, 3.15, 0, 0, 0, 0, 0, 0, 0, 0.7, 0.2, 0.7); POOL.push(MB, 0xb79a45);
+    partMat(MB, MA, -1.6, 0.6, 0, 0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.4); POOL.push(MB, 0x8a6a42);
+    // flywheel
+    const ang = t * 4 + h[0];
+    partMat(MF, MA, -0.4, 1.0, 0.85, 0, 0, ang, 0, 0, 0, 1, 1, 1);
+    for (let i = 0; i < 3; i++) { partMat(MB, MF, 0, 0, 0, 0, 0, i * PI / 3, 0, 0, 0, 0.1, 1.4, 0.12); POOL.push(MB, 0x3a3a3e); }
+  }
+}
+UPDATERS.push(drawHoists);
+
+// ---------------------------------------------------------------- cranes
+{
+  const A = TWM.decks.P1.y, P2y = TWM.decks.P2.y;
+  mkCrane({ x: TOWER.x + 0, y: GY + A, z: TOWER.z + 6.2, mast: 6, jib: 11.5, T: 14, off: 2, gl: 5, phiP: 0, phiL: 2.45, hLow: 6.5, hHigh: GY + A + 4.7, hPlace: GY + A + 1.35 });
+  mkCrane({ x: TOWER.x + 0, y: GY + A, z: TOWER.z - 6.2, mast: 6, jib: 11.5, T: 14, off: 9.5, gl: 5, phiP: PI, phiL: -0.69, hLow: 6.5, hHigh: GY + A + 4.7, hPlace: GY + A + 1.35 });
+  mkCrane({ x: TOWER.x - 3.2, y: GY + P2y, z: TOWER.z - 3.2, mast: 5, jib: 6.2, s: 0.85, T: 21, off: 9, gl: 4.5, phiP: 0.785, phiL: 2.2, hLow: 6.5, hHigh: GY + P2y + 3.3, hPlace: GY + 48.85, tint: 0xd0602f });
+  mkCrane({ x: TOWER.x + 1.0, y: GY + 91.5, z: TOWER.z + 1.0, mast: 4, jib: 5, s: 0.55, T: 17, off: 3, gl: 3.6, phiP: -PI / 2, phiL: 0.0, hLow: GY + 48.5 + 1.35 + 0.0, hHigh: GY + 93.0, hPlace: GY + 91.5 + 1.35, tint: 0xd0602f });
+  const cr = (sx, sz, y, mast, jib, s, T, off) => {
+    const w = W(y) + 0.95; const p = tw(sx * w, y, sz * w);
+    mkCrane({ x: p[0], y: p[1], z: p[2], mast, jib, s, T, off, gl: 3.4, phiP: Math.atan2(sx, sz), phiL: Math.atan2(-sx, -sz) + (sx * sz > 0 ? 0.35 : -0.35), hLow: p[1] - 8.4, hHigh: p[1] + mast * s - 0.6, hPlace: p[1] - 1.1, tint: 0xd0602f });
+    // bracket under the crane
+    return p;
+  };
+  cr(-1, 1, 58, 3.2, 4.6, 0.8, 12, 1); cr(1, 1, 76, 3, 4.2, 0.7, 10, 6); cr(1, -1, 40, 3.5, 5, 0.85, 11, 3); cr(-1, 1, 34.5, 3, 4.4, 0.75, 13, 8);
+  // ground derricks
+  mkCrane({ x: -32, y: GY, z: -21, mast: 9, jib: 9, s: 1, T: 15, off: 4, gl: 5.2, phiP: Math.atan2(-7, -5), phiL: Math.atan2(6, 7), hLow: 12.6, hHigh: 17.5, hPlace: 3.9 });
+  mkCrane({ x: 33, y: GY, z: -21, mast: 9, jib: 9, s: 1, T: 16, off: 11, gl: 5.2, phiP: Math.atan2(7, -7), phiL: 1.15, hLow: 12.6, hHigh: 17.5, hPlace: 3.9 });
+}
+function drawCraneBrackets(t) {
+  for (const C of CRANES) if (C.id >= 4 && C.id <= 7) { boxAt(POOL, C.x, C.y - 0.3, C.z, 1.6, 0.35, 1.6, 0x4a3f3a); }
+}
+UPDATERS.push(drawCraneBrackets);
+
+// ---------------------------------------------------------------- sparks, hot rivets, forges
+function drawSparks(t) {
+  for (const T of TEAMS) {
+    const strikeK = Math.floor((t - T.ph0) / T.T - 0.72);
+    let lastAge = 9;
+    for (let kk = strikeK - 1; kk <= strikeK; kk++) {
+      const ts = T.ph0 + (kk + 0.72) * T.T; const age = t - ts;
+      if (age < 0) continue;
+      lastAge = Math.min(lastAge, age);
+      if (age > 0.62) continue;
+      for (let i = 0; i < 7; i++) {
+        const h1 = ihash(kk, i, TEAMS.indexOf(T), 31), h2 = ihash(kk, i, TEAMS.indexOf(T), 32) - 0.5, h3 = ihash(kk, i, TEAMS.indexOf(T), 33), h4 = ihash(kk, i, TEAMS.indexOf(T), 34) - 0.5;
+        const sp = 1.3 + 2.8 * h1;
+        const vx = T.dx * sp * 1.4 + h2 * 3.2, vz = T.dz * sp * 1.4 + h4 * 3.2, vy = 1.0 + h3 * 3.0;
+        const px = T.x + vx * age, pz = T.z + vz * age, py = T.y + vy * age - 5.5 * age * age;
+        const b = 1 - age / 0.62;
+        const s = 0.14 * (0.5 + 0.7 * b);
+        glowAt(px, py, pz, s * 1.9, 10 * Math.pow(b, 0.8) + 0.4, 4.0 * Math.pow(b, 1.3) + 0.06, 0.9 * Math.pow(b, 2));
+      }
+    }
+    // hot rivet glow
+    const hot = 2.6 * Math.exp(-lastAge * 2.4) + 0.5;
+    glowAt(T.x, T.y, T.z, 0.3, 4.5 * hot, 1.3 * hot, 0.15 * hot);
+  }
+  for (let i = 0; i < FORGES.length; i++) {
+    const F = FORGES[i];
+    const fl = 0.75 + 0.25 * Math.sin(t * 9 + i * 2.1) * Math.sin(t * 5.3 + i);
+    boxAt(POOL, F.x, F.y - 0.1, F.z, 0.9, 0.5, 0.9, 0x2e2a28);
+    glowAt(F.x, F.y + 0.28, F.z, 0.42, 2.6 * fl, 0.85 * fl, 0.14 * fl);
+    // ember
+    const e = frac(t * 1.1 + i * 0.37);
+    glowAt(F.x + Math.sin(i * 3 + e * 4) * 0.2, F.y + 0.5 + e * 1.6, F.z + Math.cos(i * 2 + e * 3) * 0.2, 0.09 * (1 - e), 5 * (1 - e), 1.5 * (1 - e), 0.1);
+  }
+}
+UPDATERS.push(drawSparks);
+// stage forge smoke
+FORGES.forEach((F, i) => { if (i % 3 === 0) addSmoke({ x: F.x, y: F.y + 0.8, z: F.z, rate: 1.3, life: 2.4, rise: 1.7, s0: 0.35, s1: 1.2, c0: 0x77706a, c1: 0xb8b0a8, wind: [0.45, -0.25], jit: 0.1 }); });
+
+// ---------------------------------------------------------------- steam engine in the yard + chimneys
+addSmoke({ x: SPOTS.engineChimney[0] + 0.0, y: SPOTS.engineChimney[1], z: SPOTS.engineChimney[2], rate: 3.4, life: 5.5, rise: 2.4, s0: 0.9, s1: 3.8, c0: 0x4a4a4e, c1: 0xb0aca8, wind: [0.9, -0.5], jit: 0.2 });
+for (const c of SPOTS.chimneys) addSmoke({ x: c[0], y: c[1], z: c[2], rate: 2.0, life: 4.6, rise: 1.9, s0: 0.6, s1: 2.5, c0: 0x66625e, c1: 0xb8b4b0, wind: [0.8, -0.4], jit: 0.15 });
+{
+  const r = mulberry32(8080);
+  const pickc = BUILDINGS_CH.filter(() => r() > 0.55).slice(0, 16);
+  for (const c of pickc) addSmoke({ x: c[0], y: c[1], z: c[2], rate: 1.7, life: 5.5, rise: 1.7, s0: 0.55, s1: 2.3, c0: 0xcfcac4, c1: 0xe6e2de, wind: [0.8, -0.4], jit: 0.1 });
+}
+function drawEngine(t) {
+  const [fx, fy, fz, R] = SPOTS.flywheel;
+  const ang = t * 3.6;
+  rootMat(MA, fx, fy, fz, 0);
+  partMat(MF, MA, 0, 0, 0, 0, 0, ang, 0, 0, 0, 1, 1, 1);
+  for (let i = 0; i < 3; i++) { partMat(MB, MF, 0, 0, 0, 0, 0, i * PI / 3, 0, 0, 0, 0.22, R * 2, 0.3); POOL.push(MB, 0x2c2c30); }
+  for (let i = 0; i < 12; i++) { const a = i * TAU / 12; partMat(MB, MF, Math.cos(a) * R, Math.sin(a) * R, 0, 0, 0, a + PI / 2, 0, 0, 0, 0.6, 0.55, 0.42); POOL.push(MB, 0x7a2f26); }
+  partMat(MB, MF, 0, 0, 0.3, 0, 0, 0, 0, 0, 0, 0.7, 0.7, 0.5); POOL.push(MB, 0xb79a45);
+  const crank = [Math.cos(ang) * 0.9, Math.sin(ang) * 0.9];
+  boxAt(POOL, fx + crank[0] - 2.4, fy + crank[1], fz + 0.4, 5.2, 0.16, 0.16, 0x4a4a4e);
+  boxAt(POOL, fx - 4.9 + Math.cos(ang) * 0.9, fy - 0.1, fz + 0.4, 1.4, 0.55, 0.4, 0x3a3a3e);
+}
+UPDATERS.push(drawEngine);
+
+// ---------------------------------------------------------------- carts + horses around the ring road
+const RING = new Path([...CART_RING, CART_RING[0]].slice(0, -1), true, 0.5);
+const RINGC = [{ s0: 0, col: 0x6b4429 }, { s0: RING.length / 3, col: 0x3d2b1f }, { s0: RING.length * 2 / 3, col: 0xd9cfc0 }];
+const RING_DRIVERS = RINGC.map(() => mkPerson('worker', { mode: 'sit', hat: 'cap' }));
+const RING_MATES = RINGC.map(() => mkPerson('worker', { mode: 'walk' }));
+function drawRingCarts(t) {
+  const v = 2.8;
+  RINGC.forEach((C, i) => {
+    const s = C.s0 + v * t;
+    const q = RING.at(s), qc = RING.at(s - 4.8);
+    const ph = (s / 1.7) * TAU;
+    drawHorse(q.x, GY, q.z, q.yaw, ph, C.col, false, i);
+    drawCart(qc.x, GY, qc.z, qc.yaw, s / 0.66, true);
+    const d = RING_DRIVERS[i]; const [dx, dz] = loc(qc.x, qc.z, qc.yaw, 0, 1.2);
+    d.x = dx; d.z = dz; d.yaw = qc.yaw; d.y = GY + 1.1;
+    // a mate walking beside the horse
+    const m = RING_MATES[i]; const [mx, mz] = loc(q.x, q.z, q.yaw, 1.7, -0.2);
+    m.x = mx; m.z = mz; m.yaw = q.yaw; m.y = GY; m.gp = (s / 1.7) * TAU * 1.0; m.gs = 1;
+  });
+}
+UPDATERS.push(drawRingCarts);
+// parked loading carts at the derricks
+const PARKED = [{ x: -26.1, z: -14.2, yaw: 0.9, col: 0x6b4429 }, { x: 41.8, z: -16.6, yaw: 1.2, col: 0x8a6a4a }];
+function drawParked(t) {
+  PARKED.forEach((c, i) => {
+    drawCart(c.x, GY, c.z, c.yaw, 0, true);
+    const [hx, hz] = loc(c.x, c.z, c.yaw, 0, 6.2);
+    drawHorse(hx, GY, hz, c.yaw, t * 1.2 + i * 2, c.col, true, i * 3);
+  });
+}
+UPDATERS.push(drawParked);
+for (const c of PARKED) { const [ax, az] = loc(c.x, c.z, c.yaw, 1.8, 6.5); mkPerson('worker', { x: ax, y: GY, z: az, yaw: c.yaw + 2.3, mode: 'stand' }); }
+// derrick crews
+mkPerson('worker', { x: -33.5, y: GY, z: -17.5, yaw: 0.6, mode: 'stand', look: true, apron: true }); mkPerson('man', { x: -29, y: GY, z: -23.5, yaw: -2.4, mode: 'stand', point: true });
+mkPerson('worker', { x: 31, y: GY, z: -17.6, yaw: 0.9, mode: 'stand', look: true }); mkPerson('man', { x: 36, y: GY, z: -24.5, yaw: PI, mode: 'stand', point: true });
+
+// ---------------------------------------------------------------- carriages across the bridge
+const CARRS = [
+  { x0: 2, z: 61.0, v: 4.2, col: 0x6e1f24, hc: [0x2a2420, 0x2a2420] },
+  { x0: 62, z: 56.8, v: -4.4, col: 0x1f3a4a, hc: [0x6b4429, 0x6b4429] },
+  { x0: 40, z: 61.0, v: 3.4, col: 0x2a2f1f, hc: [0xd9cfc0, 0xd9cfc0] },
+  { x0: -46, z: 56.8, v: 4.0, col: 0x4a2a2a, hc: [0x3d2b1f, 0x3d2b1f] },
+];
+const CARR_DRV = CARRS.map(() => mkPerson('man', { mode: 'sit', hat: 'top', hatCol: 0x16161a }));
+function drawCarriages(t) {
+  CARRS.forEach((C, i) => {
+    const x = C.x0 + C.v * t; const dir = Math.sign(C.v); const yaw = dir > 0 ? PI / 2 : -PI / 2;
+    const y = bridgeY(x, C.z);
+    const dist = Math.abs(C.v) * t;
+    const pitch = 0;
+    drawCarriage(x, y, C.z, yaw, dist / 0.66, 0);
+    for (const sx of [-0.62, 0.62]) {
+      const hxx = x + dir * 4.7, hy = bridgeY(hxx, C.z);
+      drawHorse(hxx, hy, C.z + sx * dir * -1.0 + 0, yaw, dist / 1.6 * TAU + (sx > 0 ? 0 : 0.3), C.hc[sx > 0 ? 0 : 1], false, i);
+    }
+    const d = CARR_DRV[i]; d.x = x + dir * 1.5; d.z = C.z; d.yaw = yaw; d.y = y + 2.03;
+  });
+}
+UPDATERS.push(drawCarriages);
+
+// ---------------------------------------------------------------- riverboat
+const BOAT_PASS = [];
+for (let i = 0; i < 9; i++) BOAT_PASS.push(mkPerson(i % 3 === 0 ? 'man' : 'woman', { mode: 'stand', look: i % 2 === 0, point: i === 3, parasol: i % 2 === 1 }));
+const BP = [[-0.8, -3.9], [0.8, -4.2], [0.0, -3.5], [-0.5, -4.5], [-0.9, 3.7], [0.9, 4.1], [0.0, 4.5], [1.55, -1.0], [-1.55, 0.5]];
+addSmoke({ x: 0, y: 5.0, z: 0, rate: 7, life: 4.2, rise: 2.0, s0: 0.6, s1: 2.5, c0: 0x4e4e54, c1: 0xc4c0bc, wind: [-0.6, -0.5], jit: 0.12, follow: (ts) => { const bx = boatX(ts); return [bx + 0.0, riverCenterZ(bx) + 0.0]; } });
+function drawBoat(t) {
+  const bx = boatX(t), bz = riverCenterZ(bx);
+  const slope = 2.2 * 0.05 * Math.cos(bx * 0.05 + 0.7);
+  const yaw = Math.atan2(1, slope);
+  const wy = -2.0 + Math.sin(t * 1.9) * 0.05;
+  rootMat(MA, bx, wy, bz, yaw, 0, Math.sin(t * 1.3) * 0.015);
+  const bxs = (lx, ly, lz, sx, sy, sz, c, k) => { partMat(MB, MA, lx, ly, lz, 0, 0, 0, 0, 0, 0, sx, sy, sz); POOL.push(MB, c, k || 1); };
+  bxs(0, -0.55, 0, 3.2, 1.0, 9.6, 0x232328);
+  bxs(0, 0.25, 0, 3.5, 0.7, 10.0, 0x7a2a22);
+  bxs(0, -0.35, 5.5, 2.4, 0.9, 1.6, 0x232328); bxs(0, 0.3, 5.4, 2.7, 0.6, 1.6, 0x7a2a22);
+  bxs(0, -0.2, 6.5, 1.3, 0.8, 1.0, 0x232328); bxs(0, 0.35, 6.3, 1.5, 0.5, 1.0, 0x7a2a22);
+  bxs(0, 0.66, 0, 3.4, 0.12, 9.8, 0xb08a58);
+  bxs(0, 1.55, -0.8, 2.6, 1.8, 4.6, 0xe8dcc0);
+  for (let i = -3; i <= 3; i++) for (const sg of [-1, 1]) bxs(sg * 1.32, 1.7, -0.8 + i * 0.62, 0.08, 0.55, 0.36, 0x3a4c60);
+  bxs(0, 2.55, -0.8, 3.1, 0.22, 5.1, 0x6a2e26);
+  bxs(0, 3.0, -0.8, 1.6, 0.7, 2.2, 0xe8dcc0); bxs(0, 3.4, -0.8, 1.9, 0.14, 2.5, 0x6a2e26);
+  bxs(0, 3.4, 2.4, 0.95, 5.6, 0.95, 0x1c1c1f); bxs(0, 4.5, 2.4, 1.05, 0.7, 1.05, 0xa8382a); bxs(0, 6.25, 2.4, 1.15, 0.22, 1.15, 0x1c1c1f);
+  bxs(0, 2.0, -5.1, 0.08, 3.0, 0.08, 0x3a3a3a);
+  for (let i = 0; i < 3; i++) { const wv = Math.sin(t * 4 + i * 1.1) * 0.18; bxs(0.0, 3.2 - i * 0.28 + wv * 0.2, -5.4 - 0.2 - wv * 0.3, 0.05, 0.28, 0.7, [0x2a3a8a, 0xf2f0ea, 0xb02a2a][i]); }
+  for (const sg of [-1, 1]) {
+    partMat(MF, MA, sg * 2.15, 0.5, -0.8, t * 4.5, 0, 0, 0, 0, 0, 1, 1, 1);
+    for (let i = 0; i < 6; i++) { partMat(MB, MF, 0, 0, 0, i * PI / 3, 0, 0, 0, 0, 0, 0.18, 2.2, 0.28); POOL.push(MB, 0x7a2a22); }
+    partMat(MB, MF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.4, 0.4); POOL.push(MB, 0x2a2a2c);
+  }
+  BOAT_PASS.forEach((P, i) => {
+    const [px, pz] = [bx + BP[i][1] * Math.sin(yaw) + BP[i][0] * Math.cos(yaw), bz + BP[i][1] * Math.cos(yaw) - BP[i][0] * Math.sin(yaw)];
+    P.x = px; P.z = pz; P.y = wy + 0.72; P.yaw = BP[i][0] > 0 ? PI + 0.3 : PI - 0.3;
+  });
+  // wake foam
+  for (let j = 0; j < 34; j++) {
+    const ts = t - j * 0.11; const xx = boatX(ts) - 3.5;
+    const zc = riverCenterZ(xx + 3.5);
+    const spread = 1.6 + j * 0.13;
+    const sz = 0.7 * (1 - j / 38) * (0.7 + 0.5 * ihash(j, 3, 1, 4));
+    for (const sg of [-1, 1]) boxAt(POOL, xx, -1.88, zc + sg * (spread + (ihash(j, sg, 2, 4) - 0.5) * 0.8), sz, 0.18, sz, 0xf2f6f6, ihash(j, sg, 5, 6) * 3, 1.08);
+    if (j < 14) boxAt(POOL, xx - 0.5, -1.88, zc + (ihash(j, 9, 2, 4) - 0.5) * 1.4, sz * 1.1, 0.18, sz * 1.1, 0xf2f6f6, ihash(j, 9, 5, 6) * 3, 1.08);
+  }
+  // bow wave
+  for (let i = 0; i < 5; i++) boxAt(POOL, bx + 7.0 - i * 0.4, -1.9, bz + (i - 2) * 0.45, 0.6, 0.2, 0.6, 0xf6fafa, i, 1.1);
+}
+UPDATERS.push(drawBoat);
+
+// ---------------------------------------------------------------- crowds + strollers
+function crowdKind() { const r = rnd(); return r < 0.46 ? 'man' : r < 0.86 ? 'woman' : 'child'; }
+function onlooker(x, z, yaw, o = {}) {
+  const k = crowdKind();
+  const P = mkPerson(k, Object.assign({ x, y: o.y || GY, z, yaw, mode: 'stand', look: rnd() > 0.35, point: rnd() > 0.93, wave: rnd() > 0.97 }, o));
+  if (k === 'woman' && rnd() > 0.15) P.parasol = true;
+  return P;
+}
+// promenade crowd watching the tower
+for (const zr of [28.2, 29.7, 31.1]) for (let x = -41; x <= 41; x += 1.5) {
+  if (rnd() < 0.27) continue;
+  const gap = Math.sin(x * 0.19 + zr) > 0.82; if (gap) continue;
+  onlooker(x + (rnd() - 0.5) * 0.7, zr + (rnd() - 0.5) * 0.5, PI + (rnd() - 0.5) * 0.9);
+}
+// east bridge exit + SW block near the bridge
+for (let i = 0; i < 26; i++) onlooker(rr(42, 58), rr(49.5, 55.5), PI + (rnd() - 0.5) * 1.2);
+for (let i = 0; i < 20; i++) onlooker(rr(-9, 6), rr(66.5, 72), PI + (rnd() - 0.5) * 1.2);
+for (let i = 0; i < 14; i++) onlooker(rr(-80, -58), rr(33, 40) > 0 ? rr(27.5, 31.5) : 30, PI + (rnd() - 0.5) * 0.9);
+// onlookers gathered by the east yard road
+for (let i = 0; i < 16; i++) onlooker(rr(66, 78), rr(-6, 24), -PI / 2 - 0.3 + (rnd() - 0.5) * 0.9);
+// strollers on the boulevards / bridge / park
+function stroll(pts, n, o = {}) { for (let i = 0; i < n; i++) { const k = crowdKind(); addWalker(k, pts, Object.assign({ speed: 0.75 + rnd() * 0.35, lane: (i - n / 2) * 0.9 }, o)); } }
+stroll([[-92, -53], [92, -53]], 12); stroll([[-92, -50.5], [92, -50.5]], 5);
+stroll([[-84.5, -46], [-84.5, 26]], 7); stroll([[84.5, -46], [84.5, 54]], 8);
+stroll([[-84, 31], [10, 31]], 8, { lane: 0 });
+stroll([[-74, 58.5], [86, 58.5]], 10, { yFn: bridgeY });
+stroll([[-60, 60], [-60, 88]], 4); stroll([[10, 62], [10, 88]], 4); stroll([[-98, 89], [108, 89]], 7);
+stroll([[-96, 74], [-62, 82]], 5); stroll([[-40, 70], [0, 80]], 5);
+// yard workers
+{
+  const pairs = [[[-30, -34], [-30, -14]], [[30, -12], [30, 14]], [[-44, 12], [-20, 12]], [[22, -44], [44, -44]], [[-60, -10], [-44, 4]], [[56, -20], [44, -34]], [[-10, 16], [14, 16]], [[-20, -44], [8, -44]]];
+  for (const p of pairs) {
+    const ph = rnd() * TAU, sp = 0.9;
+    const a = addWalker('worker', p, { mode: 'carry', speed: sp, phase: ph, lane: -0.45 });
+    const b = addWalker('worker', p, { mode: 'carry', speed: sp, phase: ph, lane: 0.45 });
+    PLANKS.push([a, b]);
+  }
+  for (let i = 0; i < 6; i++) { const q = [[rr(-60, -30), rr(-20, 20)], [rr(-60, -30), rr(-20, 20)]]; const P = addWalker('worker', q, { mode: 'push', speed: 0.8 }); BARROWS.push(P); }
+  mkPerson('worker', { x: 28.5, y: GY, z: -34, yaw: PI / 2, mode: 'shovel', apron: true });
+  mkPerson('man', { x: 29, y: GY, z: -31.2, yaw: PI / 2 + 0.6, mode: 'stand', point: true });
+  for (const [mx, mz] of [[-48, -26], [50, 10], [-52, 14], [30, -46]]) { mkPerson('worker', { x: mx + 3.8, y: GY, z: mz, yaw: -PI / 2, mode: 'shovel', ph: rnd() * 6 }); mkPerson('worker', { x: mx - 0.5, y: GY, z: mz + 3.9, yaw: PI, mode: 'shovel', ph: rnd() * 6 }); }
+  for (let i = 0; i < 12; i++) { const a = rnd() * TAU, r = rr(30, 38); mkPerson(rnd() > 0.5 ? 'man' : 'worker', { x: TOWER.x + Math.cos(a) * r, y: GY, z: TOWER.z + Math.sin(a) * r * 0.9, yaw: a + PI + (rnd() - 0.5), mode: 'stand', look: true, point: rnd() > 0.7 }); }
+}
+function drawProps(t) {
+  for (const [a, b] of PLANKS) { boxAt(POOL, (a.x + b.x) / 2, a.y + 1.0, (a.z + b.z) / 2, 0.18, 0.18, 3.0, 0x9a7a52, a.yaw); }
+  for (const P of BARROWS) { const [bx, bz] = loc(P.x, P.z, P.yaw, 0, 1.1); boxAt(POOL, bx, P.y + 0.55, bz, 0.7, 0.35, 1.0, 0x7a5a38, P.yaw); boxAt(POOL, bx, P.y + 0.35, bz + 0.1, 0.18, 0.5, 0.18, 0x2a2a2c, P.yaw); }
+}
+UPDATERS.push(drawProps);
+function drawPeople(t) {
+  for (const P of PEOPLE) { if (P.upd) P.upd(P, t); drawPerson(P, t); }
+}
+UPDATERS.push(drawPeople);
+
+// fountain spray
+function drawFountain(t) {
+  const [fx, fy, fz] = SPOTS.fountain;
+  for (let i = 0; i < 26; i++) {
+    const per = 1.5, age = ((t + i * per / 26) % per + per) % per, u = age / per;
+    const a = ihash(i, 1, 1, 77) * TAU, sp = 1.2 + ihash(i, 2, 1, 77) * 1.6;
+    const px = fx + Math.cos(a) * sp * age * 1.3, pz = fz + Math.sin(a) * sp * age * 1.3, py = fy - 0.6 + 6.5 * age - 7.2 * age * age;
+    if (py < 1.6) continue;
+    boxAt(POOL, px, py, pz, 0.32, 0.38, 0.32, 0xdff2fa, 0, 1.12);
+  }
+}
+UPDATERS.push(drawFountain);
+
+// tricolore on the mast
+function drawFlag(t) {
+  const p = tw(0, TW.TOP + 6.0, 0);
+  boxAt(POOL, p[0], p[1] + 1.3, p[2], 0.1, 2.6, 0.1, 0x2a2a2a);
+  const cols = [0x2a3f9a, 0xf4f1ea, 0xc02a2e];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const wv = Math.sin(t * 7 - j * 1.1 + i * 0.1) * 0.12 * (j + 1);
+    boxAt(POOL, p[0] + wv, p[1] + 2.2 - i * 0.0 - (2 - i) * 0.0 + (1 - i) * 0.5 - 0.0, p[2] + 0.45 + j * 0.62 + 0.0, 0.07, 0.5, 0.62, cols[i], 0, 1.1);
+  }
+}
+UPDATERS.push(drawFlag);
+
+// extra yard life: chatting groups, sawyers, loafers in the quieter corners
+{
+  _rng = mulberry32(60606);
+  const spots = [[-58, -26], [-62, -6], [-52, 22], [-70, 8], [56, -30], [62, 0], [64, 14], [52, 22], [-20, -30], [22, -32], [-6, 20], [12, 18], [-40, 30.5], [40, 30.5]];
+  for (const [sx, sz] of spots) {
+    const n = ri(3, 4); const a0 = rnd() * TAU;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i / n * TAU, r = 1.1;
+      const P = mkPerson(rnd() > 0.7 ? 'man' : 'worker', { x: sx + Math.cos(a) * r, y: GY, z: sz + Math.sin(a) * r, yaw: a + PI + (rnd() - 0.5) * 0.4, mode: 'stand', look: false, point: rnd() > 0.85 });
+    }
+  }
+  // sawyers: two people with a see-saw motion beside the lumber piles
+  for (const [x, z] of [[-60, -8], [66, -1]]) for (const sg of [-1, 1]) mkPerson('worker', { x: x + sg * 1.6, y: GY, z, yaw: sg > 0 ? -PI / 2 : PI / 2, mode: 'shovel', ph: sg * 0.5 });
+  // idle horse with a cart near the east sheds
+  PARKED.push({ x: 60, z: 32, yaw: -1.2, col: 0x8a6a4a });
+}
+
+
+// ---- 99_main.js
+// ================================================================ MAIN
+function addStatics() {
+  const wm = gridToMesh(WG, matStatic, 0.62, 0.05);
+  scene.add(wm);
+  const tm = gridToMesh(TG, matStatic, 0.55, 0.04);
+  scene.add(tm);
+  window.__counts = { world: wm.count, tower: tm.count };
+}
+addStatics();
+
+UPDATERS.push(endPools);
+window.__dbg = { PEOPLE, islandS, BIRDS, CRANES, TEAMS, FORGES };
+window.__ready = true;
+renderAt(0);
+if (!CAPTURE) {
+  const t0 = performance.now();
+  const loop = () => { renderAt(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+
+</script>
+</body>
+</html>
