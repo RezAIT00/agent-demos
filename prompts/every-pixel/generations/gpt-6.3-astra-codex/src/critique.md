@@ -1,0 +1,75 @@
+## Continuation after the first cut
+
+The earlier 86-minute build had a convincing zoom and a clean seam. Its design fell short on human anatomy and natural environments. The continuation replaces the locations, cameras, characters, lighting, materials, grid and photometric experiment. It preserves the 40-second structure, the compositional theme and the interface. I first blocked out the coast and the other five locations separately, then ran the full timeline at 432 × 540 every half-second. Each pass below refers to a new inspection of all 40 integer seconds, in both the full 1080 × 1350 frame and a 432 × 540 phone reduction. I checked for legible marks as well as scene issues.
+
+### A — Cutting through the water
+
+The three weakest stretches were the approach to the fishing vessel at 13–16 s, the falls at 20–23 s and the widening squares around 5, 12, 19, 26, 33 and 39 s. The clearest CG cues were vessels touching each other and rows of identical fish, flat strips of falling water starting partway down a wall, and the abrupt end of the little terrain meshes.
+
+I laid out the fleet by hand, sank the sandbank into a reef, grew fronds with dissected edges, put cork floats, net knots, planked hatch boards, wickerwork and varied finned fish on the deck. The cascade starts on a continuous lip and follows a parabolic plunge into foam. Smaller wet stones reveal more of the pool. The grid now has extended land and water, gables, balconies, little skiffs, separately detailed towers and broken rock, and its mip filter stays in each frustum. Further work included a second, long-range shadow map, volumetric light sampling, a thicker child’s coat, a less uniform caravan, the temple offerings and a folding fan on the rooftop. The first full-resolution measurement confirmed that supersampling at exactly 2× was important when measuring the actual parent pixel.
+
+### B — Looking at people, at the edge of the cloth and over the falls
+
+This time the weakest frames were the opening, the offerings and the roof at 34–37 s. A trouser leg emerged through the coat, the shoulders and hands read as stiff fittings and the motifs looked printed at macro distance. The duplicate parasol made the two settings feel related. The sail’s line crossed three of the 24 extra surveyed neighbours, even though its centre measured correctly. At 27 s the indigo textiles spread across multiple adjacent bins.
+
+I re-cut the garments over narrower legs and eased the shoulder profile. I added the child’s hood, shoulder wraps, bias folds, knots and tails to the sashes, and modelled eye sockets and a softer nose profile. A water lily now opens between the rocks, with several rings of folded petals, stamens and a seed head. I used individual loops of thread, two crossing yarn directions and uneven dye at macro scale. I separated the gear, changed the rigging lead and used matching nested and normal render sizes. The little cameras gained individual sun-space shadow views and reflected geometry. I moved the camels clear of the rugs and concentrated the dye choices around indigo. I changed how fill light reaches the faces on the roof and reduced the haze in the harbour.
+
+### C — Movement, collision and the sun
+
+The three weakest shots were the gust at 0–2 s, the fishing deck at 15–17 s and the approach to the flower at 23–25 s. Three giveaways were a rigging line ending at an arbitrary spot, intersecting belts and shoulders, and a sheet of water with implausibly straight edges. Two of the colour problems only became obvious with the additional ten samples per second. The kite was losing blue against the sky and the route through the forest went into the yellow robe at 23.9 s, then came out too close to the same orange as the flower's head.
+
+I twisted the outside of the kite, balanced it against wider blue sky, made the streamers travel in the wind, moved the lighthouse onto the breakwater steps, and replaced the steps through the tiled roofs with closed gables. I shaped smoother tresses and lengthened the child’s ponytail. I made the rig pass through a block, both moving hands and the starboard cleat. The figures have smoother face profiles, partly covered eyes with blinks, finer hair, a new sleeve cut and patterned silk. The sashes wrap shorter tops. The monk stands on his own rock clear of the lens. The flower has overlapping folded petals around a green and ochre seed head and a denser fringe of stamens. I added hanging plants, broken ledges, smaller clusters of leaves, more detailed butterflies, varied falling streams and moving spray, then fixed an error that wrapped spray vertices separately. The carpet now uses a stepped kilim pattern, and I broke the repetitive sand ripple and added handles to the pots. The paper shells at night have new wrinkles and individually modelled rims.
+
+
+### D — The worlds surrounding the next world
+
+The most fragile parts were the late approach to each grid, the pool at 21–23 s and the figure with the fan at 35–36 s. The strongest giveaways were the repeated little lighthouses and simple trees, the exposed patch of scalp in the hair and the uniformly shiny stones under the monks' feet. The sand looked ruled and I could see through the bow of the boat. At 1 s there were too few colours. Five of the 480 additional neighbours missed by up to 0.073 code value beyond the one-step allowance.
+
+I gave the eight closest neighbours different layouts, used 12 landscape and building types and added a second, high-resolution view of these eight worlds. There are now arched bridges, snowy summits, a temple, a bell tower, jetties, different densities of forest, cambered jibs and flapping gulls. I calibrated the thread pigments per channel against the measured resolved image at a complete grid view. For the people I reshaped the hair cap, softened eye sockets, worked on the lids and smile, cut sleeves closer to the arm and re-shaped the coat. The basket now contains flowers with individual petals, and the lotus has smaller seed heads. I varied the height of the stones, added a shallow bed of pebbles and fern fronds, and broke the foam at the waterline. I closed the bow and moved the running line to a lower cleat clear of the sailor. I introduced a bank of clouds sampled through its depth with self-shadowing, wetter stone under the lamps, more things for sale, varied patterns for the rugs and hung them from loops. I refined the lights in the paper shells, the railing and the colour separation in the kite.
+
+
+### E — Hands, skin, shadows and wind
+
+The camera exposed the poorest details at 0 s, at the left edge of the market around 8 s and between the monks around 22 s. The three worst cues were a split in the ochre hem, identical rigid grips against the lamps and a blue seam where the pool met empty space. The moving cloud mass cut the number of colours at 2 s to three. A second set of subsecond tests covered the critical approaches to these frames.
+
+The two seams and bottom trim now use actual points on the child’s moving coat, with new fabric and the other arm visible. I reshaped the shoulders under the cloth, cut the arms slimmer, bent the fingers about three joints, added nails and changed how each person holds their hands. There are new head wraps, a softer shaven scalp, a different stance for the child and less of an orange glow in the skin. I opened space between the boats, pulled the cleat line round its post, added the bed under the pool, planted more ledges and gave the butterflies wing markings. I opened the cloud deck and gave the rocks and roofs more variation, applied a different sand surface and made the animal feet follow local dune slopes. I replaced the coarse lens glare with diffusion of light from bright sources at four optical scales and kept this outside the recessed window of the inlay. A small live-grid caching error at the change of detail was fixed.
+
+
+### F — Fixing the footfall and visual repetition
+
+The weakest passages were 8–10 s, 20–22 s and 27–30 s. A heel came through the skirt, the side of the waterfall was lined with sharp, overextended rock ledges, and the caravan marched in identical poses across ruler-straight stripes in the sand. The second lantern holder receded just as the first left the picture, leaving two qualifying hues at 9 s. I also caught the spool and red ribbons just touching in the first frame.
+
+I brought the coat sleeve and spool left, separated the lines and gave the kite a longer continuous stitch. I recut the walking robes, shortened that stride, adjusted the staging and introduced a blue silk dress. I lowered the heads into the collars and softened the line of the chin, and sculpted the inner and outer ear. I broke up the wet ledges, varied the shadows, tilted heads and necks in the caravan, grew individual tufts along the fur and corrected the shadow bias at the glancing angle on the dunes. I also varied the courses, sails and masts in the surrounding grids, and added depth to the night windows, more varied and translucent paper shells and an opening of the hands under the returning light.
+
+
+### G — Silhouettes, collars and a light that flies
+
+I found three shots that broke the illusion. On the market walk at 7–10 s and then on the rooftop at 35–37 s a small patch of skin showed through the collar. At 13–16 s the shadow under the boat was as dark and sharp as a second hull. At 33–37 s the leading light looked like a box hanging in the air. The two lantern carriers in the market echoed each other and the 12.8 s aerial had only two qualifying hues. The new full 0.1-second survey caught that last issue.
+
+I moved the neck under the lapels, made an actual turned cuff and re-sculpted the forehead, jaw, cheek and lips. The second woman now works a fan. I extended the guide’s staff into the sand. I built a different lantern with curved paper, fine bamboo ribs, metalwork, suspended tassels and an uneven glow. The camera follows it as it rises from the woman’s hands. I made individual crews for both fleets, moved the lagoon flight slightly lower, used ochre and madder sails, deepened the modelled side of the island, scattered light into the shadow and modelled wakes along the hulls. There are new ledges, panes, sills and bars on the beacon. A change to ambient occlusion uses distances, angles and a normal reconstructed in view space.
+
+
+### H — Faces, fabric and the waterline
+
+At 13–15 s dark strips showed up under the wakes. At 19 s the nearby boats threw strips of shadow across the bay. At 22 s the monk's crown was too domed and his fingers did too little. The lantern grip at 7–8 s and the forehead in profile at 35 s were also unconvincing. The deep shade on the rear rock wall made every crack read as a contour.
+
+I removed wake geometry from the shadow and refraction passes, made the curl narrower and left foam only on the moving crests. I remade small-world shadow and reflection maps at higher resolution, displaced the reflected rays, gave conifers branches and fitted sills, glazing bars and shutters on nearby houses. I changed the brow, nose, jaw and scalp, joined the normals across the face, refined the fingers, curved the sleeves, adjusted the way each person leans and added individual wooden beads around wrists. New hanging plants cover the waterfall ledge, mist hangs above the pool, sand blows from the more irregular ridges, and the dyes of the awnings vary. There are new light sources along the market. The kite flexes between its ribs and shows dye variation around worn seams. Ambient occlusion now uses actual projection parameters and fades into the distance.
+
+I also ran two complete live tests. Even with a mean above 60 fps, the slowest interval was 21 fps. In the live viewer I reduced the tessellation of small leaves and reused very recent reflections and small nested views. The second run was faster, with a slow interval at 35 fps. I then reduced the leaf cost further and staggered live shadow updates. The offline renderer always recomputes every view at the time requested.
+
+
+## Additional revisions after the eight passes
+
+I reviewed the next whole-second set at phone size and examined selected full-size frames, especially at the beginning, at the lantern in the market, over the water, at the temple, and in the last three seconds of the roof shot. I then concentrated a further 41 views on movement between those frames. I excluded a test with a faulty water shader, fixed its variable scope, and made capture reject WebGL errors.
+
+The weak points were the child’s hair and trousers, a narrow interval as the lantern bearer left, and the long bright strokes beside the fishing boat. The full tenth-second survey showed only two qualifying hues at 8.4 s. I changed how the fan bearer and lantern maker pass each other, and used a different blue silk. I re-covered the crown of the head, grew finer strands over the temples, adjusted the shape of the nose, added the tab and buttons on the raincoat and windings on the spool, broke the foam up further and adjusted the amount of mist.
+
+The next inspection singled out the pale distant hills, the silhouette of the shaven head and the skyline behind the lantern. I restored distance variation in the mountain light, added individual stubble, refitted the trousers, changed the staff and belt fit, put the lanterns onto brass feet on the rail, gave more light to the timbers below the roofs and used more than one indigo in the desert. I also developed the sound, adding a counter-line over the rooftop, small resonators and different filters for the six places. Spectral inspection prompted another low-pass stage on the water and air.
+
+
+### L — Second look at the profile, suspended lights and coast
+
+The complete tenth-second check of the preceding version returned 400 passes. Its independent PNG measurements were within 0.446 code values at handoff and 0.483 in the interior. Looking more closely at the people, I could still see a chin that came too far forward, a stiff line under the monk’s ear and a dark region across the woman’s eyes. The holders of the paper lamps weren’t always in contact with the roof of the stall. The paper lights set off at the same speed. In the opening scene the line of white sails drew attention to the similarities of their rigs. Wind motion could separate the seed heads and poppies from the stems.
+
+I adjusted the jaw, lip and cheek shapes, studied the fold beneath the eye and the lashes, reshaped the muscles on the side of the neck and made the monk look down at his basket. I put a draped layer around his shoulders. I added the timber mounts, fixed the ends of the cords, changed the hand of the lantern maker and set the rising lights adrift on eight air currents. There are different shutters, retractable shades, more rigging, pennants and dyed sails, a darker waterline on the rocks, more backlight on the child’s hair, and seed heads and poppies that follow the moving grass. A full live test had averaged 108.6 fps but fallen to 35 fps at the falls. I reduced the number of distant leaves, spray droplets and shading operations in the live viewer.
+

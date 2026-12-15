@@ -1,0 +1,83 @@
+{
+  "label": "GPT-6.3 Astra (Codex) + Opus 5.5 wrap-up",
+  "film_title": "Every Pixel",
+  "date": "2026-12-13",
+  "harness": "Codex CLI via T3 Code (rounds 1 and 2) and Claude Code via T3 Code (wrap-up), each as a delegated agent",
+  "model_requested": "gpt-6.3-astra (xhigh, default service tier), then claude-opus-5-5 for the wrap-up",
+  "models": [
+    "gpt-6.3-astra, reasoning effort xhigh, default service tier: round 1 (finished) and round 2 (cancelled before rendering)",
+    "claude-opus-5-5, effort xhigh, fast mode off: wrap-up"
+  ],
+  "reasoning_effort": "xhigh",
+  "prompt": "brief.md, the earlier version of prompt.md, then a written critique and a wrap-up instruction (see critique.md); not prompt.md word for word",
+  "generation_time_minutes": 186.0,
+  "time": {
+    "definition": "generation time = wall clock of the three sessions, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 294.4,
+    "sessions_minutes": {
+      "round_1": 85.9,
+      "round_2_cancelled": 115.5,
+      "wrap_up": 92.2
+    },
+    "gpu_queue_wait_minutes": 108.4,
+    "gpu_turn_minutes": 75.5,
+    "gpu_turns": 63,
+    "source": "the GPU queue's turns.log for jobs named every-pixel on 2026-12-13, 14:38-19:38 UTC; waits of tickets abandoned before they started are not logged"
+  },
+  "build_time_minutes": 294.4,
+  "timeline_local": {
+    "round_1_prompt_sent": "2026-12-13T08:38-06:00 (about)",
+    "round_1_final_reply": "2026-12-13T10:04-06:00",
+    "round_2_started": "2026-12-13T10:05:32-06:00",
+    "round_2_cancelled": "2026-12-13T12:01-06:00 (about)",
+    "wrap_up_started": "2026-12-13T12:05:46-06:00",
+    "wrap_up_final_reply": "2026-12-13T13:38-06:00"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti, shared with nine other builds through the gpu-turns queue",
+  "three_js": "0.180.0 (pinned import map from jsDelivr)",
+  "html_bytes": 203163,
+  "html_sha1": "6181b3359cb6e168fca9b8ebf72f437115d6eb5a",
+  "src_js": {
+    "files": 22,
+    "lines": 3175
+  },
+  "worlds": [
+    "Cape and beacon (frame 0): golden-hour headland, child with a red kite, harbour town; 99 buildings, 6 people, 16 boats, 14 birds",
+    "Lantern lane: red sunset street of lantern makers; 18 buildings, 15 people, 162 lanterns",
+    "Reef passage: turquoise lagoon from 19 m down to a fishing boat's deck; 12 people, 11 boats, 19 birds",
+    "Basalt falls: emerald canopy descent to monks at a waterfall; 3 people, 12 butterflies",
+    "Salt road: golden dunes from above with a camel caravan; 22 buildings, 9 people, 19 camels",
+    "Lantern release: violet night rooftop over a canal city; 112 buildings, 9 people, 11 boats, 16 lanterns, 646 flying lanterns"
+  ],
+  "grid": "480 independently seeded small 3D worlds, 80 around each handoff, from 12 scene families",
+  "hook": "0 of 400 colour samples failed on the decoded MP4; fewest bins 4 in the first 5 s and 3 overall; lowest mean value 0.464 in the first 5 s and 0.298 overall",
+  "pixel_law": "parents rendered normally at 1080x1350 and checked independently from PNGs: worst handoff error 0.442/255, worst of ten random checks 0.444/255, all 480 neighbouring grid worlds within 0.502/255; after H.264 the decoded means sit 1.1-1.7 code values from the rendered pixel",
+  "loop": "decoded last frame and frame 0 identical (mean difference 0.000)",
+  "loudness": "-13.9 LUFS integrated, -4.2 dBTP true peak",
+  "live_page": "40-second live test: 107.6 fps average with one other job on the GPU, 50.5 fps average (slowest second 16 frames) alongside other builds' capture jobs; holds 40 fps on a quiet GPU but not on this busy, shared one",
+  "video": {
+    "file": "every-pixel.mp4 (not in the repo; over GitHub's 100 MB limit)",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "codec": "h264 High, CRF 15, yuv420p, BT.709 primaries, transfer and matrix",
+    "audio": "AAC-LC 306.6 kb/s (short of the brief's 320 kb/s), 48 kHz stereo",
+    "size_bytes": 173150067,
+    "sha1": "ad3c0edd9dd7f1c94c1d988a52e1530d37098d07"
+  },
+  "video_share": {
+    "file": "every-pixel_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "audio": "AAC-LC 48 kHz stereo (copied from the original)",
+    "size_bytes": 88536063,
+    "sha1": "258b90a566e5adb35f972f8fc7a59fa34cddec66",
+    "encode": "two-pass x264 High at 17.5 Mb/s from the 173,150,067-byte CRF 15 original, BT.709 tags kept, to fit GitHub's 100 MB file limit"
+  },
+  "notes": "Batch of ten new ideas sent to GPT-6.3 Astra on 2026-12-13. Round 1 passed every measured gate but was rejected as stylized: mannequin people, low-poly environments, worlds too alike, a grid of six reused worlds and a pixel-law check that measured light through an aperture instead of a normally rendered parent pixel. Round 2 rebuilt the six worlds, the people, the materials and the 480-world grid, and replaced the law check, but was cancelled before rendering. The Opus 5.5 wrap-up kept round 2, re-proved the law against normal renders, made two passes (frame 0's lighthouse, per-world skies in the grid, a colour-gate fix at 0.9 s, a one-frame brightness pop at 24.77 s), added BT.709 tags and rendered the final film. The coordinator called it the biggest improvement of the batch. People still read as game characters, the small grid worlds are simple, and two worlds share a lantern motif."
+}

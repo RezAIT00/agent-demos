@@ -1,0 +1,4 @@
+- [W3C colour conversions](https://www.w3.org/TR/css-color-4/#color-conversion-code) give the piecewise sRGB decoding and encoding used before and after an area average.
+- [Physically Based Rendering, fourth edition](https://www.pbr-book.org/4ed/Cameras_and_Film/Projective_Camera_Models) describes perspective projection and focus-plane sampling.
+- [Cook–Torrance reflectance and Fresnel](https://learnopengl.com/PBR/Theory) gives the reflectance model and typical dielectric values. The water approximation uses 0.0204 normal-incidence reflectance.
+- [Three.js r180 tone mapping](https://github.com/mrdoob/three.js/blob/r180/src/renderers/shaders/ShaderChunk/tonemapping_pars_fragment.glsl.js) provided a comparison for the display transform. This implementation uses the compact [Narkowicz ACES fit](https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/).
