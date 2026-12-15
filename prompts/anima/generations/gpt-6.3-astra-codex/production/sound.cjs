@@ -1,0 +1,1 @@
+﻿const fs=require("fs");eval(fs.readFileSync("music.js","utf8")+';fs.writeFileSync("score.json",JSON.stringify({strings,notes,modes},null,2));fs.writeFileSync("draft.wav",Buffer.from(wave(renderAudio())))')

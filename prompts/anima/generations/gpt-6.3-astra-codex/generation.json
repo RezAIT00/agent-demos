@@ -1,0 +1,62 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "film_title": "Anima",
+  "date": "2026-12-14",
+  "harness": "Codex CLI via T3 Code, as a delegated agent",
+  "model_requested": "gpt-6.3-astra",
+  "models": [
+    "gpt-6.3-astra, reasoning effort xhigh, default service tier (not fast/priority): the whole build, in one session"
+  ],
+  "reasoning_effort": "xhigh",
+  "prompt": "brief.md, which differs from prompt.md only in naming this PC's GPU, the output folder and a paragraph on the shared GPU queue; the task message also asked for a mind-blowing, photoreal result with every refinement pass and no subagents",
+  "generation_time_minutes": 78.3,
+  "time": {
+    "definition": "generation time = wall clock from the prompt to the final reply, minus the time the build had a job waiting in the shared GPU queue and none of its own jobs running",
+    "wall_clock_minutes": 96,
+    "gpu_queue_wait_minutes": 17.7,
+    "gpu_turn_minutes": 43.2,
+    "gpu_turns": 68,
+    "source": "the GPU queue's turns.log for jobs named anima on 2026-12-15, 02:55-04:21 UTC (2026-12-14 evening local time); waits of tickets abandoned before they started are not logged"
+  },
+  "build_time_minutes": 96,
+  "timeline_local": {
+    "prompt_sent": "2026-12-14T20:45-06:00 (about)",
+    "final_reply": "2026-12-14T22:21-06:00 (about)"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti, shared with four other builds through the gpu-turns queue",
+  "three_js": "0.180.0 (pinned import map from jsDelivr)",
+  "html_bytes": 93288,
+  "html_sha1": "4b958c20c1c2ada466cb0925a41512e71d21e229",
+  "refinement_passes": 15,
+  "physics": "the hall is the inside of a cello at 1:1,000 (750 m long, 120 m high); string tensions C 135.33 N, G 131.41 N, D 137.29 N, A 175.54 N; range C2-E4; A0 air resonance at 102 Hz; 457 buildings, 596 residents and 2,673 lanterns",
+  "score": "an original melody in C major at 66 bpm, eleven bars of 4/4: 49 notes from 44 bow changes with five double stops; every attack within 0.24 frame of the visible bow event that causes it (score.json, score_vs_events.png); synthesized in the page, no recordings",
+  "hook": "0 of 400 colour samples failed on the decoded MP4; fewest bins 6 in the first 5 s and 3 overall; lowest mean value 0.408 in the first 5 s and 0.323 overall",
+  "loop": "first and last decoded frames pixel-identical",
+  "loudness": "-13.9 LUFS integrated, -6.8 dBTP true peak",
+  "live_page": "opened directly from disk, first play icon at 4.83 s; a 40-second playback test rendered 2,391 of 2,400 frames (7 dropped) and averaged about 187 animation callbacks per second headless at 1080x1350",
+  "video": {
+    "file": "anima.mp4 (not in the repo; over GitHub's 100 MB limit)",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "codec": "h264 High, CRF 15, yuv420p, BT.709 primaries, transfer and matrix",
+    "audio": "AAC-LC 331 kb/s, 48 kHz stereo",
+    "size_bytes": 135779521,
+    "sha1": "1980c36560a2c7c578532c84820f325d48e9b4db"
+  },
+  "video_share": {
+    "file": "anima_share.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "audio": "AAC-LC 48 kHz stereo (copied from the original)",
+    "size_bytes": 86873589,
+    "sha1": "8ff270c427e94351bf4c5841c955496f0759ad03",
+    "encode": "two-pass x264 High at 17.5 Mb/s from the 135,779,521-byte CRF 15 original, BT.709 tags kept, to fit GitHub's 100 MB file limit"
+  },
+  "notes": "One of five musical worlds sent to GPT-6.3 Astra on 2026-12-14 (glass harp, steelpan, cello, concert harp, pipe organ), all sharing one GPU. The coordinating Claude Opus 5.5 session wrote the brief and judged Anima the most coherent of the five. Frame 0 looks up from a lantern-lit balcony at a blazing f-hole skylight and the sound post through light shafts and dust. At about 31 s the camera rises out through the f-hole past the bridge and the bow to a cellist under magenta stage light, then dives back in at 38 s and lands on frame 0. The agent admitted that the figures, hands and repeated architecture look computer-generated, that the opening C string is hard to see on a phone, that nobody listened to the cello, and that the brief's boats, birds and chimney smoke are absent. The coordinator found the middle (8-24 s) a lantern market and walkways that could be any hall, with doll-like people and game-style blur, and the vibrating strings barely visible. It reads as high-end real-time CG rather than footage."
+}
