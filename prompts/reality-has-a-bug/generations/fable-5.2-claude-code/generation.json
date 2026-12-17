@@ -1,0 +1,49 @@
+{
+  "label": "Fable 5.2 (Claude Code)",
+  "film_title": "Reality Has a Bug",
+  "date": "2026-12-16",
+  "harness": "Claude Code 2.1.347 (via T3 Code), as a delegated agent",
+  "model_requested": "claude-fable-5-2",
+  "model_reported": "claude-fable-5-2",
+  "reasoning_effort": "xhigh",
+  "fast_mode": false,
+  "prompt": "brief.md, with local paths removed. It differs from prompt.md in pointing to the Creates Everything film as the one to beat, naming this PC's GPU, and warning about another render on the same PC. The task message also summed up the film in a paragraph and quoted the repo owner's request",
+  "build_time_minutes": 178,
+  "timeline_utc": {
+    "prompt_sent": "2026-12-16T19:36:16Z",
+    "final_reply": "2026-12-16T22:34:26Z"
+  },
+  "gpu": "NVIDIA GeForce RTX 5090, shared for part of the build with another film's render",
+  "three_js": null,
+  "renderer": "custom WebGPU, written by the agent, no libraries: deferred surfaces, three shadow cascades, mirrored water pass, ray-marched glue, volumetric clouds; 32 complete renders averaged per frame, up to 128 when the camera moves fast (agent's description)",
+  "render_minutes": 24,
+  "html_bytes": 260043,
+  "html_sha1": "58970d0515a71727cc4e077260b75cd2459ee923",
+  "critique_passes": 4,
+  "code_law": "on all 4,080 frames the on-screen text was read back, executed again and compared with what was drawn: 28,168 lines, no mismatch; 5 of 5 deliberate errors were caught (agent's check)",
+  "determinism": "10 frames rendered alone, mid-run and from the delivered index.html: all pixels identical (agent's check)",
+  "loudness": "-14.1 LUFS integrated, 7.3 LU range, -1.2 dBTP true peak",
+  "tokens": {
+    "source": "Claude Code session log (157 API responses)",
+    "input_total": 37254395,
+    "input_uncached": 374,
+    "input_cache_read": 35257437,
+    "input_cache_write_1h": 1996584,
+    "input_cache_write_5m": 0,
+    "output_total_incl_reasoning": 594319
+  },
+  "video": {
+    "file": "reality_bug_x.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 4080,
+    "duration_seconds": 68.0,
+    "codec": "h264 High, two-pass, 9.7 Mb/s, yuv420p, BT.709, faststart",
+    "audio": "AAC-LC 256 kb/s, 48 kHz stereo",
+    "size_bytes": 84511952,
+    "sha1": "478c80364012f210f6f987ee0166114fe1e4f93a",
+    "master": "reality_bug.mp4, crf 16, AAC 320k, 266834300 bytes, sha1 0cb9ba1193c737e4994afcebdf0cfd758ffba51f, not in the repo (over GitHub's 100 MB limit)"
+  },
+  "notes": "Built in one session from one message, with no follow-ups. The coordinating Claude session wrote the brief, decoded both videos without errors, and confirmed the length, loudness and silence. It also tested the live page (glue, goats and an unknown word) with no GPU errors. Neither session could check the sound by ear."
+}

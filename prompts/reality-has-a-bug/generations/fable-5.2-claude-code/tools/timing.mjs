@@ -1,0 +1,8 @@
+// The score is written against the film's own edit log. This runs the program and story files (no browser) and writes the times the sound needs.
+import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), src = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
+const ctx = vm.createContext({ console, Math, Float32Array, window: {}, Proxy, Object, Symbol });
+vm.runInContext(['00_math.js', '01_program.js', '05_schema.js', '20_font.js', '30_terrain.js', '31_mesh.js', '32_city.js', '40_story.js'].filter(f => f !== '05_schema.js').map(src).join('\n') + `
+;window.OUT = (() => { bakeTracks(); const cur = [], cam = []; for (let t = 0; t <= T.END; t += 1 / 60) { const c = sampleT(CURT, t), k = sampleT(CAMT, t); cur.push([...c.slice(0, 3), Math.hypot(c[10], c[11], c[12])].map(v => +v.toFixed(2))); cam.push([...k.slice(0, 6)].map(v => +v.toFixed(2))); }
+  return { T, UNDO_H, press: PRESS, hits: HITS, edits: EDITS.filter(e => e.t > -2).map(({ t, op, id, ch, key, at }) => ({ t, op, id, ch, key, at })), rolls: ROLLS, smash: SMASH, strands: STRANDS.map(s => ({ t0: s.t0, t1: s.t1, kind: s.kind, x: s.x, z: s.z, broken: !!s.broken })), boats: BOATS.map(b => [b.x, b.z]), cur, cam, kbx: [KB.cx, KB.cz, KB.P], hist: Array.from({ length: 360 }, (_, i) => +histTime(25 + i / 100).toFixed(4)), bkey: BKEY }; })()`, ctx, { filename: 'film' });
+fs.mkdirSync(path.join(root, 'out'), { recursive: true }); fs.writeFileSync(path.join(root, 'out', 'timing.json'), JSON.stringify(ctx.window.OUT)); console.log('timing.json', ctx.window.OUT.press.length, 'presses', ctx.window.OUT.hits.length, 'hits');
