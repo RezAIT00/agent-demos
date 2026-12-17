@@ -1,5 +1,5 @@
 {
-  "label": "Fable 5.2 (Claude Code)",
+  "label": "Fable 5.2 (routed Fable Next?)",
   "film_title": "Reality Has a Bug",
   "date": "2026-12-16",
   "harness": "Claude Code 2.1.347 (via T3 Code), as a delegated agent",
@@ -45,5 +45,5 @@
     "sha1": "478c80364012f210f6f987ee0166114fe1e4f93a",
     "master": "reality_bug.mp4, crf 16, AAC 320k, 266834300 bytes, sha1 0cb9ba1193c737e4994afcebdf0cfd758ffba51f, not in the repo (over GitHub's 100 MB limit)"
   },
-  "notes": "Built in one session from one message, with no follow-ups. The coordinating Claude session wrote the brief, decoded both videos without errors, and confirmed the length, loudness and silence. It also tested the live page (glue, goats and an unknown word) with no GPU errors. Neither session could check the sound by ear."
+  "notes": "Labeled \"Fable 5.2 (routed Fable Next?)\" by the repo owner, who suspects requests for claude-fable-5-2 were being routed to a newer model at the time. The harness requested claude-fable-5-2, and every reply in the session log reported claude-fable-5-2. Built in one session from one message, with no follow-ups. The coordinating Claude session wrote the brief, decoded both videos without errors, and confirmed the length, loudness and silence. It also tested the live page (glue, goats and an unknown word) with no GPU errors. Neither session could check the sound by ear."
 }
