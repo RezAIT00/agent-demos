@@ -1,0 +1,3677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solstice Hollow — Infinite HDR Block World</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html, body {
+    margin: 0; padding: 0; overflow: hidden;
+    background: #0a0c10; width: 100%; height: 100%;
+    user-select: none;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #free-hint {
+    position: fixed; left: 16px; bottom: 14px;
+    color: rgba(255,248,232,0.82);
+    font: 500 12px/1.4 system-ui, -apple-system, sans-serif;
+    letter-spacing: 0.04em;
+    background: rgba(12,16,22,0.48);
+    padding: 6px 10px; border-radius: 6px;
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+    display: none;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="free-hint">Free-fly: Click to lock mouse · WASD move · Q/E down/up · Shift sprint · R reset</div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ============================================================================
+// URL MODES & GLOBAL CONSTANTS
+// ============================================================================
+const params = new URLSearchParams(window.location.search);
+const CAPTURE_MODE = params.get('capture') === '1';
+const FREE_MODE = params.get('free') === '1';
+if (FREE_MODE) document.getElementById('free-hint').style.display = 'block';
+
+const SEED = 20261218;
+const CHUNK = 16;
+const WATER_Y = 12;
+const UPPER_WATER_Y = 36;
+const CINEMATIC_DURATION = 14.0;
+
+// Block IDs (0 = air)
+const B = {
+  AIR: 0,
+  STONE: 1,
+  COBBLE: 2,
+  BASALT: 3,
+  DIRT: 4,
+  GRASS: 5,
+  SNOW: 6,
+  GRAVEL: 7,
+  BARK: 8,
+  PLANKS: 9,
+  ROOF: 10,
+  LEAVES: 11,
+  CROP_SOIL: 12,
+  CROP_GRAIN: 13,
+  ORE_BLUE: 14,
+  ORE_RED: 15,
+  ORE_GOLD: 16,
+  LANTERN: 17,
+  MOSSY: 18,
+  PATH: 19,
+  BEAM: 20,
+  CHIMNEY: 21,
+  LEAVES_GOLD: 22,
+  LEAVES_PINE: 23,
+  WATER: 24,
+  LAVA: 25,
+  GLASS: 26,
+  INTERIOR_GLOW: 27,
+  FENCE: 28,
+  CROP_FLOWER: 29,
+};
+
+// Texture array layers (0..22)
+const T = {
+  STONE: 0,
+  COBBLE: 1,
+  BASALT: 2,
+  DIRT: 3,
+  GRASS_TOP: 4,
+  GRASS_SIDE: 5,
+  SNOW: 6,
+  SNOW_SIDE: 7,
+  GRAVEL: 8,
+  BARK: 9,
+  PLANKS: 10,
+  ROOF: 11,
+  LEAVES: 12,
+  CROP_SOIL: 13,
+  CROP_GRAIN: 14,
+  ORE_BLUE: 15,
+  ORE_RED: 16,
+  ORE_GOLD: 17,
+  LANTERN: 18,
+  MOSSY: 19,
+  PATH: 20,
+  BEAM: 21,
+  INTERIOR: 22,
+  LEAVES_GOLD: 23,
+  LEAVES_PINE: 24,
+  COUNT: 25,
+};
+
+// Sunrise direction — skimming right beside the waterfall cliff crest & mountain saddle!
+const SUN_DIR = new THREE.Vector3(0.145, 0.275, -0.950).normalize();
+
+// ============================================================================
+// DETERMINISTIC HASHING & NOISE
+// ============================================================================
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const fract = x => x - Math.floor(x);
+
+function hash2i(x, z, seed = SEED) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+  h = (h ^ (h >>> 13)) | 0;
+  h = Math.imul(h, 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function hash3i(x, y, z, seed = SEED) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647) + Math.imul(seed | 0, 1442695041);
+  h = (h ^ (h >>> 13)) | 0;
+  h = Math.imul(h, 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function vnoise2(x, z, seed = SEED) {
+  const xi = Math.floor(x), zi = Math.floor(z);
+  const xf = x - xi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = zf * zf * (3 - 2 * zf);
+  const a = hash2i(xi, zi, seed);
+  const b = hash2i(xi + 1, zi, seed);
+  const c = hash2i(xi, zi + 1, seed);
+  const d = hash2i(xi + 1, zi + 1, seed);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v);
+}
+
+function fbm2(x, z, oct = 4, seed = SEED) {
+  let val = 0, amp = 0.5, freq = 1, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    val += vnoise2(x * freq, z * freq, seed + i * 97) * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.03;
+  }
+  return val / norm;
+}
+
+function ridged2(x, z, oct = 4, seed = SEED) {
+  let val = 0, amp = 0.5, freq = 1, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    let n = vnoise2(x * freq, z * freq, seed + i * 131);
+    n = 1.0 - Math.abs(n * 2.0 - 1.0);
+    n *= n;
+    val += n * amp;
+    norm += amp;
+    amp *= 0.52;
+    freq *= 2.08;
+  }
+  return val / norm;
+}
+
+function vnoise3(x, y, z, seed = SEED) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = yf * yf * (3 - 2 * yf);
+  const w = zf * zf * (3 - 2 * zf);
+  const n000 = hash3i(xi, yi, zi, seed), n100 = hash3i(xi + 1, yi, zi, seed);
+  const n010 = hash3i(xi, yi + 1, zi, seed), n110 = hash3i(xi + 1, yi + 1, zi, seed);
+  const n001 = hash3i(xi, yi, zi + 1, seed), n101 = hash3i(xi + 1, yi, zi + 1, seed);
+  const n011 = hash3i(xi, yi + 1, zi + 1, seed), n111 = hash3i(xi + 1, yi + 1, zi + 1, seed);
+  return lerp(
+    lerp(lerp(n000, n100, u), lerp(n010, n110, u), v),
+    lerp(lerp(n001, n101, u), lerp(n011, n111, u), v),
+    w
+  );
+}
+
+// Tileable periodic noise for procedural PBR textures
+function pnoise(u, v, period, seed) {
+  const x = u * period, y = v * period;
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const sx = xf * xf * (3 - 2 * xf);
+  const sy = yf * yf * (3 - 2 * yf);
+  const x0 = ((xi % period) + period) % period;
+  const y0 = ((yi % period) + period) % period;
+  const x1 = (x0 + 1) % period;
+  const y1 = (y0 + 1) % period;
+  const a = hash2i(x0, y0, seed);
+  const b = hash2i(x1, y0, seed);
+  const c = hash2i(x0, y1, seed);
+  const d = hash2i(x1, y1, seed);
+  return lerp(lerp(a, b, sx), lerp(c, d, sx), sy);
+}
+
+function pfbm(u, v, basePeriod, oct, seed) {
+  let sum = 0, amp = 0.5, norm = 0, per = basePeriod;
+  for (let i = 0; i < oct; i++) {
+    sum += pnoise(u, v, per, seed + i * 71) * amp;
+    norm += amp;
+    amp *= 0.5;
+    per *= 2;
+  }
+  return sum / norm;
+}
+
+function pVoronoi(u, v, cells, seed) {
+  const x = u * cells, y = v * cells;
+  const xi = Math.floor(x), yi = Math.floor(y);
+  let d1 = 99, d2 = 99, id = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const cx = ((xi + dx) % cells + cells) % cells;
+      const cy = ((yi + dy) % cells + cells) % cells;
+      const px = xi + dx + hash2i(cx, cy, seed) * 0.85 + 0.075;
+      const py = yi + dy + hash2i(cx, cy, seed + 313) * 0.85 + 0.075;
+      const d = Math.hypot(x - px, y - py);
+      if (d < d1) { d2 = d1; d1 = d; id = hash2i(cx, cy, seed + 911); }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return { d1, d2, edge: d2 - d1, id };
+}
+
+// ============================================================================
+// PROCEDURAL PBR TEXTURE ARRAYS (256x256 x 25 layers)
+// ============================================================================
+function buildTextureArrays() {
+  const S = 128; // crisp 128x128x25 PBR arrays + procedural GLSL micro-detail -> blazing startup + super crisp!
+  const L = T.COUNT;
+  const albedoData = new Uint8Array(S * S * L * 4);
+  const normalData = new Uint8Array(S * S * L * 4);
+  const ormData = new Uint8Array(S * S * L * 4); // R=AO, G=Roughness, B=Metalness, A=EmissiveMask(0..255 => 0..1)
+
+  const heights = new Float32Array(S * S);
+
+  function setPx(layer, x, y, r, g, b, a, ao, rough, metal, emi) {
+    const idx = ((layer * S + y) * S + x) * 4;
+    albedoData[idx]     = clamp(Math.round(r * 255), 0, 255);
+    albedoData[idx + 1] = clamp(Math.round(g * 255), 0, 255);
+    albedoData[idx + 2] = clamp(Math.round(b * 255), 0, 255);
+    albedoData[idx + 3] = clamp(Math.round(a * 255), 0, 255);
+    ormData[idx]        = clamp(Math.round(ao * 255), 0, 255);
+    ormData[idx + 1]    = clamp(Math.round(rough * 255), 0, 255);
+    ormData[idx + 2]    = clamp(Math.round(metal * 255), 0, 255);
+    ormData[idx + 3]    = clamp(Math.round(emi * 255), 0, 255);
+  }
+
+  function bakeNormals(layer, strength) {
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const xm = (x - 1 + S) % S, xp = (x + 1) % S;
+        const ym = (y - 1 + S) % S, yp = (y + 1) % S;
+        const tl = heights[ym * S + xm], tc = heights[ym * S + x], tr = heights[ym * S + xp];
+        const ml = heights[y * S + xm],                            mr = heights[y * S + xp];
+        const bl = heights[yp * S + xm], bc = heights[yp * S + x], br = heights[yp * S + xp];
+        const dx = ((tr + 2 * mr + br) - (tl + 2 * ml + bl)) * strength;
+        const dy = ((bl + 2 * bc + br) - (tl + 2 * tc + tr)) * strength;
+        const dz = 1.0;
+        const inv = 1.0 / Math.hypot(dx, dy, dz);
+        const idx = ((layer * S + y) * S + x) * 4;
+        normalData[idx]     = clamp(Math.round((-dx * inv * 0.5 + 0.5) * 255), 0, 255);
+        normalData[idx + 1] = clamp(Math.round((-dy * inv * 0.5 + 0.5) * 255), 0, 255);
+        normalData[idx + 2] = clamp(Math.round((dz * inv * 0.5 + 0.5) * 255), 0, 255);
+        normalData[idx + 3] = 255;
+      }
+    }
+  }
+
+  for (let layer = 0; layer < L; layer++) {
+    let nStrength = 1.8;
+    for (let y = 0; y < S; y++) {
+      const v = (y + 0.5) / S;
+      for (let x = 0; x < S; x++) {
+        const u = (x + 0.5) / S;
+        let r = 0.5, g = 0.5, b = 0.5, a = 1.0;
+        let ao = 1.0, rough = 0.85, metal = 0.0, emi = 0.0, h = 0.5;
+
+        if (layer === T.STONE) {
+          const strata = pfbm(u * 0.5, v * 2.0, 4, 4, 11);
+          const grain = pfbm(u, v, 8, 4, 23);
+          const vor = pVoronoi(u, v, 5, 37);
+          const crack = 1.0 - smoothstep(0.0, 0.065, vor.edge);
+          const fleck = pnoise(u, v, 32, 41);
+          const base = 0.31 + strata * 0.14 + (grain - 0.5) * 0.11 + (vor.id - 0.5) * 0.06;
+          const glint = fleck > 0.84 ? 0.12 : 0.0;
+          const c = base * (1.0 - crack * 0.55) + glint;
+          r = c * 0.96; g = c * 0.99; b = c * 1.06;
+          ao = 1.0 - crack * 0.55 - (1.0 - strata) * 0.12;
+          rough = clamp(0.76 + (1.0 - grain) * 0.2 - glint * 2.2 + crack * 0.18, 0.35, 0.98);
+          h = strata * 0.45 + grain * 0.35 - crack * 0.5;
+          nStrength = 2.6;
+        } else if (layer === T.COBBLE) {
+          const vor = pVoronoi(u, v, 4, 59);
+          const grain = pfbm(u, v, 10, 4, 67);
+          const mortar = 1.0 - smoothstep(0.025, 0.10, vor.edge);
+          const stoneShade = 0.21 + vor.id * 0.14 + (grain - 0.5) * 0.09;
+          const moss = smoothstep(0.54, 0.80, pfbm(u, v, 5, 3, 73)) * (0.28 + mortar * 0.72);
+          r = lerp(stoneShade * 0.94, 0.11, mortar);
+          g = lerp(stoneShade * 0.96, 0.12, mortar);
+          b = lerp(stoneShade * 1.04, 0.13, mortar);
+          r = lerp(r, 0.09, moss); g = lerp(g, 0.22, moss); b = lerp(b, 0.06, moss);
+          ao = (1.0 - mortar * 0.68) * (0.82 + 0.18 * grain);
+          rough = lerp(0.68 + (1 - grain) * 0.22, 0.96, mortar);
+          h = (1.0 - mortar) * (0.55 + vor.id * 0.25) + grain * 0.22;
+          nStrength = 3.6;
+        } else if (layer === T.BASALT) {
+          const grain = pfbm(u, v, 8, 4, 89);
+          const stria = pfbm(u * 2.0, v * 0.5, 6, 3, 97);
+          const vor = pVoronoi(u, v, 6, 101);
+          const crack = 1.0 - smoothstep(0.0, 0.05, vor.edge);
+          const c = (0.14 + grain * 0.09 + stria * 0.07) * (1.0 - crack * 0.5);
+          r = c * 0.92; g = c * 0.96; b = c * 1.12;
+          ao = 1.0 - crack * 0.55;
+          rough = clamp(0.54 + grain * 0.28 + crack * 0.2, 0.28, 0.95);
+          h = stria * 0.4 + grain * 0.35 - crack * 0.45;
+          nStrength = 2.8;
+        } else if (layer === T.DIRT) {
+          const n = pfbm(u, v, 7, 4, 113);
+          const n2 = pfbm(u * 2.0, v * 2.0, 14, 3, 121);
+          const peb = pVoronoi(u, v, 7, 127);
+          const isPeb = smoothstep(0.18, 0.09, peb.d1) * (peb.id > 0.72 ? 0.65 : 0);
+          r = lerp(0.16 + (n - 0.5) * 0.09 + (n2 - 0.5) * 0.04, 0.26, isPeb);
+          g = lerp(0.105 + (n - 0.5) * 0.06 + (n2 - 0.5) * 0.03, 0.22, isPeb);
+          b = lerp(0.065 + (n - 0.5) * 0.04, 0.18, isPeb);
+          ao = 0.72 + 0.28 * n;
+          rough = lerp(0.95, 0.68, isPeb);
+          h = n * 0.65 + n2 * 0.2 + isPeb * 0.25;
+          nStrength = 2.8;
+        } else if (layer === T.GRASS_TOP) {
+          const patch = pfbm(u, v, 4, 4, 137);
+          const blade = pfbm(u * 2.0, v * 2.0, 16, 3, 149);
+          const flower = pnoise(u, v, 24, 157);
+          r = 0.09 + patch * 0.09 + (blade - 0.5) * 0.05;
+          g = 0.24 + patch * 0.15 + (blade - 0.5) * 0.09;
+          b = 0.04 + patch * 0.03;
+          if (flower > 0.975) { r = 0.72; g = 0.64; b = 0.20; }
+          ao = 0.66 + blade * 0.34;
+          rough = 0.86 + (1.0 - blade) * 0.10;
+          h = blade * 0.75 + patch * 0.25;
+          nStrength = 2.4;
+        } else if (layer === T.GRASS_SIDE) {
+          const lip = 0.68 + (pfbm(u, 0.5, 6, 3, 163) - 0.5) * 0.24 + (pnoise(u, 0.25, 24, 167) - 0.5) * 0.14;
+          const isGrass = smoothstep(lip - 0.08, lip + 0.02, v);
+          const n = pfbm(u, v, 7, 4, 113);
+          const n2 = pfbm(u * 2.0, v * 2.0, 14, 3, 121);
+          const blade = pfbm(u * 2.0, v, 16, 3, 173);
+          const peb = pVoronoi(u, v, 7, 127);
+          const isPeb = smoothstep(0.18, 0.09, peb.d1) * (peb.id > 0.74 ? 0.55 : 0);
+          const dr = lerp(0.16 + (n - 0.5) * 0.09 + (n2 - 0.5) * 0.04, 0.25, isPeb);
+          const dg = lerp(0.105 + (n - 0.5) * 0.06, 0.21, isPeb);
+          const db = lerp(0.065 + (n - 0.5) * 0.04, 0.17, isPeb);
+          const gr = 0.095 + blade * 0.08;
+          const gg = 0.25 + blade * 0.14;
+          const gb = 0.04 + blade * 0.03;
+          r = lerp(dr, gr, isGrass); g = lerp(dg, gg, isGrass); b = lerp(db, gb, isGrass);
+          const lipShadow = smoothstep(lip - 0.14, lip - 0.01, v) * (1.0 - isGrass);
+          ao = (0.76 + 0.24 * n) * (1.0 - lipShadow * 0.44);
+          rough = lerp(0.94, 0.82, isGrass);
+          h = lerp(n * 0.5, 0.80 + blade * 0.20, isGrass);
+          nStrength = 2.9;
+        } else if (layer === T.SNOW) {
+          const drift = pfbm(u, v, 4, 4, 181);
+          const sparkle = hash2i(x, y, 191);
+          const isGlint = sparkle > 0.992 ? 1.0 : 0.0;
+          r = 0.84 + drift * 0.12;
+          g = 0.88 + drift * 0.10;
+          b = 0.96 + drift * 0.04;
+          ao = 0.88 + drift * 0.12;
+          rough = clamp(0.42 + (1 - drift) * 0.25 - isGlint * 0.38, 0.05, 0.85);
+          metal = isGlint * 0.4;
+          h = drift * 0.8 + pnoise(u, v, 16, 197) * 0.2;
+          nStrength = 1.4;
+        } else if (layer === T.SNOW_SIDE) {
+          const lip = 0.68 + (pfbm(u, 0.4, 5, 3, 211) - 0.5) * 0.18;
+          const isSnow = smoothstep(lip - 0.06, lip + 0.03, v);
+          const grain = pfbm(u, v, 8, 4, 23);
+          const vor = pVoronoi(u, v, 5, 37);
+          const crack = 1.0 - smoothstep(0.0, 0.06, vor.edge);
+          const sc = (0.31 + grain * 0.12) * (1 - crack * 0.48);
+          r = lerp(sc * 0.95, 0.88, isSnow);
+          g = lerp(sc * 0.99, 0.91, isSnow);
+          b = lerp(sc * 1.08, 0.97, isSnow);
+          ao = lerp(0.95 - crack * 0.45, 0.96, isSnow);
+          rough = lerp(0.80, 0.44, isSnow);
+          h = lerp(grain * 0.4 - crack * 0.3, 0.85, isSnow);
+          nStrength = 2.2;
+        } else if (layer === T.GRAVEL) {
+          const peb = pVoronoi(u, v, 9, 223);
+          const fine = pfbm(u, v, 16, 3, 227);
+          const gap = 1.0 - smoothstep(0.01, 0.08, peb.edge);
+          const hue = peb.id;
+          r = (0.28 + hue * 0.22 + fine * 0.07) * (1 - gap * 0.48);
+          g = (0.25 + hue * 0.19 + fine * 0.06) * (1 - gap * 0.48);
+          b = (0.22 + hue * 0.16 + fine * 0.05) * (1 - gap * 0.48);
+          ao = 1.0 - gap * 0.55;
+          rough = lerp(0.45 + (1 - hue) * 0.35, 0.9, gap);
+          h = (1 - gap) * (0.45 + peb.id * 0.4) + fine * 0.15;
+          nStrength = 2.8;
+        } else if (layer === T.BARK) {
+          const ridge = pfbm(u * 3.0, v * 0.6, 5, 4, 239);
+          const groove = Math.sin((u * 14.0 + ridge * 3.2) * Math.PI * 2) * 0.5 + 0.5;
+          const deep = smoothstep(0.15, 0.78, groove);
+          const moss = smoothstep(0.68, 0.9, pfbm(u, v, 4, 3, 241)) * (1 - deep * 0.5);
+          r = lerp(0.11, 0.27, deep);
+          g = lerp(0.07, 0.17, deep);
+          b = lerp(0.04, 0.10, deep);
+          r = lerp(r, 0.12, moss * 0.5); g = lerp(g, 0.24, moss * 0.5); b = lerp(b, 0.08, moss * 0.5);
+          ao = 0.50 + deep * 0.50;
+          rough = 0.86 + (1 - deep) * 0.12;
+          h = deep * 0.8 + ridge * 0.2;
+          nStrength = 3.5;
+        } else if (layer === T.PLANKS) {
+          const plankIdx = Math.floor(v * 4.0);
+          const py = fract(v * 4.0);
+          const seam = (py < 0.045 || py > 0.955) ? 1.0 : 0.0;
+          const xJoint = (Math.abs(fract(u + (plankIdx % 2) * 0.5)) < 0.018 && plankIdx % 2 === 0) ? 1.0 : 0.0;
+          const pSeed = 251 + plankIdx * 17;
+          const grain = pfbm(u * 0.7, v * 4.0, 6, 4, pSeed);
+          const pVar = hash2i(plankIdx, 7, 257) * 0.12;
+          const cut = Math.max(seam, xJoint);
+          r = (0.40 + pVar + (grain - 0.5) * 0.14) * (1 - cut * 0.65);
+          g = (0.27 + pVar * 0.7 + (grain - 0.5) * 0.10) * (1 - cut * 0.65);
+          b = (0.15 + pVar * 0.4 + (grain - 0.5) * 0.06) * (1 - cut * 0.65);
+          ao = 1.0 - cut * 0.6;
+          rough = 0.64 + (1 - grain) * 0.24 + cut * 0.2;
+          h = (1 - cut) * (0.6 + grain * 0.35);
+          nStrength = 2.6;
+        } else if (layer === T.ROOF) {
+          const row = Math.floor(v * 5.0);
+          const ry = fract(v * 5.0);
+          const sx = fract(u * 4.0 + (row % 2) * 0.5);
+          const col = Math.floor(u * 4.0 + (row % 2) * 0.5);
+          const shId = hash2i(col % 4, row, 269);
+          const gapY = ry < 0.09 ? 1.0 : 0.0;
+          const gapX = (sx < 0.04 || sx > 0.96) ? 1.0 : 0.0;
+          const grain = pfbm(u, v, 8, 3, 277);
+          const moss = smoothstep(0.68, 0.90, pfbm(u, v, 4, 3, 281)) * (0.35 + gapY * 0.65);
+          const base = (0.09 + shId * 0.065 + grain * 0.035) * (1 - Math.max(gapY, gapX) * 0.62);
+          r = lerp(base * 0.86, 0.10, moss * 0.55);
+          g = lerp(base * 0.95, 0.20, moss * 0.55);
+          b = lerp(base * 1.26, 0.08, moss * 0.55);
+          ao = (1 - gapY * 0.62) * (1 - gapX * 0.38) * (0.72 + ry * 0.28);
+          rough = lerp(0.50 + (1 - grain) * 0.24, 0.92, moss);
+          h = (1 - Math.max(gapY, gapX)) * (0.25 + ry * 0.65) + grain * 0.1;
+          nStrength = 3.5;
+        } else if (layer === T.LEAVES || layer === T.LEAVES_GOLD || layer === T.LEAVES_PINE) {
+          // Perforated leafy clusters for crisp alphaTest dappled sunlight!
+          const cl = pVoronoi(u, v, 6, layer === T.LEAVES_PINE ? 307 : 293);
+          const fine = pfbm(u, v, 12, 3, 311);
+          const leafMask = smoothstep(0.50, 0.32, cl.d1 - fine * 0.20);
+          a = leafMask > 0.32 ? 1.0 : 0.0;
+          const vMix = cl.id;
+          if (layer === T.LEAVES) {
+            r = 0.11 + vMix * 0.11 + fine * 0.05;
+            g = 0.28 + vMix * 0.18 + fine * 0.08;
+            b = 0.05 + vMix * 0.04;
+          } else if (layer === T.LEAVES_GOLD) {
+            r = 0.46 + vMix * 0.28 + fine * 0.08;
+            g = 0.30 + vMix * 0.19 + fine * 0.06;
+            b = 0.05 + vMix * 0.03;
+          } else {
+            r = 0.06 + vMix * 0.06 + fine * 0.03;
+            g = 0.19 + vMix * 0.12 + fine * 0.06;
+            b = 0.07 + vMix * 0.04;
+          }
+          ao = 0.52 + (1 - cl.d1) * 0.48;
+          rough = 0.62 + (1 - fine) * 0.24;
+          h = (1 - cl.d1) * 0.8 + fine * 0.2;
+          nStrength = 2.8;
+        } else if (layer === T.CROP_SOIL) {
+          const furrow = Math.sin(u * Math.PI * 8.0) * 0.5 + 0.5;
+          const n = pfbm(u, v, 10, 4, 331);
+          r = lerp(0.11, 0.20, furrow) + (n - 0.5) * 0.05;
+          g = lerp(0.07, 0.13, furrow) + (n - 0.5) * 0.04;
+          b = lerp(0.04, 0.08, furrow) + (n - 0.5) * 0.03;
+          ao = 0.58 + furrow * 0.42;
+          rough = lerp(0.32, 0.84, furrow);
+          h = furrow * 0.78 + n * 0.22;
+          nStrength = 3.2;
+        } else if (layer === T.CROP_GRAIN) {
+          const stalk = pfbm(u * 2.0, v * 2.0, 12, 3, 337);
+          const furrow = Math.sin(u * Math.PI * 8.0) * 0.5 + 0.5;
+          r = 0.34 + furrow * 0.22 + stalk * 0.12;
+          g = 0.29 + furrow * 0.16 + stalk * 0.10;
+          b = 0.08 + stalk * 0.04;
+          ao = 0.65 + furrow * 0.35;
+          rough = 0.78;
+          h = furrow * 0.4 + stalk * 0.6;
+          nStrength = 2.2;
+        } else if (layer === T.ORE_BLUE || layer === T.ORE_RED || layer === T.ORE_GOLD) {
+          const vor = pVoronoi(u, v, 5, 349 + layer * 13);
+          const n = pfbm(u, v, 8, 4, 367 + layer * 7);
+          const vein = (1.0 - smoothstep(0.02, 0.14, vor.edge)) * smoothstep(0.32, 0.62, n);
+          const spark = smoothstep(0.14, 0.02, vor.d1) * (vor.id > 0.68 ? 1 : 0);
+          const glow = clamp(vein * 1.1 + spark * 1.0, 0, 1);
+          const base = 0.12 + n * 0.07;
+          let cr = 0.2, cg = 0.65, cb = 1.0;
+          if (layer === T.ORE_RED) { cr = 1.0; cg = 0.18; cb = 0.12; }
+          if (layer === T.ORE_GOLD) { cr = 1.0; cg = 0.72; cb = 0.14; }
+          r = lerp(base * 0.9, cr, glow);
+          g = lerp(base * 0.96, cg, glow);
+          b = lerp(base * 1.1, cb, glow);
+          ao = lerp(0.85, 1.0, glow);
+          rough = lerp(0.62, 0.14, glow);
+          metal = lerp(0.05, 0.75, glow);
+          emi = glow;
+          h = n * 0.45 + glow * 0.5;
+          nStrength = 2.8;
+        } else if (layer === T.LANTERN) {
+          const ex = Math.abs(u - 0.5), ey = Math.abs(v - 0.5);
+          const frame = (ex > 0.36 || ey > 0.36 || (Math.abs(ex) < 0.06) || (Math.abs(ey) < 0.06)) ? 1.0 : 0.0;
+          const dist = Math.hypot(ex, ey);
+          const core = smoothstep(0.45, 0.05, dist) * (1.0 - frame);
+          r = lerp(1.0, 0.09, frame);
+          g = lerp(0.68 + core * 0.28, 0.08, frame);
+          b = lerp(0.22 + core * 0.25, 0.09, frame);
+          ao = 1.0 - frame * 0.2;
+          rough = lerp(0.18, 0.42, frame);
+          metal = frame * 0.85;
+          emi = (1.0 - frame) * (0.65 + core * 0.35);
+          h = frame * 0.8 + 0.1;
+          nStrength = 2.0;
+        } else if (layer === T.MOSSY) {
+          const vor = pVoronoi(u, v, 5, 37);
+          const grain = pfbm(u, v, 8, 4, 23);
+          const crack = 1.0 - smoothstep(0.0, 0.06, vor.edge);
+          const moss = smoothstep(0.42, 0.72, pfbm(u, v, 4, 4, 389) + (1 - v) * 0.25);
+          const base = (0.29 + (grain - 0.5) * 0.11) * (1 - crack * 0.5);
+          r = lerp(base * 0.95, 0.12 + grain * 0.08, moss);
+          g = lerp(base * 0.98, 0.28 + grain * 0.13, moss);
+          b = lerp(base * 1.04, 0.07 + grain * 0.04, moss);
+          ao = lerp(1.0 - crack * 0.5, 0.72 + grain * 0.28, moss);
+          rough = lerp(0.76, 0.94, moss);
+          h = lerp(grain * 0.4 - crack * 0.4, 0.65 + grain * 0.25, moss);
+          nStrength = 2.8;
+        } else if (layer === T.PATH) {
+          const vor = pVoronoi(u, v, 4, 401);
+          const grain = pfbm(u, v, 8, 3, 409);
+          const seam = 1.0 - smoothstep(0.02, 0.12, vor.edge);
+          const c = 0.35 + vor.id * 0.14 + (grain - 0.5) * 0.08;
+          r = lerp(c * 1.02, 0.16, seam);
+          g = lerp(c * 0.96, 0.22, seam);
+          b = lerp(c * 0.87, 0.11, seam);
+          ao = 1.0 - seam * 0.55;
+          rough = lerp(0.68, 0.94, seam);
+          h = (1 - seam) * (0.65 + vor.id * 0.2) + grain * 0.15;
+          nStrength = 2.6;
+        } else if (layer === T.BEAM) {
+          const grain = pfbm(u * 3.0, v * 0.7, 6, 4, 419);
+          const deep = smoothstep(0.2, 0.85, grain);
+          r = lerp(0.09, 0.19, deep);
+          g = lerp(0.06, 0.13, deep);
+          b = lerp(0.04, 0.08, deep);
+          ao = 0.68 + deep * 0.32;
+          rough = 0.74 + (1 - deep) * 0.2;
+          h = deep * 0.75;
+          nStrength = 2.8;
+        } else if (layer === T.INTERIOR) {
+          const glow = 1.0 - smoothstep(0.0, 0.65, Math.hypot(u - 0.5, v - 0.48));
+          const plank = pfbm(u, v * 2.0, 6, 3, 433);
+          r = 1.0;
+          g = 0.58 + glow * 0.24 + (plank - 0.5) * 0.08;
+          b = 0.20 + glow * 0.18;
+          ao = 1.0;
+          rough = 0.45;
+          emi = 0.65 + glow * 0.35;
+          h = 0.5;
+          nStrength = 0.4;
+        }
+
+        heights[y * S + x] = h;
+        setPx(layer, x, y, r, g, b, a, ao, rough, metal, emi);
+      }
+    }
+    bakeNormals(layer, nStrength);
+  }
+
+  function makeArrTex(data, isColor) {
+    const tex = new THREE.DataArrayTexture(data, S, S, L);
+    tex.format = THREE.RGBAFormat;
+    tex.type = THREE.UnsignedByteType;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 8;
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  return {
+    albedo: makeArrTex(albedoData, true),
+    normal: makeArrTex(normalData, false),
+    orm: makeArrTex(ormData, false),
+  };
+}
+
+// ============================================================================
+// WORLD LAYOUT — HAND-BUILT VALLEY + SEAMLESS INFINITE SEEDED TERRAIN
+// ============================================================================
+// River path in the lower valley (+Z = foreground, -Z = waterfall)
+function lowerRiverCenterX(z) {
+  return Math.sin(z * 0.055 - 0.4) * 3.8 + Math.sin(z * 0.021) * 1.4;
+}
+
+// Upper plateau river feeding the waterfall (-Z)
+function upperRiverCenterX(z) {
+  const t = clamp((-24 - z) / 140, 0, 1);
+  return 2.0 + Math.sin(z * 0.045 + 0.9) * 5.2 * smoothstep(0, 0.3, t) + t * 4.0;
+}
+
+// Hand-placed lava falls: ONLY hero cave lava fall + recessed natural mountainside lava veins!
+// (Wait: procedural lava falls inside chunks are now placed strictly where natural cliff terrain surrounds them!)
+const LAVA_FALLS = [
+  // Hero west cliff cavern lava fall visible right across opening shot and waterfall climb!
+  { x: -16.5, z: -18.5, topY: 25, botY: 13, radius: 1.5, hero: true },
+];
+
+// Deterministic natural cliffside lava falls (ZERO floating toaster towers — ONLY on real tall steep cliffs!)
+function getCellLavaFall(mx, mz) {
+  const h = hash2i(mx, mz, SEED + 7717);
+  if (h < 0.48) return null;
+  const x = mx * 48 + 8 + Math.floor(hash2i(mx, mz, SEED + 7723) * 32);
+  const z = mz * 48 + 8 + Math.floor(hash2i(mx, mz, SEED + 7727) * 32);
+  if (x > -55 && x < 55 && z > -55 && z < 65) return null;
+  const col = sampleColumn(x, z);
+  if (col.h < 32 || col.h > 68) return null;
+  // Require a TRUE sheer cliff drop on the +Z (camera-facing) side so lava pours right down real rock!
+  const hFront = sampleColumn(x, z + 3).h;
+  const hFront2 = sampleColumn(x, z + 5).h;
+  const hBack = sampleColumn(x, z - 2).h;
+  const hLeft = sampleColumn(x - 2, z).h;
+  const hRight = sampleColumn(x + 2, z).h;
+  if (hBack < col.h - 1 || hLeft < col.h - 3 || hRight < col.h - 3) return null;
+  const drop = col.h - Math.min(hFront, hFront2);
+  if (drop < 10) return null;
+  return { x: x + 0.5, z: z + 1.5, topY: col.h - 2, botY: Math.min(hFront, hFront2) + 1, radius: 1.0, hero: false };
+}
+
+// Pure procedural terrain column outside the hand-built valley
+function sampleProceduralRaw(wx, wz) {
+  const cont = fbm2(wx * 0.0042, wz * 0.0042, 4, SEED + 11);
+  const erode = fbm2(wx * 0.011, wz * 0.011, 3, SEED + 37);
+  const ridge = ridged2(wx * 0.0072, wz * 0.0072, 4, SEED + 71);
+  const detail = fbm2(wx * 0.036, wz * 0.036, 3, SEED + 109);
+
+  // Winding infinite rivers & alpine lakes
+  const rWarp = fbm2(wx * 0.009, wz * 0.009, 2, SEED + 151) * 14.0;
+  const rVal = Math.abs(Math.sin((wx + rWarp) * 0.022 + Math.cos(wz * 0.016) * 0.7));
+  const riverCut = smoothstep(0.11, 0.0, rVal) * (1.0 - smoothstep(0.55, 0.85, ridge));
+
+  // Keep a broad scenic valley/saddle along our sunrise flight line (-Z, slightly +X)
+  const mountainBoost = smoothstep(0.45, 0.88, cont * 0.55 + ridge * 0.65);
+  let h = 15.0 + cont * 18.0 + (erode - 0.35) * 10.0 + mountainBoost * 54.0 + (detail - 0.5) * 5.0;
+
+  // Dramatic terraced cliff bands (classic readable block world silhouettes!)
+  if (erode > 0.55 && h > 22) {
+    h = Math.round(h / 4) * 4 + (h - Math.round(h / 4) * 4) * 0.25;
+  }
+
+  // Carve lakes and rivers below WATER_Y (or upper basin)
+  const lakeNoise = fbm2(wx * 0.0085 + 9.2, wz * 0.0085 - 4.1, 3, SEED + 211);
+  if (lakeNoise < 0.30 && mountainBoost < 0.45) {
+    const lt = smoothstep(0.30, 0.16, lakeNoise);
+    h = lerp(h, WATER_Y - 3.8, lt);
+  }
+  h -= riverCut * 12.0;
+
+  // Raise high jagged alpine peaks around flanks far ahead for layered sunrise horizon
+  const peakBand = ridged2(wx * 0.0055 - 3.1, wz * 0.0055 + 1.7, 3, SEED + 307);
+  if (peakBand > 0.68 && Math.abs(wx - 22) > 22) {
+    h += smoothstep(0.68, 0.96, peakBand) * 32.0;
+  }
+
+  // Keep upper valley/saddle gently open around the sun ray corridor near z = -100
+  const sunGap = Math.exp(-Math.pow((wx - 20) / 28, 2) - Math.pow((wz + 100) / 48, 2));
+  h = lerp(h, Math.min(h, 49), sunGap * 0.85);
+
+  const moisture = fbm2(wx * 0.012 + 41, wz * 0.012 - 19, 3, SEED + 419);
+  return { h: Math.max(4, Math.min(98, Math.round(h))), waterY: WATER_Y, moisture, ridge, isValley: false };
+}
+
+// Hand-built sunrise valley heightfield
+function sampleValley(wx, wz) {
+  const nFine = (fbm2(wx * 0.08, wz * 0.08, 3, SEED + 503) - 0.5) * 2.2;
+  let h = 15.0 + Math.abs(wx) * 0.28 + nFine;
+  let waterY = WATER_Y;
+
+  // Terraced emerald valley walls rising east & west
+  if (Math.abs(wx) > 15) {
+    const wall = smoothstep(15, 48, Math.abs(wx));
+    h += wall * 24.0 + Math.floor(wall * 3.0) * 1.5;
+  }
+
+  // Village flat building pads on west and east banks
+  const westPad = Math.exp(-Math.pow((wx + 13.5) / 7.5, 2) - Math.pow((wz - 14.0) / 11.0, 2));
+  h = lerp(h, 14.2, clamp(westPad * 1.35, 0, 1));
+  const eastPad = Math.exp(-Math.pow((wx - 13.5) / 8.5, 2) - Math.pow((wz - 13.0) / 12.5, 2));
+  h = lerp(h, 14.2, clamp(eastPad * 1.35, 0, 1));
+  // Sunny grazing meadow terrace east
+  const meadow = Math.exp(-Math.pow((wx - 18.0) / 8.0, 2) - Math.pow((wz - 3.0) / 9.0, 2));
+  h = lerp(h, 15.5, clamp(meadow * 1.15, 0, 1));
+
+  // Terraced crop fields pad (east foreground)
+  if (wx >= 7 && wx <= 17 && wz >= 21 && wz <= 33) {
+    h = wz < 27 ? 14.0 : 13.0;
+  }
+
+  // Lower river channel & plunge pool (wider foreground river channel for clean hero framing!)
+  const rc = lowerRiverCenterX(wz);
+  const rDist = Math.abs(wx - rc);
+  const riverHalfW = wz < -8 ? 8.2 : lerp(6.8, 7.6, smoothstep(46, -8, wz));
+  if (wz > -25 && rDist < riverHalfW + 3.8) {
+    const cut = smoothstep(riverHalfW + 3.8, riverHalfW - 0.8, rDist);
+    const bedY = wz < -10 ? 7.2 : 8.5 + (fbm2(wx * 0.25, wz * 0.25, 2, SEED + 601) - 0.5) * 1.2;
+    h = lerp(h, bedY, cut);
+  }
+  // Dramatic waterfall plunge pool centered at (2, -19)
+  const poolD = Math.hypot((wx - 2.0) / 9.5, (wz + 19.0) / 7.5);
+  if (poolD < 1.3) {
+    h = lerp(h, 7.0, smoothstep(1.3, 0.45, poolD));
+  }
+
+  // Dramatic waterfall cliff wall rising across the north end of the valley (z <= -23)
+  const cliffZ = -23.5 + Math.sin(wx * 0.14) * 2.2 + (fbm2(wx * 0.09, wz * 0.09, 2, SEED + 613) - 0.5) * 1.8;
+  const cliffRise = smoothstep(cliffZ + 2.2, cliffZ - 3.6, wz);
+  if (cliffRise > 0.001) {
+    const plateauH = 38.5 + smoothstep(8, 36, Math.abs(wx - 2)) * 18.0 + nFine * 1.5;
+    h = lerp(h, Math.max(h, plateauH), cliffRise);
+    // Upper river channel feeding right over the cliff notch at x = -1..5
+    const urc = upperRiverCenterX(wz);
+    const urDist = Math.abs(wx - urc);
+    if (urDist < 5.6 && wz < cliffZ + 2.5) {
+      const uCut = smoothstep(5.6, 2.2, urDist);
+      h = lerp(h, 33.4, uCut * smoothstep(cliffZ + 2.5, cliffZ - 1.5, wz));
+      if (wz < cliffZ - 0.8) waterY = UPPER_WATER_Y;
+    }
+  }
+
+  // West dramatic cliff shoulder housing the glowing cavern & lava fall (-16.5, -18.5)
+  const westCliff = Math.exp(-Math.pow((wx + 19.0) / 9.5, 2) - Math.pow((wz + 17.5) / 8.5, 2));
+  if (westCliff > 0.05) {
+    h = Math.max(h, 15.0 + westCliff * 23.0 + (Math.round(westCliff * 5) * 0.8));
+  }
+
+  // Hero flanking snow-capped mountains behind the waterfall (framing the low sunrise saddle!)
+  const peakL = Math.exp(-Math.pow((wx + 32) / 24, 2) - Math.pow((wz + 76) / 24, 2));
+  const peakR = Math.exp(-Math.pow((wx - 50) / 24, 2) - Math.pow((wz + 82) / 24, 2));
+  h += peakL * 46.0 + peakR * 44.0;
+
+  // Small rocky foreground framing shoulders (keeping center river crystal open!)
+  if (wz > 30 && Math.abs(wx) > 7.5) {
+    h += smoothstep(7.5, 16, Math.abs(wx)) * 3.5;
+  }
+
+  // Gentle upper valley alpine lake behind waterfall (-4, -68)
+  const alpLake = Math.hypot((wx + 6) / 16, (wz + 68) / 14);
+  if (alpLake < 1.25 && wz < -42) {
+    h = lerp(h, 32.5, smoothstep(1.25, 0.55, alpLake));
+    waterY = UPPER_WATER_Y;
+  }
+
+  const moisture = clamp(0.65 + (fbm2(wx * 0.03, wz * 0.03, 2, SEED + 701) - 0.5) * 0.4, 0, 1);
+  return { h: Math.max(5, Math.min(96, Math.round(h))), waterY, moisture, ridge: Math.max(peakL, peakR), isValley: true };
+}
+
+// Unified seamless world height query (pure function of wx, wz, SEED)
+function sampleColumn(wx, wz) {
+  // Elliptical valley domain blending seamlessly into infinite procedural world
+  const ex = wx / 44.0;
+  const ez = (wz - 6.0) / 48.0;
+  const d = Math.hypot(ex, ez);
+  const wProc = smoothstep(0.95, 1.85, d);
+
+  if (wProc <= 0.0001) return sampleValley(wx, wz);
+  if (wProc >= 0.9999) return sampleProceduralRaw(wx, wz);
+
+  const v = sampleValley(wx, wz);
+  const p = sampleProceduralRaw(wx, wz);
+  return {
+    h: Math.round(lerp(v.h, p.h, wProc)),
+    waterY: wz < -24 ? (wProc < 0.5 ? v.waterY : p.waterY) : WATER_Y,
+    moisture: lerp(v.moisture, p.moisture, wProc),
+    ridge: lerp(v.ridge, p.ridge, wProc),
+    isValley: wProc < 0.45,
+  };
+}
+
+// Fast terrain surface height (used for camera collision checks & tree placement)
+function getGroundY(wx, wz) {
+  const col = sampleColumn(wx, wz);
+  return Math.max(col.h, col.waterY);
+}
+
+// ============================================================================
+// HAND-BUILT VALLEY & PROCEDURAL VILLAGE ARCHITECTURE
+// ============================================================================
+// Simple block stamp collector for a village house (pure deterministic!)
+function getHouseDef(hx, hz, facing, style, width, depth, wallH) {
+  // facing: 0=+X, 1=-X, 2=+Z, 3=-Z
+  const baseCol = sampleColumn(hx, hz);
+  const baseY = Math.max(baseCol.h, WATER_Y + 2);
+  return { hx, hz, baseY, facing, style, width, depth, wallH };
+}
+
+// Hero valley village cottages (arranged on both banks looking magical from bridge & river!)
+const HERO_HOUSES = [
+  getHouseDef(-12, 16, 0, 0, 6, 7, 4),  // west riverside cottage overlooking bridge
+  getHouseDef(-15, 5,  0, 1, 7, 6, 4),  // west upper cottage
+  getHouseDef(-11, 27, 0, 0, 5, 6, 3),  // west foreground boatman house
+  getHouseDef(12,  14, 1, 0, 7, 6, 4),  // east main hearth house
+  getHouseDef(14,  25, 1, 1, 5, 6, 3),  // east granary near crop fields
+  getHouseDef(11,  3,  1, 0, 6, 5, 3),  // east meadow shepherd cottage
+];
+
+// Deterministic procedural villages outside valley
+const PROCEDURAL_VILLAGES = [
+  // One scenic procedural village right along our climb-out flight!
+  [
+    getHouseDef(-16, -138, 0, 0, 6, 6, 4),
+    getHouseDef(-7,  -146, 2, 1, 5, 6, 3),
+    getHouseDef(-24, -149, 0, 0, 5, 5, 3),
+  ],
+  [
+    getHouseDef(22,  -218, 1, 0, 6, 6, 4),
+    getHouseDef(31,  -224, 1, 1, 5, 5, 3),
+  ],
+];
+
+// Deterministic extra villages in far infinite macro cells
+function getMacroVillage(mx, mz) {
+  const h = hash2i(mx, mz, SEED + 8821);
+  if (h < 0.80) return null;
+  const cx = mx * 112 + 32 + Math.floor(hash2i(mx, mz, SEED + 8831) * 48);
+  const cz = mz * 112 + 32 + Math.floor(hash2i(mx, mz, SEED + 8837) * 48);
+  if (Math.abs(cx) < 75 && Math.abs(cz) < 165) return null;
+  const c0 = sampleColumn(cx, cz);
+  if (c0.h < WATER_Y + 2 || c0.h > 42) return null;
+  const houses = [];
+  for (let i = 0; i < 3; i++) {
+    const ox = Math.round((hash2i(mx + i, mz, SEED + 8849) - 0.5) * 22);
+    const oz = Math.round((hash2i(mx, mz + i, SEED + 8861) - 0.5) * 22);
+    const col = sampleColumn(cx + ox, cz + oz);
+    if (col.h >= WATER_Y + 2 && col.h <= 44) {
+      houses.push({ hx: cx + ox, hz: cz + oz, baseY: col.h, facing: i % 4, style: i % 2, width: 5 + (i & 1), depth: 5, wallH: 3 + (i === 0 ? 1 : 0) });
+    }
+  }
+  return houses.length ? houses : null;
+}
+
+// Stamp a block house into a chunk's block writer set(wx, wy, wz, id)
+function stampHouse(house, minX, maxX, minZ, maxZ, set) {
+  const { hx, hz, baseY, facing, width, depth, wallH } = house;
+  const hw = Math.floor(width / 2);
+  const hd = Math.floor(depth / 2);
+  if (hx + hw + 2 < minX || hx - hw - 2 > maxX || hz + hd + 2 < minZ || hz - hd - 2 > maxZ) return;
+
+  // Stone foundation extending down into slope so cottages NEVER float!
+  for (let x = hx - hw; x <= hx + hw; x++) {
+    for (let z = hz - hd; z <= hz + hd; z++) {
+      const ground = sampleColumn(x, z).h;
+      for (let y = Math.min(ground - 1, baseY - 2); y <= baseY; y++) {
+        set(x, y, z, (y === baseY && x > hx - hw && x < hx + hw && z > hz - hd && z < hz + hd) ? B.PLANKS : B.COBBLE);
+      }
+      // Interior warm floor & glow backer
+      if (x > hx - hw && x < hx + hw && z > hz - hd && z < hz + hd) {
+        for (let y = baseY + 1; y <= baseY + wallH; y++) set(x, y, z, B.AIR);
+        set(x, baseY + 2, z, B.INTERIOR_GLOW);
+      }
+    }
+  }
+
+  // Timber corners & plank walls + glowing recessed glass windows
+  for (let y = baseY + 1; y <= baseY + wallH; y++) {
+    for (let x = hx - hw; x <= hx + hw; x++) {
+      for (let z = hz - hd; z <= hz + hd; z++) {
+        const onX = (x === hx - hw || x === hx + hw);
+        const onZ = (z === hz - hd || z === hz + hd);
+        if (!onX && !onZ) continue;
+        if (onX && onZ) {
+          set(x, y, z, B.BEAM);
+        } else {
+          // Door on facing side
+          const isFront = (facing === 0 && x === hx + hw && z === hz) ||
+                          (facing === 1 && x === hx - hw && z === hz) ||
+                          (facing === 2 && z === hz + hd && x === hx) ||
+                          (facing === 3 && z === hz - hd && x === hx);
+          if (isFront && y <= baseY + 2) {
+            set(x, y, z, y === baseY + 1 ? B.AIR : B.BEAM);
+          } else if (y === baseY + 2 && ((onX && Math.abs(z - hz) === 1) || (onZ && Math.abs(x - hx) === 1) || (!isFront && (x === hx || z === hz)))) {
+            set(x, y, z, B.GLASS);
+          } else {
+            set(x, y, z, y === baseY + 1 && hash2i(x, z, SEED) > 0.45 ? B.COBBLE : B.PLANKS);
+          }
+        }
+      }
+    }
+  }
+
+  // Pitched overhanging dark-slate roof along Z or X axis
+  const alongZ = depth >= width;
+  const halfSpan = alongZ ? hw : hd;
+  const roofTop = baseY + wallH + halfSpan + 1;
+  for (let s = 0; s <= halfSpan + 1; s++) {
+    const ry = baseY + wallH + s;
+    if (alongZ) {
+      for (let z = hz - hd - 1; z <= hz + hd + 1; z++) {
+        const xl = hx - hw - 1 + s;
+        const xr = hx + hw + 1 - s;
+        if (xl <= xr) {
+          set(xl, ry, z, B.ROOF);
+          set(xr, ry, z, B.ROOF);
+          // Fill gable ends with timber/planks
+          if (z === hz - hd || z === hz + hd) {
+            for (let gx = xl + 1; gx < xr; gx++) set(gx, ry, z, B.PLANKS);
+          }
+        }
+      }
+    } else {
+      for (let x = hx - hw - 1; x <= hx + hw + 1; x++) {
+        const zl = hz - hd - 1 + s;
+        const zr = hz + hd + 1 - s;
+        if (zl <= zr) {
+          set(x, ry, zl, B.ROOF);
+          set(x, ry, zr, B.ROOF);
+          if (x === hx - hw || x === hx + hw) {
+            for (let gz = zl + 1; gz < zr; gz++) set(x, ry, gz, B.PLANKS);
+          }
+        }
+      }
+    }
+  }
+
+  // Chimney stack (matches smoke emitter positions!)
+  const chX = hx + (facing === 0 ? -hw + 1 : hw - 1);
+  const chZ = hz - hd + 1;
+  for (let y = baseY + 1; y <= roofTop + 2; y++) set(chX, y, chZ, B.COBBLE);
+
+  // Exterior doorway lantern
+  const lx = facing === 0 ? hx + hw + 1 : facing === 1 ? hx - hw - 1 : hx;
+  const lz = facing === 2 ? hz + hd + 1 : facing === 3 ? hz - hd - 1 : hz + 1;
+  set(lx, baseY + 3, lz, B.LANTERN);
+  set(lx, baseY + 2, lz, B.AIR);
+}
+
+// Compute chimney smoke origins
+const SMOKE_SOURCES = [];
+for (const h of HERO_HOUSES) {
+  const hw = Math.floor(h.width / 2), hd = Math.floor(h.depth / 2);
+  const alongZ = h.depth >= h.width;
+  const roofTop = h.baseY + h.wallH + (alongZ ? hw : hd) + 1;
+  SMOKE_SOURCES.push({
+    x: h.hx + (h.facing === 0 ? -hw + 1 : hw - 1) + 0.5,
+    y: roofTop + 3.2,
+    z: h.hz - hd + 1 + 0.5,
+  });
+}
+for (const v of PROCEDURAL_VILLAGES) {
+  for (const h of v) {
+    const hw = Math.floor(h.width / 2), hd = Math.floor(h.depth / 2);
+    const alongZ = h.depth >= h.width;
+    const roofTop = h.baseY + h.wallH + (alongZ ? hw : hd) + 1;
+    SMOKE_SOURCES.push({
+      x: h.hx + (h.facing === 0 ? -hw + 1 : hw - 1) + 0.5,
+      y: roofTop + 3.2,
+      z: h.hz - hd + 1 + 0.5,
+    });
+  }
+}
+
+// Hero lantern positions (for warm real point lights!)
+const HERO_LANTERNS = [
+  { x: -6.5, y: 17.5, z: 16.5 }, // bridge west post
+  { x:  6.5, y: 17.5, z: 16.5 }, // bridge east post
+  { x: -3.5, y: 15.8, z: 33.5 }, // foreground riverside post!
+  { x:  5.5, y: 15.8, z: 28.5 }, // east path lantern
+  { x: -8.5, y: 17.2, z: 16.5 }, // cottage 1 doorway
+  { x:  8.5, y: 17.2, z: 15.5 }, // cottage 4 doorway
+];
+
+// Deterministic trees query inside any chunk (with 1-chunk neighbor bleed so NO clipped crowns!)
+function getChunkTrees(cx, cz) {
+  const trees = [];
+  const x0 = cx * CHUNK, z0 = cz * CHUNK;
+  // Hand-placed hero framing trees in the sunrise valley
+  if (Math.abs(cx) <= 3 && cz >= -3 && cz <= 4) {
+    const heroTrees = [
+      // Foreground overhanging left & right framing trees (god rays stream right through these!)
+      { wx: -8,  wz: 34, type: 2, h: 7 },  // golden autumn birch framing upper left!
+      { wx:  9,  wz: 36, type: 0, h: 8 },  // lush broadleaf framing right!
+      { wx: -12, wz: 39, type: 1, h: 9 },
+      { wx:  14, wz: 31, type: 2, h: 6 },
+      // Village & slope framing trees
+      { wx: -20, wz: 21, type: 1, h: 9 },
+      { wx: -21, wz: 11, type: 0, h: 7 },
+      { wx: -24, wz: 2,  type: 1, h: 10 },
+      { wx: -19, wz: -5, type: 2, h: 7 },
+      { wx:  20, wz: 19, type: 0, h: 8 },
+      { wx:  23, wz: 9,  type: 2, h: 7 },
+      { wx:  21, wz: -2, type: 1, h: 9 },
+      { wx:  17, wz: -10,type: 0, h: 8 },
+      // Waterfall cliff crowning conifers & golden birch
+      { wx: -10, wz: -26, type: 1, h: 10 },
+      { wx:  10, wz: -25, type: 1, h: 11 },
+      { wx:  14, wz: -29, type: 2, h: 7 },
+      { wx: -16, wz: -30, type: 1, h: 9 },
+      { wx:  22, wz: -28, type: 1, h: 10 },
+      { wx: -25, wz: -28, type: 0, h: 8 },
+    ];
+    for (const ht of heroTrees) {
+      if (ht.wx >= x0 && ht.wx < x0 + CHUNK && ht.wz >= z0 && ht.wz < z0 + CHUNK) {
+        const col = sampleColumn(ht.wx, ht.wz);
+        trees.push({ ...ht, wy: col.h + 1 });
+      }
+    }
+    return trees;
+  }
+
+  // Deterministic procedural forest across the entire infinite world
+  const count = 4;
+  for (let i = 0; i < count; i++) {
+    const r = hash3i(cx, i, cz, SEED + 5501);
+    const tx = Math.floor(hash3i(cx, i * 3 + 1, cz, SEED + 5507) * CHUNK);
+    const tz = Math.floor(hash3i(cx, i * 3 + 2, cz, SEED + 5519) * CHUNK);
+    const wx = x0 + tx, wz = z0 + tz;
+    const col = sampleColumn(wx, wz);
+    const density = 0.25 + col.moisture * 0.65;
+    if (r > density) continue;
+    if (col.h <= Math.max(WATER_Y + 1, col.waterY + 1) || col.h > 53) continue;
+    // Skip procedural village footprints
+    let nearVillage = false;
+    for (const v of PROCEDURAL_VILLAGES) {
+      for (const hh of v) if (Math.abs(wx - hh.hx) < 6 && Math.abs(wz - hh.hz) < 6) nearVillage = true;
+    }
+    if (nearVillage) continue;
+    // Skip cliff faces
+    const sMax = Math.max(
+      Math.abs(sampleColumn(wx + 2, wz).h - col.h),
+      Math.abs(sampleColumn(wx - 2, wz).h - col.h),
+      Math.abs(sampleColumn(wx, wz + 2).h - col.h),
+      Math.abs(sampleColumn(wx, wz - 2).h - col.h)
+    );
+    if (sMax > 3) continue;
+    // Archetype: pine higher up, broadleaf & golden birch in warm valleys
+    const type = col.h > 34 ? 1 : (hash3i(wx, 9, wz, SEED + 5527) > 0.78 ? 2 : (hash3i(wx, 3, wz, SEED + 5531) > 0.45 ? 0 : 1));
+    const h = type === 1 ? 7 + Math.floor(hash2i(wx, wz, SEED + 5557) * 5) : 5 + Math.floor(hash2i(wx, wz, SEED + 5563) * 3);
+    trees.push({ wx, wy: col.h + 1, wz, type, h });
+  }
+  return trees;
+}
+
+// ============================================================================
+// CHUNK DATA GENERATOR (16x16 x Y_MAX, padded 18x18 neighbors for zero seams!)
+// ============================================================================
+const MAX_Y = 104;
+
+function buildChunkVoxels(cx, cz) {
+  const ox = cx * CHUNK, oz = cz * CHUNK;
+  // Padded grid: x in [-1..CHUNK], z in [-1..CHUNK] -> stride 18
+  const P = CHUNK + 2;
+  const vol = new Uint8Array(P * P * MAX_Y);
+  const surfH = new Int16Array(P * P);
+  const waterArr = new Int16Array(P * P);
+
+  const vIdx = (lx, y, lz) => ((lz + 1) * P + (lx + 1)) * MAX_Y + y;
+  const setWorld = (wx, wy, wz, id) => {
+    const lx = wx - ox, lz = wz - oz;
+    if (lx < -1 || lx > CHUNK || lz < -1 || lz > CHUNK || wy < 0 || wy >= MAX_Y) return;
+    vol[vIdx(lx, wy, lz)] = id;
+  };
+  const getWorld = (wx, wy, wz) => {
+    const lx = wx - ox, lz = wz - oz;
+    if (lx < -1 || lx > CHUNK || lz < -1 || lz > CHUNK || wy < 0 || wy >= MAX_Y) return B.AIR;
+    return vol[vIdx(lx, wy, lz)];
+  };
+
+  // Pass 1: Terrain column fill
+  for (let lz = -1; lz <= CHUNK; lz++) {
+    for (let lx = -1; lx <= CHUNK; lx++) {
+      const wx = ox + lx, wz = oz + lz;
+      const col = sampleColumn(wx, wz);
+      const h = clamp(col.h, 2, MAX_Y - 6);
+      const wyWater = col.waterY;
+      surfH[(lz + 1) * P + (lx + 1)] = h;
+      waterArr[(lz + 1) * P + (lx + 1)] = wyWater;
+
+      // Determine local steepness for cliff stone / mossy rock exposure
+      const nH = sampleColumn(wx, wz - 1).h;
+      const sH = sampleColumn(wx, wz + 1).h;
+      const eH = sampleColumn(wx + 1, wz).h;
+      const wH = sampleColumn(wx - 1, wz).h;
+      const slope = Math.max(Math.abs(h - nH), Math.abs(h - sH), Math.abs(h - eH), Math.abs(h - wH));
+
+      const isSnow = h >= 58 || (h >= 52 && col.moisture > 0.45 && slope <= 2);
+      const isUnderwater = h < wyWater;
+      const nearWaterfall = Math.hypot(wx - 2.0, wz + 20.0) < 12.5;
+      const isCliff = slope >= 3 || nearWaterfall;
+
+      for (let y = 0; y <= h; y++) {
+        let id = B.STONE;
+        if (y === h) {
+          if (isUnderwater) {
+            id = B.GRAVEL;
+          } else if (isSnow) {
+            id = B.SNOW;
+          } else if (h <= wyWater + 1 && !col.isValley) {
+            id = B.GRAVEL;
+          } else if (isCliff) {
+            id = nearWaterfall ? B.BASALT : (col.moisture > 0.52 && hash2i(wx, wz, SEED + 99) > 0.42 ? B.MOSSY : B.STONE);
+          } else {
+            id = B.GRASS;
+          }
+        } else if (y >= h - 2 && !isCliff && !isSnow && !isUnderwater) {
+          id = B.DIRT;
+        } else if (isCliff && y >= h - 8 && (nearWaterfall || hash3i(wx, y, wz, SEED + 443) > 0.72)) {
+          id = nearWaterfall ? B.BASALT : B.MOSSY;
+        }
+
+        // Exposed rock faces get occasional subtle glowing ore veins in caves/cliffs
+        if ((id === B.STONE || id === B.BASALT) && y >= 10 && y <= 55) {
+          const oreN = vnoise3(wx * 0.22, y * 0.22, wz * 0.22, SEED + 919);
+          if (oreN > 0.87) {
+            const pick = hash3i(Math.floor(wx / 3), Math.floor(y / 3), Math.floor(wz / 3), SEED + 929);
+            id = pick < 0.36 ? B.ORE_BLUE : (pick < 0.70 ? B.ORE_RED : B.ORE_GOLD);
+          }
+        }
+
+        vol[vIdx(lx, y, lz)] = id;
+      }
+
+      // Water volume fill
+      if (isUnderwater) {
+        for (let y = h + 1; y <= wyWater; y++) {
+          vol[vIdx(lx, y, lz)] = B.WATER;
+        }
+      }
+    }
+  }
+
+  // Pass 2: Carve hero cavern in west valley cliff (-16.5, -18.5) with wide visible opening!
+  const minX = ox - 1, maxX = ox + CHUNK, minZ = oz - 1, maxZ = oz + CHUNK;
+  if (minX <= -8 && maxX >= -25 && minZ <= -10 && maxZ >= -26) {
+    for (let wz = Math.max(minZ, -26); wz <= Math.min(maxZ, -10); wz++) {
+      for (let wx = Math.max(minX, -25); wx <= Math.min(maxX, -8); wx++) {
+        for (let y = 12; y <= 28; y++) {
+          const dx = (wx + 16.5) / 5.8;
+          const dy = (y - 19.2) / 6.5;
+          const dz = (wz + 17.5) / 5.6;
+          const d = dx * dx + dy * dy + dz * dz;
+          // Wide open cavern arch facing camera (+X, +Z) so glowing lava fall & ore shine clearly!
+          const mouth = (wx > -19 && wz > -20) && Math.hypot((wx + 13.0) / 5.4, (y - 19.0) / 6.2) < 1.15;
+          if (d < 0.96 || mouth) {
+            setWorld(wx, y, wz, B.AIR);
+          } else if (d < 1.56) {
+            const cur = getWorld(wx, y, wz);
+            if (cur !== B.AIR && cur !== B.WATER) {
+              const o = vnoise3(wx * 0.36, y * 0.36, wz * 0.36, SEED + 1213);
+              if (o > 0.63) {
+                const pk = hash3i(wx, y, wz, SEED + 1223);
+                setWorld(wx, y, wz, pk < 0.36 ? B.ORE_BLUE : (pk < 0.69 ? B.ORE_RED : B.ORE_GOLD));
+              } else {
+                setWorld(wx, y, wz, B.BASALT);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Pass 3: Procedural cliff cave pockets & ore veins everywhere in the infinite world
+  if (!(cx >= -3 && cx <= 3 && cz >= -3 && cz <= 3)) {
+    for (let lz = -1; lz <= CHUNK; lz += 1) {
+      for (let lx = -1; lx <= CHUNK; lx += 1) {
+        const wx = ox + lx, wz = oz + lz;
+        const h = surfH[(lz + 1) * P + (lx + 1)];
+        if (h < 22 || h > 68) continue;
+        for (let y = Math.max(WATER_Y + 2, h - 18); y <= h - 4; y++) {
+          const c = vnoise3(wx * 0.085, y * 0.11, wz * 0.085, SEED + 3109);
+          if (c > 0.72) {
+            setWorld(wx, y, wz, B.AIR);
+          } else if (c > 0.64 && vol[vIdx(lx, y, lz)] === B.STONE) {
+            const o = hash3i(wx, y, wz, SEED + 3121);
+            if (o > 0.88) vol[vIdx(lx, y, lz)] = o > 0.96 ? B.ORE_GOLD : (o > 0.92 ? B.ORE_BLUE : B.ORE_RED);
+            else vol[vIdx(lx, y, lz)] = B.BASALT;
+          }
+        }
+      }
+    }
+  }
+
+  // Pass 4: Lava falls carved directly INTO natural dark cliff rock (zero toaster towers!)
+  const checkLava = (lf) => {
+    if (!lf) return;
+    const lx0 = Math.floor(lf.x), lz0 = Math.floor(lf.z);
+    if (lx0 + 3 < minX || lx0 - 3 > maxX || lz0 + 3 < minZ || lz0 - 3 > maxZ) return;
+    const y0 = Math.floor(lf.botY), y1 = Math.floor(lf.topY);
+    if (!lf.hero) {
+      // Only replace solid rock immediately flanking the natural cliff lava slit
+      for (let y = y0; y <= y1 + 1; y++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const cur = getWorld(lx0 + dx, y, lz0 - 1);
+          if (cur !== B.AIR && cur !== B.WATER) {
+            const o = hash3i(lx0 + dx, y, lz0 - 1, SEED + 1291);
+            setWorld(lx0 + dx, y, lz0 - 1, o > 0.88 ? B.ORE_GOLD : (o > 0.80 ? B.ORE_RED : B.BASALT));
+          }
+        }
+      }
+    }
+    for (let y = y0; y <= y1; y++) {
+      setWorld(lx0, y, lz0, B.LAVA);
+      if (lf.hero) setWorld(lx0 - 1, y, lz0, B.LAVA);
+      if (y === y0) {
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            setWorld(lx0 + dx, y, lz0 + dz, B.LAVA);
+            setWorld(lx0 + dx, y - 1, lz0 + dz, B.BASALT);
+          }
+        }
+      }
+    }
+  };
+  for (const lf of LAVA_FALLS) checkLava(lf);
+  const mx0 = Math.floor(minX / 48), mx1 = Math.floor(maxX / 48);
+  const mz0 = Math.floor(minZ / 48), mz1 = Math.floor(maxZ / 48);
+  for (let mz = mz0; mz <= mz1; mz++) {
+    for (let mx = mx0; mx <= mx1; mx++) checkLava(getCellLavaFall(mx, mz));
+  }
+
+  // Pass 5: Hand-built hero valley details (waterfall curtain, bridge, paths, crops, riverside lanterns!)
+  if (minX <= 26 && maxX >= -26 && minZ <= 42 && maxZ >= -28) {
+    // Tall wide waterfall curtain pouring cleanly off continuous dark mossy basalt cliffs (ZERO side slits!)
+    for (let wx = -5; wx <= 8; wx++) {
+      if (wx < -1 || wx > 4) {
+        // Solid cliff shoulders sealing upper river edges!
+        for (let y = WATER_Y; y <= UPPER_WATER_Y + 2; y++) {
+          setWorld(wx, y, -24, B.BASALT);
+          setWorld(wx, y, -23, B.BASALT);
+          setWorld(wx, y, -22, (y <= 30 && hash3i(wx, y, -22, SEED) > 0.35) ? B.MOSSY : B.BASALT);
+        }
+      } else {
+        for (let y = WATER_Y; y <= UPPER_WATER_Y - 1; y++) setWorld(wx, y, -23, B.BASALT);
+        for (let y = WATER_Y; y <= UPPER_WATER_Y; y++) setWorld(wx, y, -22, B.WATER);
+        setWorld(wx, UPPER_WATER_Y, -23, B.WATER);
+        setWorld(wx, UPPER_WATER_Y, -24, B.WATER);
+        setWorld(wx, UPPER_WATER_Y, -25, B.WATER);
+        // Stepped churning lower cascade apron
+        if (wx >= 0 && wx <= 3) {
+          setWorld(wx, WATER_Y + 1, -21, B.WATER);
+          setWorld(wx, WATER_Y + 2, -21, B.WATER);
+        }
+      }
+    }
+    // Arched stone & timber bridge across river at z = 15..17, x = -8..8 (SOLID connected curve with corbelled arch!)
+    if (minX <= 9 && maxX >= -9 && minZ <= 18 && maxZ >= 14) {
+      for (let wx = -8; wx <= 8; wx++) {
+        const arch = Math.abs(wx) <= 2 ? 2 : (Math.abs(wx) <= 5 ? 1 : 0);
+        const deckY = 14 + arch;
+        for (let wz = 15; wz <= 17; wz++) {
+          setWorld(wx, deckY - 1, wz, B.COBBLE);
+          // Stepped corbels underneath bridge arch for authentic medieval stone arch curve!
+          if (Math.abs(wx) === 4 || Math.abs(wx) === 5) setWorld(wx, deckY - 2, wz, B.COBBLE);
+          setWorld(wx, deckY, wz, wz === 16 ? B.PATH : B.COBBLE);
+          for (let y = deckY + 1; y <= deckY + 4; y++) setWorld(wx, y, wz, B.AIR);
+        }
+        // Submerged piers at +/- 5
+        if (Math.abs(wx) === 5) {
+          for (let wz = 15; wz <= 17; wz++) {
+            for (let y = 7; y < deckY - 1; y++) setWorld(wx, y, wz, B.COBBLE);
+          }
+        }
+        // Bridge parapet rails & warm lanterns at ends
+        if (Math.abs(wx) === 6) {
+          setWorld(wx, deckY + 1, 15, B.BEAM);
+          setWorld(wx, deckY + 2, 15, B.LANTERN);
+          setWorld(wx, deckY + 1, 17, B.BEAM);
+          setWorld(wx, deckY + 2, 17, B.LANTERN);
+        } else if (Math.abs(wx) <= 6 && Math.abs(wx) % 2 === 0) {
+          setWorld(wx, deckY + 1, 15, B.FENCE);
+          setWorld(wx, deckY + 1, 17, B.FENCE);
+        }
+      }
+    }
+
+    // Terraced crop fields (east foreground) with grounded dry-stone retaining foundation!
+    if (minX <= 17 && maxX >= 8 && minZ <= 32 && maxZ >= 21) {
+      for (let wx = 9; wx <= 16; wx++) {
+        for (let wz = 22; wz <= 30; wz++) {
+          const cy = wz < 27 ? 14 : 13;
+          // Solid cobblestone retaining wall down into ground so terrace never floats over bank!
+          for (let y = 9; y < cy; y++) setWorld(wx, y, wz, B.COBBLE);
+          if (wx === 12) {
+            setWorld(wx, cy, wz, B.WATER);
+            setWorld(wx, cy - 1, wz, B.DIRT);
+          } else {
+            setWorld(wx, cy, wz, B.CROP_SOIL);
+            setWorld(wx, cy + 1, wz, B.CROP_GRAIN);
+          }
+          if (wz === 27 && wx !== 12) setWorld(wx, 14, wz, B.COBBLE);
+        }
+      }
+    }
+
+    // Stone footpaths connecting cottages & bridge
+    const paintPath = (wx, wz) => {
+      if (wx < minX || wx > maxX || wz < minZ || wz > maxZ) return;
+      const col = sampleColumn(wx, wz);
+      if (col.h >= WATER_Y + 1) setWorld(wx, col.h, wz, B.PATH);
+    };
+    for (let wx = -13; wx <= -7; wx++) { paintPath(wx, 16); paintPath(wx, 17); }
+    for (let wx = 7; wx <= 13; wx++) { paintPath(wx, 16); paintPath(wx, 15); }
+    for (let wz = 5; wz <= 27; wz++) { paintPath(-9, wz); paintPath(9, wz); }
+
+    // Hero riverside foreground lantern post (-3.5, 33.5) and east bank lantern (5.5, 28.5)
+    for (const lp of [{ x: -4, z: 33 }, { x: 5, z: 28 }]) {
+      if (lp.x >= minX && lp.x <= maxX && lp.z >= minZ && lp.z <= maxZ) {
+        const gy = sampleColumn(lp.x, lp.z).h;
+        setWorld(lp.x, gy, lp.z, B.COBBLE);
+        setWorld(lp.x, gy + 1, lp.z, B.BEAM);
+        setWorld(lp.x, gy + 2, lp.z, B.BEAM);
+        setWorld(lp.x, gy + 3, lp.z, B.LANTERN);
+      }
+    }
+  }
+
+  // Pass 6: Houses (Hero + Procedural villages)
+  for (const h of HERO_HOUSES) stampHouse(h, minX, maxX, minZ, maxZ, setWorld);
+  for (const v of PROCEDURAL_VILLAGES) for (const h of v) stampHouse(h, minX, maxX, minZ, maxZ, setWorld);
+  const vmx0 = Math.floor(minX / 112) - 1, vmx1 = Math.floor(maxX / 112) + 1;
+  const vmz0 = Math.floor(minZ / 112) - 1, vmz1 = Math.floor(maxZ / 112) + 1;
+  for (let mz = vmz0; mz <= vmz1; mz++) {
+    for (let mx = vmx0; mx <= vmx1; mx++) {
+      const vh = getMacroVillage(mx, mz);
+      if (vh) for (const h of vh) stampHouse(h, minX, maxX, minZ, maxZ, setWorld);
+    }
+  }
+
+  // Pass 7: Trees from 3x3 neighbor chunks (ZERO clipped leaves at chunk seams!)
+  for (let dcz = -1; dcz <= 1; dcz++) {
+    for (let dcx = -1; dcx <= 1; dcx++) {
+      const trees = getChunkTrees(cx + dcx, cz + dcz);
+      for (const tr of trees) {
+        const { wx, wy, wz, type, h } = tr;
+        if (wx + 4 < minX || wx - 4 > maxX || wz + 4 < minZ || wz - 4 > maxZ) continue;
+        // Trunk rooted deep into slope so ZERO floating trunks!
+        for (let y = wy - 4; y < wy + h; y++) setWorld(wx, y, wz, B.BARK);
+        if (type === 1) {
+          // Layered alpine spruce/pine spire
+          const layers = Math.max(3, Math.floor(h * 0.72));
+          for (let ly = 0; ly < layers; ly++) {
+            const y = wy + h - layers + ly;
+            const r = Math.max(0, Math.floor((layers - 1 - ly) * 0.55) + (ly % 2 === 0 ? 1 : 0));
+            for (let dz = -r; dz <= r; dz++) {
+              for (let dx = -r; dx <= r; dx++) {
+                if (dx === 0 && dz === 0 && y < wy + h) continue;
+                if (Math.abs(dx) + Math.abs(dz) > r + 1) continue;
+                if (getWorld(wx + dx, y, wz + dz) === B.AIR) setWorld(wx + dx, y, wz + dz, B.LEAVES_PINE);
+              }
+            }
+          }
+          setWorld(wx, wy + h, wz, B.LEAVES_PINE);
+          setWorld(wx, wy + h + 1, wz, B.LEAVES_PINE);
+        } else {
+          // Broadleaf oak or golden autumn birch crown
+          const leafId = type === 2 ? B.LEAVES_GOLD : B.LEAVES;
+          const topY = wy + h - 1;
+          for (let dy = -1; dy <= 2; dy++) {
+            const r = dy === 2 ? 1 : (dy === -1 ? 2 : 3);
+            for (let dz = -r; dz <= r; dz++) {
+              for (let dx = -r; dx <= r; dx++) {
+                const dist = Math.hypot(dx, dz, dy * 1.15);
+                if (dist > r + 0.35) continue;
+                if (Math.abs(dx) === r && Math.abs(dz) === r && hash3i(wx + dx, topY + dy, wz + dz, SEED + 77) > 0.35) continue;
+                if (getWorld(wx + dx, topY + dy, wz + dz) === B.AIR) setWorld(wx + dx, topY + dy, wz + dz, leafId);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return { vol, surfH, waterArr, P };
+}
+
+// ============================================================================
+// CHUNK MESHER (Convex Bevel Masks + 4-Corner Smooth AO + Grass Tufts + Water/Lava/Glass)
+// ============================================================================
+function isSolid(id) {
+  return id !== B.AIR && id !== B.WATER && id !== B.LAVA && id !== B.GLASS && id !== B.LEAVES && id !== B.LEAVES_GOLD && id !== B.LEAVES_PINE && id !== B.FENCE;
+}
+function isOpaqueForCull(id) {
+  return isSolid(id) && id !== B.CROP_GRAIN;
+}
+function isLeaf(id) {
+  return id === B.LEAVES || id === B.LEAVES_GOLD || id === B.LEAVES_PINE;
+}
+
+// 6 faces with CCW winding, tangent axes U & V, neighbor check directions
+const FACES = [
+  { dir: [ 1, 0, 0], corners: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]], uAxis:[0,0,-1], vAxis:[0,1,0], side: 1 }, // +X
+  { dir: [-1, 0, 0], corners: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]], uAxis:[0,0, 1], vAxis:[0,1,0], side: 1 }, // -X
+  { dir: [ 0, 1, 0], corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]], uAxis:[1,0, 0], vAxis:[0,0,-1], side: 0 }, // +Y
+  { dir: [ 0,-1, 0], corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], uAxis:[1,0, 0], vAxis:[0,0, 1], side: 2 }, // -Y
+  { dir: [ 0, 0, 1], corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]], uAxis:[1,0, 0], vAxis:[0,1,0], side: 1 }, // +Z
+  { dir: [ 0, 0,-1], corners: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]], uAxis:[-1,0,0], vAxis:[0,1,0], side: 1 }, // -Z
+];
+
+function tileForBlockFace(id, side, aboveId) {
+  if (id === B.GRASS) {
+    if (aboveId === B.SNOW) return side === 0 ? T.SNOW : T.SNOW_SIDE;
+    return side === 0 ? T.GRASS_TOP : (side === 1 ? T.GRASS_SIDE : T.DIRT);
+  }
+  if (id === B.SNOW) return side === 0 ? T.SNOW : T.SNOW_SIDE;
+  if (id === B.STONE) return T.STONE;
+  if (id === B.COBBLE) return T.COBBLE;
+  if (id === B.BASALT) return T.BASALT;
+  if (id === B.DIRT) return T.DIRT;
+  if (id === B.GRAVEL) return T.GRAVEL;
+  if (id === B.BARK) return side === 1 ? T.BARK : T.BEAM;
+  if (id === B.PLANKS) return T.PLANKS;
+  if (id === B.ROOF) return T.ROOF;
+  if (id === B.LEAVES) return T.LEAVES;
+  if (id === B.LEAVES_GOLD) return T.LEAVES_GOLD;
+  if (id === B.LEAVES_PINE) return T.LEAVES_PINE;
+  if (id === B.CROP_SOIL) return side === 0 ? T.CROP_SOIL : T.DIRT;
+  if (id === B.CROP_GRAIN) return T.CROP_GRAIN;
+  if (id === B.ORE_BLUE) return T.ORE_BLUE;
+  if (id === B.ORE_RED) return T.ORE_RED;
+  if (id === B.ORE_GOLD) return T.ORE_GOLD;
+  if (id === B.LANTERN) return T.LANTERN;
+  if (id === B.MOSSY) return T.MOSSY;
+  if (id === B.PATH) return side === 0 ? T.PATH : T.COBBLE;
+  if (id === B.BEAM) return T.BEAM;
+  if (id === B.INTERIOR_GLOW) return T.INTERIOR;
+  return T.STONE;
+}
+
+function emissiveForBlock(id) {
+  if (id === B.ORE_BLUE) return 3.6;
+  if (id === B.ORE_RED) return 4.2;
+  if (id === B.ORE_GOLD) return 3.8;
+  if (id === B.LANTERN) return 3.4;
+  if (id === B.INTERIOR_GLOW) return 2.8;
+  return 0.0;
+}
+
+function pushFace(buf, wx, wy, wz, face, tile, aoArr, metaWet, metaSeed, metaEmi, bevelMask) {
+  const { dir, corners, uAxis, vAxis } = face;
+  const uvs = [[0,0],[1,0],[1,1],[0,1]];
+  const baseV = buf.pos.length / 3;
+  for (let i = 0; i < 4; i++) {
+    const c = corners[i];
+    buf.pos.push(wx + c[0], wy + c[1], wz + c[2]);
+    buf.nrm.push(dir[0], dir[1], dir[2]);
+    buf.uv.push(uvs[i][0], uvs[i][1]);
+    buf.tile.push(tile);
+    buf.meta.push(aoArr[i], metaWet, metaSeed, metaEmi);
+    buf.bevel.push(bevelMask[0], bevelMask[1], bevelMask[2], bevelMask[3]);
+    if (buf.tan) buf.tan.push(uAxis[0], uAxis[1], uAxis[2], vAxis[0], vAxis[1], vAxis[2]);
+  }
+  // Flip quad diagonal based on AO to prevent anisotropy triangles
+  if (aoArr[0] + aoArr[2] < aoArr[1] + aoArr[3]) {
+    buf.idx.push(baseV + 1, baseV + 2, baseV + 3, baseV + 1, baseV + 3, baseV + 0);
+  } else {
+    buf.idx.push(baseV + 0, baseV + 1, baseV + 2, baseV + 0, baseV + 2, baseV + 3);
+  }
+}
+
+function makeBuf(hasTan = true) {
+  const b = { pos: [], nrm: [], uv: [], tile: [], meta: [], bevel: [], idx: [] };
+  if (hasTan) b.tan = [];
+  return b;
+}
+
+function finalizeGeom(buf) {
+  if (!buf.pos.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+  g.setAttribute('aTile', new THREE.Float32BufferAttribute(buf.tile, 1));
+  g.setAttribute('aMeta', new THREE.Float32BufferAttribute(buf.meta, 4));
+  g.setAttribute('aBevel', new THREE.Float32BufferAttribute(buf.bevel, 4));
+  if (buf.tan) {
+    // Pack U and V tangent dirs in 2 vec3 attributes for exact bevel normal bending
+    const tu = [], tv = [];
+    for (let i = 0; i < buf.tan.length; i += 6) {
+      tu.push(buf.tan[i], buf.tan[i+1], buf.tan[i+2]);
+      tv.push(buf.tan[i+3], buf.tan[i+4], buf.tan[i+5]);
+    }
+    g.setAttribute('aTanU', new THREE.Float32BufferAttribute(tu, 3));
+    g.setAttribute('aTanV', new THREE.Float32BufferAttribute(tv, 3));
+  }
+  g.setIndex(buf.idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+function buildChunkMeshes(cx, cz, withGrass = true) {
+  const { vol, waterArr, P } = buildChunkVoxels(cx, cz);
+  const ox = cx * CHUNK, oz = cz * CHUNK;
+  const getV = (lx, y, lz) => {
+    if (y < 0 || y >= MAX_Y) return B.AIR;
+    return vol[((lz + 1) * P + (lx + 1)) * MAX_Y + y];
+  };
+
+  const solidBuf = makeBuf(true);
+  const leafBuf = makeBuf(true);
+  const waterPos = [], waterNrm = [], waterUv = [], waterInfo = [], waterIdx = [];
+  const lavaPos = [], lavaNrm = [], lavaUv = [], lavaInfo = [], lavaIdx = [];
+  const glassPos = [], glassNrm = [], glassUv = [], glassIdx = [];
+  const grassPos = [], grassUv = [], grassCol = [], grassMeta = [], grassIdx = [];
+
+  for (let lz = 0; lz < CHUNK; lz++) {
+    const wz = oz + lz;
+    for (let lx = 0; lx < CHUNK; lx++) {
+      const wx = ox + lx;
+      const waterLevel = waterArr[(lz + 1) * P + (lx + 1)];
+      for (let y = 1; y < MAX_Y - 1; y++) {
+        const id = getV(lx, y, lz);
+        if (id === B.AIR) continue;
+
+        // Fence post mini-box
+        if (id === B.FENCE) {
+          const base = solidBuf.pos.length / 3;
+          const x0 = wx + 0.38, x1 = wx + 0.62, z0 = wz + 0.38, z1 = wz + 0.62, y0 = y, y1 = y + 0.92;
+          const boxFaces = [
+            { n:[1,0,0], p:[[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]], u:[0,0,-1], v:[0,1,0] },
+            { n:[-1,0,0], p:[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]], u:[0,0,1], v:[0,1,0] },
+            { n:[0,1,0], p:[[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]], u:[1,0,0], v:[0,0,-1] },
+            { n:[0,0,1], p:[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]], u:[1,0,0], v:[0,1,0] },
+            { n:[0,0,-1], p:[[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]], u:[-1,0,0], v:[0,1,0] },
+          ];
+          const uvs = [[0,0],[1,0],[1,1],[0,1]];
+          for (const f of boxFaces) {
+            const vb = solidBuf.pos.length / 3;
+            for (let k = 0; k < 4; k++) {
+              solidBuf.pos.push(f.p[k][0], f.p[k][1], f.p[k][2]);
+              solidBuf.nrm.push(f.n[0], f.n[1], f.n[2]);
+              solidBuf.uv.push(uvs[k][0], uvs[k][1]);
+              solidBuf.tile.push(T.BEAM);
+              solidBuf.meta.push(0.88, 0.0, hash3i(wx,y,wz,SEED), 0.0);
+              solidBuf.bevel.push(1, 1, 1, 1);
+              solidBuf.tan.push(f.u[0],f.u[1],f.u[2], f.v[0],f.v[1],f.v[2]);
+            }
+            solidBuf.idx.push(vb,vb+1,vb+2, vb,vb+2,vb+3);
+          }
+          continue;
+        }
+
+        // WATER faces (top surface + vertical waterfall faces!)
+        if (id === B.WATER) {
+          const above = getV(lx, y + 1, lz);
+          if (above !== B.WATER) {
+            const vb = waterPos.length / 3;
+            const drop = above === B.AIR ? 0.14 : 0.0;
+            waterPos.push(
+              wx, y + 1 - drop, wz + 1,
+              wx + 1, y + 1 - drop, wz + 1,
+              wx + 1, y + 1 - drop, wz,
+              wx, y + 1 - drop, wz
+            );
+            for (let k = 0; k < 4; k++) { waterNrm.push(0, 1, 0); waterInfo.push(0.0, 0.0); }
+            waterUv.push(wx * 0.25, (wz + 1) * 0.25, (wx + 1) * 0.25, (wz + 1) * 0.25, (wx + 1) * 0.25, wz * 0.25, wx * 0.25, wz * 0.25);
+            waterIdx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+          }
+          // Vertical waterfall sides (exposed to AIR!)
+          for (const fi of [0, 1, 4, 5]) {
+            const f = FACES[fi];
+            const nb = getV(lx + f.dir[0], y, lz + f.dir[2]);
+            if (nb === B.AIR) {
+              const vb = waterPos.length / 3;
+              for (const c of f.corners) waterPos.push(wx + c[0], y + c[1] - (c[1] > 0.5 && above === B.AIR ? 0.14 : 0), wz + c[2]);
+              for (let k = 0; k < 4; k++) { waterNrm.push(f.dir[0], 0, f.dir[2]); waterInfo.push(1.0, (y - WATER_Y) / 24.0); }
+              waterUv.push(0, 0, 1, 0, 1, 1, 0, 1);
+              waterIdx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+            }
+          }
+          continue;
+        }
+
+        // LAVA faces (flowing molten magma!)
+        if (id === B.LAVA) {
+          for (const f of FACES) {
+            const nb = getV(lx + f.dir[0], y + f.dir[1], lz + f.dir[2]);
+            if (nb === B.LAVA || isOpaqueForCull(nb)) continue;
+            const vb = lavaPos.length / 3;
+            const isTop = f.dir[1] === 1;
+            for (const c of f.corners) lavaPos.push(wx + c[0], y + c[1] - (isTop ? 0.08 : 0), wz + c[2]);
+            for (let k = 0; k < 4; k++) { lavaNrm.push(f.dir[0], f.dir[1], f.dir[2]); lavaInfo.push(isTop ? 0.0 : 1.0); }
+            lavaUv.push(0, 0, 1, 0, 1, 1, 0, 1);
+            lavaIdx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+          }
+          continue;
+        }
+
+        // GLASS block windows (reflective/refractive + glowing recessed interior behind!)
+        if (id === B.GLASS) {
+          for (const f of FACES) {
+            const nb = getV(lx + f.dir[0], y + f.dir[1], lz + f.dir[2]);
+            if (nb === B.GLASS || isOpaqueForCull(nb)) continue;
+            const vb = glassPos.length / 3;
+            for (const c of f.corners) glassPos.push(wx + c[0], y + c[1], wz + c[2]);
+            for (let k = 0; k < 4; k++) glassNrm.push(f.dir[0], f.dir[1], f.dir[2]);
+            glassUv.push(0, 0, 1, 0, 1, 1, 0, 1);
+            glassIdx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+          }
+          continue;
+        }
+
+        const leaf = isLeaf(id);
+        const targetBuf = leaf ? leafBuf : solidBuf;
+        const above = getV(lx, y + 1, lz);
+        const seedVal = hash3i(wx, y, wz, SEED + 733);
+        const emi = emissiveForBlock(id);
+        // Compute wetness from proximity to water level or hero waterfall plunge pool
+        let wet = 0.0;
+        if (id !== B.SNOW && id !== B.LANTERN && id !== B.INTERIOR_GLOW && id !== B.ROOF) {
+          if (y <= waterLevel) wet = 1.0;
+          else if (y <= waterLevel + 2) wet = Math.max(wet, 0.72 * (1.0 - (y - waterLevel) / 3.0));
+          const wfDist = Math.hypot(wx - 1.5, wz + 20.5);
+          if (wfDist < 13.0 && y <= 38) wet = Math.max(wet, smoothstep(13.0, 4.0, wfDist) * 0.92);
+          if (getV(lx + 1, y, lz) === B.WATER || getV(lx - 1, y, lz) === B.WATER || getV(lx, y, lz + 1) === B.WATER || getV(lx, y, lz - 1) === B.WATER) wet = Math.max(wet, 0.88);
+        }
+
+        // Emit fuller, richer 3D swaying grass blades & wildflowers on top of GRASS!
+        if (withGrass && id === B.GRASS && above === B.AIR) {
+          const density = 10;
+          for (let g = 0; g < density; g++) {
+            const gx = wx + 0.08 + hash3i(wx, g, wz, SEED + 2003) * 0.84;
+            const gz = wz + 0.08 + hash3i(wx, g, wz, SEED + 2011) * 0.84;
+            const gh = 0.28 + hash3i(wx, g, wz, SEED + 2017) * 0.30;
+            const ang = hash3i(wx, g, wz, SEED + 2027) * Math.PI * 2;
+            const hw = 0.068;
+            const dx = Math.cos(ang) * hw, dz = Math.sin(ang) * hw;
+            const lean = (hash3i(wx, g, wz, SEED + 2029) - 0.5) * 0.22;
+            const lxTip = -Math.sin(ang) * lean, lzTip = Math.cos(ang) * lean;
+            const vb = grassPos.length / 3;
+            grassPos.push(
+              gx - dx, y + 0.96, gz - dz,
+              gx + dx, y + 0.96, gz + dz,
+              gx + dx * 0.58 + lxTip * 0.45, y + 1.0 + gh * 0.55, gz + dz * 0.58 + lzTip * 0.45,
+              gx - dx * 0.58 + lxTip * 0.45, y + 1.0 + gh * 0.55, gz - dz * 0.58 + lzTip * 0.45,
+              gx + lxTip, y + 1.0 + gh, gz + lzTip
+            );
+            grassUv.push(0,0, 1,0, 0.8,0.55, 0.2,0.55, 0.5,1);
+            const warm = hash3i(wx, g, wz, SEED + 2039);
+            const isWildflower = (g === 0 && warm > 0.93);
+            const r = isWildflower ? 0.88 : lerp(0.08, 0.19, warm);
+            const gg = isWildflower ? (warm > 0.96 ? 0.85 : 0.64) : lerp(0.24, 0.40, warm);
+            const b = isWildflower ? (warm > 0.96 ? 0.72 : 0.14) : lerp(0.04, 0.08, warm);
+            for (let k = 0; k < 5; k++) {
+              grassCol.push(r, gg, b);
+              grassMeta.push(gx, gz, k >= 4 ? 1.0 : (k >= 2 ? 0.55 : 0.0), gh);
+            }
+            grassIdx.push(vb,vb+1,vb+2, vb,vb+2,vb+3, vb+3,vb+2,vb+4);
+          }
+        }
+        if (withGrass && id === B.CROP_GRAIN) {
+          // Slender golden wheat-like grain stalks rising out of the terraced crop block!
+          for (let g = 0; g < 6; g++) {
+            const gx = wx + 0.12 + hash3i(wx, g, wz, SEED + 2111) * 0.76;
+            const gz = wz + 0.12 + hash3i(wx, g, wz, SEED + 2113) * 0.76;
+            const gh = 0.55 + hash3i(wx, g, wz, SEED + 2129) * 0.28;
+            const ang = g * 1.05;
+            const dx = Math.cos(ang) * 0.055, dz = Math.sin(ang) * 0.055;
+            const vb = grassPos.length / 3;
+            grassPos.push(
+              gx - dx, y + 0.96, gz - dz,
+              gx + dx, y + 0.96, gz + dz,
+              gx + dx * 0.65, y + 1.0 + gh * 0.55, gz + dz * 0.65,
+              gx - dx * 0.65, y + 1.0 + gh * 0.55, gz - dz * 0.65,
+              gx, y + 1.0 + gh, gz
+            );
+            grassUv.push(0,0, 1,0, 0.8,0.55, 0.2,0.55, 0.5,1);
+            for (let k = 0; k < 5; k++) {
+              grassCol.push(0.76, 0.60, 0.16);
+              grassMeta.push(gx, gz, k >= 4 ? 1.0 : (k >= 2 ? 0.55 : 0.0), gh);
+            }
+            grassIdx.push(vb,vb+1,vb+2, vb,vb+2,vb+3, vb+3,vb+2,vb+4);
+          }
+        }
+
+        // Crop grain block itself renders slightly shorter so stalks emerge lushly
+        if (id === B.CROP_GRAIN) {
+          const vb = solidBuf.pos.length / 3;
+          const cy = y + 0.42;
+          pushFace(solidBuf, wx, y, wz, FACES[2], T.CROP_GRAIN, [0.85,0.85,0.85,0.85], 0.1, seedVal, 0, [0,0,0,0]);
+          // Shift top down slightly
+          for (let k = 0; k < 4; k++) solidBuf.pos[(vb + k) * 3 + 1] = cy;
+          continue;
+        }
+
+        for (const face of FACES) {
+          const nx = lx + face.dir[0], ny = y + face.dir[1], nz = lz + face.dir[2];
+          const nb = getV(nx, ny, nz);
+          if (leaf) {
+            // Keep outer & inner leaf layers visible except flush same-leaf back-to-back? Keep light airy!
+            if (isOpaqueForCull(nb) || (nb === id && ((wx + y + wz) & 1) === 0)) continue;
+          } else {
+            if (isOpaqueForCull(nb)) continue;
+          }
+
+          // Smooth 4-corner ambient occlusion from neighbor voxels in the tangent plane
+          const aoArr = [1, 1, 1, 1];
+          const u = face.uAxis, v = face.vAxis;
+          const bevelMask = [1, 1, 1, 1]; // 1 = exposed convex corner (draw sharp bevel!), 0 = contiguous flat wall
+
+          if (!leaf) {
+            // Check 4 edge neighbors in-plane & in front-plane for bevel & AO!
+            const sNegU = isOpaqueForCull(getV(nx - u[0], ny - u[1], nz - u[2]));
+            const sPosU = isOpaqueForCull(getV(nx + u[0], ny + u[1], nz + u[2]));
+            const sNegV = isOpaqueForCull(getV(nx - v[0], ny - v[1], nz - v[2]));
+            const sPosV = isOpaqueForCull(getV(nx + v[0], ny + v[1], nz + v[2]));
+
+            const sameNegU = isOpaqueForCull(getV(lx - u[0], y - u[1], lz - u[2]));
+            const samePosU = isOpaqueForCull(getV(lx + u[0], y + u[1], lz + u[2]));
+            const sameNegV = isOpaqueForCull(getV(lx - v[0], y - v[1], lz - v[2]));
+            const samePosV = isOpaqueForCull(getV(lx + v[0], y + v[1], lz + v[2]));
+
+            bevelMask[0] = (!sameNegU || sNegU) ? 1.0 : 0.0;
+            bevelMask[1] = (!samePosU || sPosU) ? 1.0 : 0.0;
+            bevelMask[2] = (!sameNegV || sNegV) ? 1.0 : 0.0;
+            bevelMask[3] = (!samePosV || sPosV) ? 1.0 : 0.0;
+
+            const cornerSigns = [[-1,-1],[1,-1],[1,1],[-1,1]];
+            for (let k = 0; k < 4; k++) {
+              const su = cornerSigns[k][0], sv = cornerSigns[k][1];
+              const s1 = su < 0 ? sNegU : sPosU;
+              const s2 = sv < 0 ? sNegV : sPosV;
+              const c = isOpaqueForCull(getV(nx + su * u[0] + sv * v[0], ny + su * u[1] + sv * v[1], nz + su * u[2] + sv * v[2]));
+              const occ = (s1 && s2) ? 3 : ((s1 ? 1 : 0) + (s2 ? 1 : 0) + (c ? 1 : 0));
+              aoArr[k] = 1.0 - occ * 0.22;
+            }
+          } else {
+            // Soft self-occlusion inside tree crowns so canopies look plush & dimensional!
+            const shade = clamp(0.55 + (y % 7) * 0.06, 0.55, 1.0);
+            aoArr[0] = aoArr[1] = aoArr[2] = aoArr[3] = shade;
+          }
+
+          const tile = tileForBlockFace(id, face.side, above);
+          pushFace(targetBuf, wx, y, wz, face, tile, aoArr, wet, seedVal, emi, bevelMask);
+        }
+      }
+    }
+  }
+
+  const group = new THREE.Group();
+  const sGeom = finalizeGeom(solidBuf);
+  if (sGeom) {
+    const m = new THREE.Mesh(sGeom, solidMat);
+    m.castShadow = true; m.receiveShadow = true;
+    group.add(m);
+  }
+  const lGeom = finalizeGeom(leafBuf);
+  if (lGeom) {
+    const m = new THREE.Mesh(lGeom, leafMat);
+    m.castShadow = true; m.receiveShadow = true;
+    group.add(m);
+  }
+  if (grassPos.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(grassPos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(grassUv, 2));
+    g.setAttribute('aColor', new THREE.Float32BufferAttribute(grassCol, 3));
+    g.setAttribute('aMeta', new THREE.Float32BufferAttribute(grassMeta, 4));
+    g.setIndex(grassIdx);
+    g.computeBoundingSphere();
+    const gm = new THREE.Mesh(g, grassMat);
+    gm.castShadow = false; gm.receiveShadow = true;
+    group.add(gm);
+  }
+
+  // Water / Lava / Glass sub-group (rendered in transparent HDR pass!)
+  const trans = new THREE.Group();
+  if (waterPos.length) {
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(waterPos, 3));
+    wg.setAttribute('normal', new THREE.Float32BufferAttribute(waterNrm, 3));
+    wg.setAttribute('uv', new THREE.Float32BufferAttribute(waterUv, 2));
+    wg.setAttribute('aInfo', new THREE.Float32BufferAttribute(waterInfo, 2));
+    wg.setIndex(waterIdx);
+    wg.computeBoundingSphere();
+    const wm = new THREE.Mesh(wg, waterMat);
+    trans.add(wm);
+  }
+  if (lavaPos.length) {
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(lavaPos, 3));
+    lg.setAttribute('normal', new THREE.Float32BufferAttribute(lavaNrm, 3));
+    lg.setAttribute('uv', new THREE.Float32BufferAttribute(lavaUv, 2));
+    lg.setAttribute('aInfo', new THREE.Float32BufferAttribute(lavaInfo, 1));
+    lg.setIndex(lavaIdx);
+    lg.computeBoundingSphere();
+    const lm = new THREE.Mesh(lg, lavaMat);
+    trans.add(lm);
+  }
+  if (glassPos.length) {
+    const glg = new THREE.BufferGeometry();
+    glg.setAttribute('position', new THREE.Float32BufferAttribute(glassPos, 3));
+    glg.setAttribute('normal', new THREE.Float32BufferAttribute(glassNrm, 3));
+    glg.setAttribute('uv', new THREE.Float32BufferAttribute(glassUv, 2));
+    glg.setIndex(glassIdx);
+    glg.computeBoundingSphere();
+    const glm = new THREE.Mesh(glg, glassMat);
+    trans.add(glm);
+  }
+
+  return { group, trans, hasGrass: withGrass };
+}
+
+// Lightweight distant LOD voxel shell (step = 2 blocks, extends endlessly to ~520m!)
+function buildLodChunk(cx, cz) {
+  const ox = cx * CHUNK, oz = cz * CHUNK;
+  const STEP = 2;
+  const pos = [], nrm = [], col = [], idx = [];
+  const wPos = [], wIdx = [];
+
+  function pushBoxTop(x, y, z, s, c) {
+    const vb = pos.length / 3;
+    pos.push(x, y, z + s, x + s, y, z + s, x + s, y, z, x, y, z);
+    for (let k = 0; k < 4; k++) { nrm.push(0, 1, 0); col.push(c[0], c[1], c[2]); }
+    idx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+  }
+  function pushSide(x0, z0, x1, z1, y0, y1, nx, nz, c) {
+    const vb = pos.length / 3;
+    pos.push(x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0);
+    for (let k = 0; k < 4; k++) { nrm.push(nx, 0, nz); col.push(c[0], c[1], c[2]); }
+    idx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+  }
+
+  for (let lz = 0; lz < CHUNK; lz += STEP) {
+    for (let lx = 0; lx < CHUNK; lx += STEP) {
+      const wx = ox + lx, wz = oz + lz;
+      const c = sampleColumn(wx, wz);
+      const h = c.h - 0.1;
+      const isSnow = c.h >= 56;
+      const isWater = c.h < c.waterY;
+      // Add subtle canopy color variation for forested hills
+      const forest = !isSnow && !isWater && c.h < 50 && c.moisture > 0.35 && hash2i(wx, wz, SEED + 77) > 0.45;
+      const topC = isSnow ? [0.88, 0.91, 0.97]
+        : isWater ? [0.22, 0.24, 0.22]
+        : forest ? [0.11, 0.24, 0.08]
+        : [0.17, 0.31, 0.09];
+      const sideC = isSnow ? [0.62, 0.66, 0.74] : [0.28, 0.30, 0.33];
+      pushBoxTop(wx, h + (forest ? 2.5 : 0), wz, STEP, topC);
+      // Drop walls down to neighbors so zero cracks!
+      const hN = sampleColumn(wx, wz - STEP).h;
+      const hS = sampleColumn(wx, wz + STEP).h;
+      const hE = sampleColumn(wx + STEP, wz).h;
+      const hW = sampleColumn(wx - STEP, wz).h;
+      if (h > hS) pushSide(wx, wz + STEP, wx + STEP, wz + STEP, hS - 1, h, 0, 1, sideC);
+      if (h > hN) pushSide(wx + STEP, wz, wx, wz, hN - 1, h, 0, -1, sideC);
+      if (h > hE) pushSide(wx + STEP, wz + STEP, wx + STEP, wz, hE - 1, h, 1, 0, sideC);
+      if (h > hW) pushSide(wx, wz, wx, wz + STEP, hW - 1, h, -1, 0, sideC);
+
+      if (isWater) {
+        const wb = wPos.length / 3;
+        const wy = c.waterY - 0.1;
+        wPos.push(wx, wy, wz + STEP, wx + STEP, wy, wz + STEP, wx + STEP, wy, wz, wx, wy, wz);
+        wIdx.push(wb, wb + 1, wb + 2, wb, wb + 2, wb + 3);
+      }
+    }
+  }
+
+  const g = new THREE.Group();
+  if (pos.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, lodMat);
+    m.receiveShadow = false;
+    g.add(m);
+  }
+  if (wPos.length) {
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
+    wg.setIndex(wIdx);
+    wg.computeVertexNormals();
+    const wm = new THREE.Mesh(wg, lodWaterMat);
+    g.add(wm);
+  }
+  return g;
+}
+
+// ============================================================================
+// RENDERER, HDR PIPELINE & SCENE SETUP
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(CAPTURE_MODE ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 0.80;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const gl = renderer.getContext();
+const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
+const GPU_RENDERER = dbgInfo ? gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+
+const scene = new THREE.Scene();
+const transScene = new THREE.Scene(); // Water, waterfall, lava, glass, particles (reads opaque sceneColor + Depth!)
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 1100);
+
+// Render targets (HalfFloat HDR + DepthTexture!)
+let rtW = Math.max(1, Math.floor(window.innerWidth * renderer.getPixelRatio()));
+let rtH = Math.max(1, Math.floor(window.innerHeight * renderer.getPixelRatio()));
+
+function makeSceneRT(w, h) {
+  const rt = new THREE.WebGLRenderTarget(w, h, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: true,
+    samples: 0,
+  });
+  rt.depthTexture = new THREE.DepthTexture(w, h);
+  rt.depthTexture.type = THREE.UnsignedIntType;
+  return rt;
+}
+let opaqueRT = makeSceneRT(rtW, rtH);
+let hdrRT = makeSceneRT(rtW, rtH);
+
+// Textures
+const texArrays = buildTextureArrays();
+
+// Shared time & atmosphere uniforms (deep crisp sunrise contrast — no milky washout!)
+const sharedUniforms = {
+  uTime: { value: 0.0 },
+  uSunDir: { value: SUN_DIR.clone() },
+  uFogDensity: { value: 0.0022 }, // burns off gently from t=0..9s
+  uFogBaseY: { value: 24.0 },
+  uSunColor: { value: new THREE.Color(1.0, 0.65, 0.28).multiplyScalar(3.6) },
+  uSkyHorizonWarm: { value: new THREE.Color(1.38, 0.62, 0.24) },
+  uSkyHorizonCool: { value: new THREE.Color(0.24, 0.39, 0.68) },
+  uWaterY: { value: WATER_Y },
+};
+
+// Helper: shared atmospheric dual-colour sunrise height-fog GLSL
+const FOG_GLSL = `
+vec3 applySunriseFog(vec3 col, vec3 worldPos, vec3 camPos) {
+  vec3 toFrag = worldPos - camPos;
+  float dist = length(toFrag);
+  vec3 viewDir = toFrag / max(dist, 0.001);
+  // Subtle height-based valley morning mist (keeps foreground razor-crisp!)
+  float hAvg = 0.5 * (worldPos.y + camPos.y);
+  float valleyMist = exp(-max(hAvg - uWaterY, 0.0) * 0.068) * 0.55 + 0.25;
+  float density = uFogDensity * valleyMist;
+  float fogAmt = 1.0 - exp(-pow(dist * density, 1.38));
+  // Smooth far atmospheric horizon blend so chunk edge is completely invisible
+  float farHaze = smoothstep(235.0, 440.0, dist);
+  fogAmt = clamp(max(fogAmt, farHaze * 0.95), 0.0, 0.95);
+  float sunAlign = max(dot(viewDir, uSunDir), 0.0);
+  float mie = pow(sunAlign, 8.0) * 0.55 + pow(sunAlign, 36.0) * 0.72;
+  vec3 fogCol = mix(uSkyHorizonCool, uSkyHorizonWarm, smoothstep(-0.25, 0.92, dot(viewDir, uSunDir)));
+  fogCol += vec3(0.88, 0.42, 0.14) * mie * 0.32;
+  return mix(col, fogCol, fogAmt);
+}
+`;
+
+// ============================================================================
+// PHYSICALLY BASED RAYLEIGH + MIE SUNRISE SKY DOME
+// ============================================================================
+const skyUniforms = {
+  uTime: sharedUniforms.uTime,
+  uSunDir: sharedUniforms.uSunDir,
+};
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: skyUniforms,
+  vertexShader: `
+    varying vec3 vDir;
+    void main() {
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vDir;
+    uniform float uTime;
+    uniform vec3 uSunDir;
+
+    float h21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vn(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 4; i++) { v += vn(p) * a; p *= 2.07; a *= 0.5; }
+      return v;
+    }
+
+    void main() {
+      vec3 d = normalize(vDir);
+      float elev = max(d.y, -0.15);
+      float sunDot = max(dot(d, uSunDir), 0.0);
+
+      // Rayleigh deep cobalt zenith -> vibrant sunrise peach-amber horizon (zero seam!)
+      vec3 zenithCol = vec3(0.05, 0.16, 0.52);
+      vec3 midSkyCol = vec3(0.18, 0.38, 0.78);
+      vec3 horCool   = vec3(0.26, 0.42, 0.72);
+      vec3 horWarm   = vec3(1.65, 0.74, 0.26);
+
+      float upT = max(elev, 0.0);
+      vec3 sky = mix(horCool, midSkyCol, smoothstep(0.0, 0.24, upT));
+      sky = mix(sky, zenithCol, smoothstep(0.18, 0.68, upT));
+
+      // Smooth continuous sunrise horizon glow wrapping smoothly past d.y = 0
+      float horBand = exp(-pow(d.y * 4.8, 2.0));
+      float azGlow = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0), 1.6);
+      sky = mix(sky, horWarm, clamp(horBand * (0.28 + 0.72 * azGlow), 0.0, 1.0));
+
+      // Tight intense Mie corona & crisp blazing sunrise sun jewel (NO giant pale flat ball!)
+      float mieHalo = pow(sunDot, 28.0) * 0.42 + pow(sunDot, 160.0) * 1.65 + pow(sunDot, 680.0) * 6.5;
+      sky += vec3(1.0, 0.56, 0.18) * mieHalo;
+
+      // Blinding crisp HDR sun disc
+      float sunDisc = smoothstep(0.99945, 0.99982, sunDot);
+      sky += vec3(1.0, 0.90, 0.65) * sunDisc * 44.0;
+
+      // Sculpted sunlit cirrus & cumulus clouds catching warm tangerine rims
+      if (d.y > 0.01) {
+        vec2 cuv = d.xz / (d.y + 0.26) * 1.45 + vec2(uTime * 0.008, -uTime * 0.004);
+        float c1 = fbm(cuv);
+        float c2 = fbm(cuv * 2.3 + vec2(3.1, -1.7));
+        float cloud = smoothstep(0.47, 0.80, c1 * 0.72 + c2 * 0.34) * smoothstep(0.01, 0.14, d.y) * smoothstep(0.90, 0.24, d.y);
+        float sunRim = pow(sunDot, 3.0) * 0.75 + 0.20;
+        vec3 cloudDark = vec3(0.24, 0.24, 0.42);
+        vec3 cloudBright = vec3(1.75, 0.92, 0.42) * sunRim + vec3(0.42, 0.40, 0.58);
+        vec3 cloudCol = mix(cloudDark, cloudBright, smoothstep(0.40, 0.82, c2 + pow(sunDot, 4.0) * 0.42));
+        sky = mix(sky, cloudCol, cloud * 0.68);
+      }
+
+      // Smooth lower ground bounce tint
+      float belowT = smoothstep(0.02, -0.35, d.y);
+      sky = mix(sky, vec3(0.11, 0.14, 0.12), belowT);
+
+      gl_FragColor = vec4(sky, 1.0);
+    }
+  `,
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), skyMat);
+scene.add(skyDome);
+
+// Bake PMREM environment reflections directly from our HDR sunrise sky!
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+const skyEnvScene = new THREE.Scene();
+skyEnvScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), skyMat));
+const envRT = pmrem.fromScene(skyEnvScene, 0.025);
+scene.environment = envRT.texture;
+scene.environmentIntensity = 0.70;
+pmrem.dispose();
+
+// ============================================================================
+// LIGHTING — LOW GOLDEN SUN + COLOURED SKY/GROUND BOUNCE + LOCAL LIGHT POOL
+// ============================================================================
+const sunLight = new THREE.DirectionalLight(0xffb466, 5.2);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(4096, 4096);
+sunLight.shadow.bias = -0.00035;
+sunLight.shadow.normalBias = 0.04;
+sunLight.shadow.camera.near = 2;
+sunLight.shadow.camera.far = 360;
+const SC = 72;
+sunLight.shadow.camera.left = -SC;
+sunLight.shadow.camera.right = SC;
+sunLight.shadow.camera.top = SC;
+sunLight.shadow.camera.bottom = -SC;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+// Sky cool bounce vs warm ground bounce — rich deep teal/indigo shadows, zero black crush!
+const hemiLight = new THREE.HemisphereLight(0x5d8ee0, 0x5c4d30, 0.76);
+scene.add(hemiLight);
+
+// Soft opposite cool sky bounce fill
+const fillLight = new THREE.DirectionalLight(0x4f7fd0, 0.44);
+fillLight.position.set(-SUN_DIR.x * 100, 36, -SUN_DIR.z * 100);
+scene.add(fillLight);
+
+// Pooled local lights for hero cavern lava, glowing ores, and village lanterns
+const lavaPointLights = [];
+for (let i = 0; i < 4; i++) {
+  const pl = new THREE.PointLight(0xff6218, 22, 34, 1.45);
+  scene.add(pl);
+  lavaPointLights.push(pl);
+}
+const oreLightBlue = new THREE.PointLight(0x3a9bff, 9, 14, 1.6);
+oreLightBlue.position.set(-14.5, 19.0, -17.0);
+scene.add(oreLightBlue);
+const oreLightRed = new THREE.PointLight(0xff3844, 7, 12, 1.6);
+oreLightRed.position.set(-18.0, 21.5, -16.5);
+scene.add(oreLightRed);
+
+const lanternLights = HERO_LANTERNS.map(lp => {
+  const pl = new THREE.PointLight(0xffa43c, 12, 18, 1.65);
+  pl.position.set(lp.x, lp.y, lp.z);
+  scene.add(pl);
+  return pl;
+});
+
+// ============================================================================
+// CUSTOM PBR BLOCK MATERIALS (sampler2DArray + Convex Edge Bevels + Wetness + Caustics + Backlit Leaves)
+// ============================================================================
+function patchBlockMaterial(mat, isLeaf) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uAlbedoArr = { value: texArrays.albedo };
+    shader.uniforms.uNormalArr = { value: texArrays.normal };
+    shader.uniforms.uOrmArr = { value: texArrays.orm };
+    shader.uniforms.uTime = sharedUniforms.uTime;
+    shader.uniforms.uSunDir = sharedUniforms.uSunDir;
+    shader.uniforms.uFogDensity = sharedUniforms.uFogDensity;
+    shader.uniforms.uSkyHorizonWarm = sharedUniforms.uSkyHorizonWarm;
+    shader.uniforms.uSkyHorizonCool = sharedUniforms.uSkyHorizonCool;
+    shader.uniforms.uWaterY = sharedUniforms.uWaterY;
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `
+        #include <common>
+        attribute float aTile;
+        attribute vec4 aMeta;
+        attribute vec4 aBevel;
+        attribute vec3 aTanU;
+        attribute vec3 aTanV;
+        uniform float uTime;
+        varying vec2 vTileUv;
+        varying float vTile;
+        varying vec4 vMeta;
+        varying vec4 vBevel;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNrm;
+        varying vec3 vTanU;
+        varying vec3 vTanV;
+      `)
+      .replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        ${isLeaf ? `
+          vec3 wTmp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          float sway = sin(uTime * 1.35 + wTmp.x * 0.65 + wTmp.z * 0.55) * 0.045;
+          float sway2 = cos(uTime * 1.9 + wTmp.y * 0.9 + wTmp.x * 0.4) * 0.022;
+          transformed.x += sway;
+          transformed.z += sway2;
+        ` : ''}
+        vec4 wPos4 = modelMatrix * vec4(transformed, 1.0);
+        vWorldPos = wPos4.xyz;
+        vWorldNrm = normalize(mat3(modelMatrix) * objectNormal);
+        vTanU = aTanU;
+        vTanV = aTanV;
+        vTileUv = uv;
+        vTile = aTile;
+        vMeta = aMeta;
+        vBevel = aBevel;
+      `);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `
+        #include <common>
+        precision highp sampler2DArray;
+        uniform sampler2DArray uAlbedoArr;
+        uniform sampler2DArray uNormalArr;
+        uniform sampler2DArray uOrmArr;
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform float uFogDensity;
+        uniform vec3 uSkyHorizonWarm;
+        uniform vec3 uSkyHorizonCool;
+        uniform float uWaterY;
+        varying vec2 vTileUv;
+        varying float vTile;
+        varying vec4 vMeta;
+        varying vec4 vBevel;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNrm;
+        varying vec3 vTanU;
+        varying vec3 vTanV;
+        ${FOG_GLSL}
+
+        float causticPattern(vec2 p, float t) {
+          vec2 p1 = p * 0.72 + vec2(t * 0.24, -t * 0.16);
+          vec2 p2 = p * 0.91 + vec2(-t * 0.19, t * 0.28);
+          float w1 = sin(p1.x * 3.1 + sin(p1.y * 2.4 + t * 0.8));
+          float w2 = sin(p2.y * 3.4 + sin(p2.x * 2.7 - t * 0.7));
+          float c = 1.0 - abs(w1 + w2) * 0.5;
+          return pow(max(c, 0.0), 5.0);
+        }
+      `)
+      .replace('#include <map_fragment>', `
+        vec3 arrUv = vec3(vTileUv, floor(vTile + 0.5));
+        vec4 texAlb = texture(uAlbedoArr, arrUv);
+        vec4 texOrm = texture(uOrmArr, arrUv);
+        ${isLeaf ? `if (texAlb.a < 0.42) discard;` : ''}
+
+        // Subtle macro world-space color variation so adjacent blocks never look tiled/cloned
+        float macro = sin(vWorldPos.x * 0.19 + vWorldPos.z * 0.17) * cos(vWorldPos.z * 0.13 - vWorldPos.x * 0.09);
+        vec3 alb = texAlb.rgb * (0.91 + 0.16 * vMeta.z + 0.06 * macro);
+
+        // Wet stone darkening (realistic porous darkening near river, waterfall & caves!)
+        float wet = vMeta.y;
+        float wetStreak = 0.5 + 0.5 * sin(vWorldPos.x * 4.5 + vWorldPos.y * 0.8 - uTime * 3.5);
+        float effWet = clamp(wet * (0.85 + 0.25 * wetStreak * (1.0 - abs(vWorldNrm.y))), 0.0, 1.0);
+        alb *= mix(1.0, 0.46, effWet);
+
+        // Sharp animated underwater caustics on submerged riverbed stones!
+        if (vWorldPos.y < uWaterY - 0.15) {
+          float depth = clamp(uWaterY - vWorldPos.y, 0.0, 6.0);
+          float ca = causticPattern(vWorldPos.xz + vWorldPos.y * 0.25, uTime);
+          float caMask = exp(-depth * 0.28) * smoothstep(-0.2, 0.7, vWorldNrm.y);
+          alb += vec3(1.1, 0.92, 0.58) * ca * caMask * 0.78;
+        }
+
+        // Concave voxel crevice Ambient Occlusion (strong, clean, photoreal!)
+        float voxAO = mix(0.28, 1.0, vMeta.x) * mix(0.58, 1.0, texOrm.r);
+        diffuseColor.rgb *= alb;
+        diffuseColor.a = 1.0;
+      `)
+      .replace('#include <roughnessmap_fragment>', `
+        float roughnessFactor = texOrm.g;
+        roughnessFactor = mix(roughnessFactor, 0.11, effWet);
+        // Thin beveled outer corner rim catches subtle crisp specular highlight
+        float edgeMask = 0.0;
+        ${!isLeaf ? `
+          float bW = 0.062;
+          float eNU = (1.0 - smoothstep(0.0, bW, vTileUv.x)) * vBevel.x;
+          float ePU = (1.0 - smoothstep(0.0, bW, 1.0 - vTileUv.x)) * vBevel.y;
+          float eNV = (1.0 - smoothstep(0.0, bW, vTileUv.y)) * vBevel.z;
+          float ePV = (1.0 - smoothstep(0.0, bW, 1.0 - vTileUv.y)) * vBevel.w;
+          edgeMask = clamp(max(max(eNU, ePU), max(eNV, ePV)), 0.0, 1.0);
+          roughnessFactor = mix(roughnessFactor, max(0.18, roughnessFactor * 0.55), edgeMask * 0.7);
+        ` : ''}
+      `)
+      .replace('#include <metalnessmap_fragment>', `
+        float metalnessFactor = texOrm.b;
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        vec3 texN = texture(uNormalArr, arrUv).xyz * 2.0 - 1.0;
+        vec3 wTU = normalize(vTanU);
+        vec3 wTV = normalize(vTanV);
+        vec3 wN = normalize(vWorldNrm);
+        // Apply procedural tangent-space normal map in world space
+        vec3 worldPerturb = normalize(wN + (wTU * texN.x + wTV * texN.y) * ${isLeaf ? '0.62' : '0.88'});
+        // Procedural convex-edge 45° bevel normal bending (only on exposed outer edges!)
+        ${!isLeaf ? `
+          vec3 bevBend = -wTU * eNU + wTU * ePU - wTV * eNV + wTV * ePV;
+          worldPerturb = normalize(worldPerturb + bevBend * 0.68);
+        ` : ''}
+        ${isLeaf ? `
+          vec3 camDirL = cameraPosition - vWorldPos;
+          if (dot(worldPerturb, camDirL) < 0.0) worldPerturb = -worldPerturb;
+        ` : ''}
+        // Wet trickle specular vertical streaks on cliffs beside waterfall
+        normal = normalize((viewMatrix * vec4(worldPerturb, 0.0)).xyz);
+      `)
+      .replace('#include <emissivemap_fragment>', `
+        float pulse = 0.90 + 0.10 * sin(uTime * 2.8 + vWorldPos.x * 1.1 + vWorldPos.y * 0.7);
+        totalEmissiveRadiance = texAlb.rgb * texOrm.a * vMeta.w * pulse;
+      `)
+      .replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        // Apply crisp voxel crevice + texture AO to indirect bounce lighting
+        reflectedLight.indirectDiffuse *= voxAO;
+        reflectedLight.indirectSpecular *= mix(0.45, 1.0, voxAO);
+        // Translucent backlit glowing leaf canopy when sun shines behind foliage!
+        ${isLeaf ? `
+          vec3 vToSun = uSunDir;
+          vec3 vDir = normalize(vWorldPos - cameraPosition);
+          float backLit = pow(max(dot(vDir, vToSun), 0.0), 2.8);
+          float topSun = smoothstep(-0.3, 0.9, vWorldNrm.y) * 0.3 + 0.7;
+          reflectedLight.directDiffuse += texAlb.rgb * vec3(2.4, 1.55, 0.45) * backLit * topSun * 1.15;
+        ` : ''}
+        // Subtle warm bounce glow inside low cliffs & crevices
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.055, 0.072, 0.105) * (1.0 - voxAO * 0.55);
+      `)
+      .replace('#include <fog_fragment>', `
+        gl_FragColor.rgb = applySunriseFog(gl_FragColor.rgb, vWorldPos, cameraPosition);
+      `);
+  };
+  mat.customProgramCacheKey = () => (isLeaf ? 'block_leaf_v2' : 'block_solid_v2');
+  return mat;
+}
+
+const solidMat = patchBlockMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: THREE.FrontSide }), false);
+const leafMat = patchBlockMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide }), true);
+
+// Distant LOD voxel shell material (vertex colors + sunrise fog!)
+const lodMat = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.88, metalness: 0.0,
+});
+lodMat.onBeforeCompile = (shader) => {
+  shader.uniforms.uSunDir = sharedUniforms.uSunDir;
+  shader.uniforms.uFogDensity = sharedUniforms.uFogDensity;
+  shader.uniforms.uSkyHorizonWarm = sharedUniforms.uSkyHorizonWarm;
+  shader.uniforms.uSkyHorizonCool = sharedUniforms.uSkyHorizonCool;
+  shader.uniforms.uWaterY = sharedUniforms.uWaterY;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\nuniform vec3 uSunDir;\nuniform float uFogDensity;\nuniform vec3 uSkyHorizonWarm;\nuniform vec3 uSkyHorizonCool;\nuniform float uWaterY;\nvarying vec3 vWorldPos;\n${FOG_GLSL}`)
+    .replace('#include <fog_fragment>', `gl_FragColor.rgb = applySunriseFog(gl_FragColor.rgb, vWorldPos, cameraPosition);`);
+};
+
+const lodWaterMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: sharedUniforms.uTime,
+    uSunDir: sharedUniforms.uSunDir,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uSkyHorizonWarm: sharedUniforms.uSkyHorizonWarm,
+    uSkyHorizonCool: sharedUniforms.uSkyHorizonCool,
+    uWaterY: sharedUniforms.uWaterY,
+  },
+  vertexShader: `varying vec3 vWorldPos; void main(){ vWorldPos=(modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vWorldPos,1.0); }`,
+  fragmentShader: `
+    varying vec3 vWorldPos;
+    uniform float uTime; uniform vec3 uSunDir; uniform float uFogDensity;
+    uniform vec3 uSkyHorizonWarm; uniform vec3 uSkyHorizonCool; uniform float uWaterY;
+    ${FOG_GLSL}
+    void main() {
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      vec3 N = normalize(vec3(sin(vWorldPos.x*0.9+uTime*1.8)*0.04, 1.0, cos(vWorldPos.z*0.9-uTime*1.4)*0.04));
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+      vec3 R = reflect(-V, N);
+      vec3 skyR = mix(uSkyHorizonCool, uSkyHorizonWarm, smoothstep(-0.2, 0.85, dot(R, uSunDir)));
+      float spec = pow(max(dot(R, uSunDir), 0.0), 140.0) * 14.0;
+      vec3 col = mix(vec3(0.05, 0.16, 0.19), skyR, clamp(fres * 0.85 + 0.15, 0.0, 1.0)) + vec3(1.0, 0.72, 0.35) * spec;
+      gl_FragColor = vec4(applySunriseFog(col, vWorldPos, cameraPosition), 1.0);
+    }
+  `,
+});
+
+// ============================================================================
+// 3D SWAYING GRASS TUFTS & GOLDEN CROPS (with backlit translucency!)
+// ============================================================================
+const grassMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: {
+    uTime: sharedUniforms.uTime,
+    uSunDir: sharedUniforms.uSunDir,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uSkyHorizonWarm: sharedUniforms.uSkyHorizonWarm,
+    uSkyHorizonCool: sharedUniforms.uSkyHorizonCool,
+    uWaterY: sharedUniforms.uWaterY,
+  },
+  vertexShader: `
+    attribute vec3 aColor;
+    attribute vec4 aMeta; // x=gx, y=gz, z=tipFactor(0..1), w=height
+    uniform float uTime;
+    varying vec3 vColor;
+    varying float vTip;
+    varying vec3 vWorldPos;
+    void main() {
+      vec3 p = position;
+      float tip = aMeta.z;
+      float gust = sin(uTime * 1.55 + aMeta.x * 0.35 + aMeta.y * 0.25) * 0.09
+                 + sin(uTime * 2.8 + aMeta.x * 1.1) * 0.03;
+      p.x += gust * tip * tip;
+      p.z += cos(uTime * 1.2 + aMeta.y * 0.42) * 0.05 * tip * tip;
+      vec4 wp = modelMatrix * vec4(p, 1.0);
+      vWorldPos = wp.xyz;
+      vColor = aColor;
+      vTip = tip;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uSunDir;
+    uniform float uFogDensity;
+    uniform vec3 uSkyHorizonWarm;
+    uniform vec3 uSkyHorizonCool;
+    uniform float uWaterY;
+    varying vec3 vColor;
+    varying float vTip;
+    varying vec3 vWorldPos;
+    ${FOG_GLSL}
+    void main() {
+      vec3 viewDir = normalize(vWorldPos - cameraPosition);
+      float rootAO = mix(0.32, 1.18, vTip);
+      float sunBack = pow(max(dot(viewDir, uSunDir), 0.0), 3.0) * vTip;
+      float rim = pow(max(dot(vec3(0.0,1.0,0.0), uSunDir), 0.0), 0.5) * 0.4 + 0.55;
+      vec3 col = vColor * rootAO * (vec3(0.45, 0.56, 0.72) * 0.55 + vec3(1.55, 1.05, 0.58) * rim * 0.85);
+      // Warm backlit translucent golden glow through meadow grass blades!
+      col += vColor * vec3(2.8, 1.75, 0.42) * sunBack * 0.95;
+      col = applySunriseFog(col, vWorldPos, cameraPosition);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+
+// ============================================================================
+// REFRACTIVE HDR WATER, WATERFALL, LAVA & GLOWING GLASS SHADERS
+// ============================================================================
+const waterMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: {
+    uTime: sharedUniforms.uTime,
+    uSunDir: sharedUniforms.uSunDir,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uSkyHorizonWarm: sharedUniforms.uSkyHorizonWarm,
+    uSkyHorizonCool: sharedUniforms.uSkyHorizonCool,
+    uWaterY: sharedUniforms.uWaterY,
+    uSceneColor: { value: null },
+    uSceneDepth: { value: null },
+    uResolution: { value: new THREE.Vector2(rtW, rtH) },
+    uNear: { value: camera.near },
+    uFar: { value: camera.far },
+  },
+  vertexShader: `
+    attribute vec2 aInfo; // x = 0 flat river/lake, 1 vertical waterfall; y = normalized height
+    uniform float uTime;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    varying vec2 vInfo;
+    varying vec4 vClipPos;
+    void main() {
+      vec3 p = position;
+      if (aInfo.x < 0.5) {
+        p.y += sin(p.x * 1.15 + uTime * 2.1) * cos(p.z * 0.95 - uTime * 2.4) * 0.032;
+      } else {
+        float w = sin(p.y * 2.1 - uTime * 9.5 + p.x * 2.7) * 0.05;
+        p.z += w;
+      }
+      vec4 wp = modelMatrix * vec4(p, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(mat3(modelMatrix) * normal);
+      vUv = uv;
+      vInfo = aInfo;
+      vClipPos = projectionMatrix * viewMatrix * wp;
+      gl_Position = vClipPos;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uSunDir;
+    uniform float uFogDensity;
+    uniform vec3 uSkyHorizonWarm;
+    uniform vec3 uSkyHorizonCool;
+    uniform float uWaterY;
+    uniform sampler2D uSceneColor;
+    uniform sampler2D uSceneDepth;
+    uniform vec2 uResolution;
+    uniform float uNear;
+    uniform float uFar;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    varying vec2 vInfo;
+    varying vec4 vClipPos;
+    ${FOG_GLSL}
+
+    float linDepth(float d) {
+      float z = d * 2.0 - 1.0;
+      return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+    }
+
+    float wn(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+      float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+      float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+      float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
+    float waveH(vec2 p, float t) {
+      // Multi-octave rotated organic fBM capillary ripples — ZERO parallel sine striping!
+      mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+      float h = 0.0;
+      vec2 q = p * 0.72 + vec2(t * 0.14, -t * 0.42);
+      h += wn(q) * 0.48;
+      q = rot * q * 2.07 + vec2(-t * 0.22, t * 0.35);
+      h += wn(q) * 0.26;
+      q = rot * q * 2.13 + vec2(t * 0.31, -t * 0.48);
+      h += wn(q) * 0.15;
+      q = rot * q * 2.19 + vec2(-t * 0.40, -t * 0.28);
+      h += wn(q) * 0.09;
+      return h;
+    }
+
+    vec3 sampleSky(vec3 d) {
+      float sunDot = max(dot(d, uSunDir), 0.0);
+      vec3 zenith = vec3(0.06, 0.19, 0.56);
+      vec3 hor = mix(uSkyHorizonCool, uSkyHorizonWarm, pow(max(dot(normalize(vec3(d.x,0.0,d.z)), normalize(vec3(uSunDir.x,0.0,uSunDir.z))), 0.0), 1.8));
+      vec3 sky = mix(hor, zenith, smoothstep(0.0, 0.52, max(d.y, 0.0)));
+      sky += vec3(1.0, 0.62, 0.24) * (pow(sunDot, 24.0) * 1.1 + pow(sunDot, 220.0) * 8.5);
+      return sky;
+    }
+
+    void main() {
+      vec2 screenUv = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
+      vec3 V = normalize(cameraPosition - vWorldPos);
+
+      if (vInfo.x > 0.5) {
+        // VERTICAL WATERFALL CURTAIN — organic domain-warped fBM plunging streaks!
+        vec2 fp = vec2(vWorldPos.x * 1.45 + vWorldPos.z * 0.35, vWorldPos.y * 0.48 + uTime * 3.8);
+        float warp = wn(fp * 1.3 + vec2(0.0, uTime * 1.6)) * 1.1;
+        float s1 = wn(vec2(fp.x * 1.8 + warp, fp.y * 0.95));
+        float s2 = wn(vec2(fp.x * 3.9 - warp * 0.6, fp.y * 1.9 + uTime * 2.1));
+        float streak = s1 * 0.62 + s2 * 0.45;
+        float flowFoam = smoothstep(0.46, 0.84, streak);
+        float baseFoam = smoothstep(0.28, 0.0, vInfo.y);
+        float topCrest = smoothstep(0.86, 1.0, vInfo.y) * 0.65;
+        float sunGlow = pow(max(dot(-V, uSunDir), 0.0), 3.0) * 0.62 + 0.42;
+        vec3 deepAqua = vec3(0.06, 0.24, 0.32);
+        vec3 whiteFoam = vec3(1.18, 1.10, 1.02) * sunGlow;
+        vec3 col = mix(deepAqua, whiteFoam, clamp(flowFoam * 0.85 + baseFoam * 0.72 + topCrest, 0.0, 1.0));
+        col = applySunriseFog(col, vWorldPos, cameraPosition);
+        gl_FragColor = vec4(col, clamp(0.64 + flowFoam * 0.28 + baseFoam * 0.25, 0.0, 0.95));
+        return;
+      }
+
+      // HORIZONTAL RIVER & LAKES — Refraction + Beer-Lambert Absorption + Fresnel + Tight Sun Glitter!
+      float e = 0.09;
+      vec2 wp = vWorldPos.xz;
+      float h0 = waveH(wp, uTime);
+      float hx = waveH(wp + vec2(e, 0.0), uTime);
+      float hz = waveH(wp + vec2(0.0, e), uTime);
+      vec3 N = normalize(vec3((h0 - hx) * 2.4, 1.0, (h0 - hz) * 2.4));
+
+      float bgRaw = texture2D(uSceneDepth, screenUv).r;
+      float bgDist = linDepth(bgRaw);
+      float fgDist = linDepth(gl_FragCoord.z);
+      float waterDepth = max(bgDist - fgDist, 0.0);
+
+      // Safe perturbed screen-space refraction of riverbed & swimming fish!
+      vec2 refrUv = clamp(screenUv + N.xz * min(waterDepth * 0.016, 0.026), vec2(0.002), vec2(0.998));
+      float refrDepthRaw = texture2D(uSceneDepth, refrUv).r;
+      if (linDepth(refrDepthRaw) < fgDist) refrUv = screenUv;
+      vec3 bedCol = texture2D(uSceneColor, refrUv).rgb;
+
+      // Rich glacial teal-emerald Beer-Lambert depth absorption
+      vec3 absorb = exp(-vec3(0.46, 0.18, 0.13) * waterDepth * 0.95);
+      vec3 deepTint = vec3(0.015, 0.085, 0.115);
+      vec3 refracted = mix(deepTint, bedCol * absorb, clamp(exp(-waterDepth * 0.22), 0.10, 1.0));
+
+      // Fresnel sky reflection + tight sparkling sunrise glitter trail (sides stay clear & emerald!)
+      float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
+      vec3 R = reflect(-V, N);
+      vec3 reflCol = sampleSky(R);
+      float sunSpec = pow(max(dot(R, uSunDir), 0.0), 420.0) * 18.0 + pow(max(dot(R, uSunDir), 0.0), 75.0) * 1.1;
+      reflCol += vec3(1.0, 0.68, 0.28) * sunSpec;
+
+      vec3 col = mix(refracted, reflCol, clamp(fres * 0.72, 0.0, 0.88));
+
+      // Aerated shoreline foam + plunge-pool churning foam
+      float poolDist = length(vWorldPos.xz - vec2(1.5, -20.5));
+      float poolNoise = wn(vWorldPos.xz * 1.4 - vec2(0.0, uTime * 1.5));
+      float poolFoam = smoothstep(8.2, 1.8, poolDist) * (0.42 + 0.58 * poolNoise);
+      float shoreNoise = wn(vWorldPos.xz * 2.8 + vec2(uTime * 0.35, -uTime * 0.45));
+      float shoreFoam = smoothstep(0.55, 0.03, waterDepth) * (0.35 + 0.65 * shoreNoise);
+      float foam = clamp(max(shoreFoam * 0.85, poolFoam * 1.12), 0.0, 1.0);
+      vec3 foamCol = vec3(0.95, 0.90, 0.84) * (0.50 + 0.45 * max(dot(vec3(0,1,0), uSunDir), 0.2));
+      col = mix(col, foamCol, foam * 0.76);
+
+      float alpha = clamp(smoothstep(0.0, 0.14, waterDepth) + foam * 0.65, 0.18, 1.0);
+      col = applySunriseFog(col, vWorldPos, cameraPosition);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `,
+});
+
+// Animated molten lava fall & magma shader (bright HDR emission!)
+const lavaMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: {
+    uTime: sharedUniforms.uTime,
+    uSunDir: sharedUniforms.uSunDir,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uSkyHorizonWarm: sharedUniforms.uSkyHorizonWarm,
+    uSkyHorizonCool: sharedUniforms.uSkyHorizonCool,
+    uWaterY: sharedUniforms.uWaterY,
+  },
+  vertexShader: `
+    attribute float aInfo; // 0 pool, 1 vertical fall
+    varying vec3 vWorldPos;
+    varying float vFall;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vFall = aInfo;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uSunDir; uniform float uFogDensity;
+    uniform vec3 uSkyHorizonWarm; uniform vec3 uSkyHorizonCool; uniform float uWaterY;
+    varying vec3 vWorldPos;
+    varying float vFall;
+    ${FOG_GLSL}
+    float hn(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(hn(i), hn(i+vec2(1,0)), f.x), mix(hn(i+vec2(0,1)), hn(i+vec2(1,1)), f.x), f.y);
+    }
+    void main() {
+      vec2 p = vFall > 0.5 ? vec2(vWorldPos.x * 1.6, vWorldPos.y * 0.9 + uTime * 2.4) : vec2(vWorldPos.x, vWorldPos.z) * 1.5 + vec2(uTime * 0.32, -uTime * 0.22);
+      float n1 = vn(p * 1.6);
+      float n2 = vn(p * 3.8 - vec2(0.0, uTime * 1.4));
+      float magma = smoothstep(0.28, 0.88, n1 * 0.65 + n2 * 0.52);
+      // Rich dark volcanic crust plates over deep molten vermilion-orange (NO solid white blow-out!)
+      vec3 crust = vec3(0.09, 0.02, 0.01);
+      vec3 crimson = vec3(2.8, 0.35, 0.03);
+      vec3 orange = vec3(5.6, 1.35, 0.08);
+      vec3 hot = vec3(9.5, 4.4, 0.65);
+      vec3 col = mix(crust, crimson, smoothstep(0.0, 0.45, magma));
+      col = mix(col, orange, smoothstep(0.35, 0.78, magma));
+      col = mix(col, hot, pow(magma, 4.0));
+      col = applySunriseFog(col, vWorldPos, cameraPosition);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+
+// Reflective + Refractive Glass Block Windows (glowing warm house interiors!)
+const glassMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: {
+    uSunDir: sharedUniforms.uSunDir,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uSkyHorizonWarm: sharedUniforms.uSkyHorizonWarm,
+    uSkyHorizonCool: sharedUniforms.uSkyHorizonCool,
+    uWaterY: sharedUniforms.uWaterY,
+  },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(mat3(modelMatrix) * normal);
+      vUv = uv;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uSunDir; uniform float uFogDensity;
+    uniform vec3 uSkyHorizonWarm; uniform vec3 uSkyHorizonCool; uniform float uWaterY;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    ${FOG_GLSL}
+    void main() {
+      vec2 f = abs(vUv - 0.5);
+      bool frame = (f.x > 0.41 || f.y > 0.41 || f.x < 0.032 || f.y < 0.032);
+      if (frame) {
+        vec3 col = applySunriseFog(vec3(0.09, 0.06, 0.04), vWorldPos, cameraPosition);
+        gl_FragColor = vec4(col, 1.0);
+        return;
+      }
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      vec3 N = normalize(vNormal);
+      float fres = 0.08 + 0.92 * pow(1.0 - max(abs(dot(N, V)), 0.0), 3.8);
+      vec3 R = reflect(-V, N);
+      vec3 skyRefl = mix(uSkyHorizonCool, uSkyHorizonWarm, smoothstep(-0.2, 0.85, dot(R, uSunDir)));
+      float spec = pow(max(dot(R, uSunDir), 0.0), 120.0) * 9.0;
+      vec3 warmSpill = vec3(2.4, 1.15, 0.28) * (1.0 - length(f) * 0.65);
+      vec3 col = mix(warmSpill, skyRefl + vec3(1.0, 0.68, 0.28) * spec, fres * 0.68);
+      gl_FragColor = vec4(applySunriseFog(col, vWorldPos, cameraPosition), 0.82);
+    }
+  `,
+});
+waterMat.uniforms.uSceneColor.value = opaqueRT.texture;
+waterMat.uniforms.uSceneDepth.value = opaqueRT.depthTexture;
+
+// ============================================================================
+// ORIGINAL BLOCK CREATURES (100% original invented designs, all cubes!)
+// ============================================================================
+function makeCubeMat(hex, rough = 0.72) {
+  return new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: 0.0 });
+}
+
+// 1. Blocky Villagers (layered woven cloaks, sun hats, articulated limbs)
+const villagers = [];
+function createVillager(tunicHex, cloakHex, hatHex) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.66, 0.28), makeCubeMat(tunicHex));
+  body.position.y = 0.96; body.castShadow = true; g.add(body);
+  const cloak = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.42, 0.31), makeCubeMat(cloakHex));
+  cloak.position.set(0, 1.12, -0.02); cloak.castShadow = true; g.add(cloak);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), makeCubeMat(0xd9b391, 0.68));
+  head.position.y = 1.50; head.castShadow = true; g.add(head);
+  const hat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.10, 0.56), makeCubeMat(hatHex));
+  hat.position.y = 1.72; hat.castShadow = true; g.add(hat);
+  const hatTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.34), makeCubeMat(hatHex));
+  hatTop.position.y = 1.84; hatTop.castShadow = true; g.add(hatTop);
+
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.20), makeCubeMat(0x3a2f26));
+  legL.position.set(-0.12, 0.32, 0); legL.castShadow = true; g.add(legL);
+  const legR = legL.clone(); legR.position.x = 0.12; g.add(legR);
+
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.16), makeCubeMat(tunicHex));
+  armL.position.set(-0.32, 1.00, 0); armL.castShadow = true; g.add(armL);
+  const armR = armL.clone(); armR.position.x = 0.32; g.add(armR);
+
+  g.userData = { legL, legR, armL, armR };
+  scene.add(g);
+  return g;
+}
+
+const villagerPaths = [
+  { mesh: createVillager(0x2f4b6e, 0x1d314a, 0x8b6a3e), ax: -9.2, az: 11, bx: -9.2, bz: 23, speed: 0.42, phase: 0.2 },
+  { mesh: createVillager(0x8e472d, 0x5c2c1b, 0xb89658), ax: 9.4,  az: 9,  bx: 9.4,  bz: 22, speed: 0.36, phase: 1.4 },
+  { mesh: createVillager(0x3f6b47, 0x26442c, 0x73593b), ax: -6.2, az: 16.5, bx: 4.5, bz: 16.5, speed: 0.33, phase: 2.8, onBridge: true },
+  { mesh: createVillager(0x9a7a36, 0x6b5322, 0x5d4732), ax: 12.2, az: 24, bx: 15.2, bz: 29, speed: 0.28, phase: 0.7 },
+];
+
+// Bridge Fisher Villager (feet solidly on center arch block deckY=16 -> top y=17.0!)
+const fisher = createVillager(0x345e5b, 0x213e3c, 0xa88b52);
+fisher.position.set(-1.2, 17.0, 17.05);
+fisher.rotation.y = 0; // facing +Z toward the camera!
+const rodGroup = new THREE.Group();
+rodGroup.position.set(0.32, 1.12, 0.14);
+const rodStick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.5), makeCubeMat(0x5c3e24));
+rodStick.position.set(0, 0.48, 1.15);
+rodStick.rotation.x = -0.38;
+rodGroup.add(rodStick);
+fisher.add(rodGroup);
+
+const lineGeo = new THREE.BufferGeometry();
+const linePts = new Float32Array(12 * 3);
+lineGeo.setAttribute('position', new THREE.BufferAttribute(linePts, 3));
+const fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffe4b8, transparent: true, opacity: 0.78 }));
+transScene.add(fishingLine);
+const bobber = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshStandardMaterial({ color: 0xe63928, emissive: 0x551008, roughness: 0.3 }));
+scene.add(bobber);
+
+// 2. Original Meadow Grazers — "Fleecehorn Striders" (blocky horned wool quadrupeds!)
+const grazers = [];
+function createGrazer(coatHex, hornHex) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.72, 1.32), makeCubeMat(coatHex, 0.92));
+  body.position.y = 0.94; body.castShadow = true; g.add(body);
+  const hump = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.34, 0.78), makeCubeMat(0xcfbda0, 0.95));
+  hump.position.set(0, 1.32, 0.12); hump.castShadow = true; g.add(hump);
+  const neck = new THREE.Group(); neck.position.set(0, 1.05, 0.68);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.46, 0.56), makeCubeMat(0x6e5642, 0.85));
+  head.position.set(0, 0.05, 0.25); head.castShadow = true; neck.add(head);
+  const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.10), makeCubeMat(hornHex, 0.5));
+  hornL.position.set(-0.24, 0.32, 0.18); hornL.rotation.z = 0.35; neck.add(hornL);
+  const hornR = hornL.clone(); hornR.position.x = 0.24; hornR.rotation.z = -0.35; neck.add(hornR);
+  g.add(neck);
+  const legGeo = new THREE.BoxGeometry(0.20, 0.66, 0.20);
+  const legMat = makeCubeMat(0x40332a, 0.9);
+  const legs = [];
+  for (const [lx, lz] of [[-0.28,-0.44],[0.28,-0.44],[-0.28,0.44],[0.28,0.44]]) {
+    const l = new THREE.Mesh(legGeo, legMat); l.position.set(lx, 0.33, lz); l.castShadow = true; g.add(l); legs.push(l);
+  }
+  g.userData = { neck, legs };
+  scene.add(g);
+  return g;
+}
+const grazerSpecs = [
+  { x: 16.5, z: 4.5, coat: 0xddd0bc, horn: 0x9b8059, ph: 0.1 },
+  { x: 19.2, z: 6.2, coat: 0xb99672, horn: 0xdfd3be, ph: 1.5 },
+  { x: 14.8, z: 8.1, coat: 0xe6ddd0, horn: 0x7d6546, ph: 2.9 },
+  { x: 18.0, z: 1.5, coat: 0x9c7b5f, horn: 0xdfd3be, ph: 4.1 },
+  { x: 21.1, z: 4.0, coat: 0xcab69c, horn: 0x8d7252, ph: 5.0 },
+];
+for (const gs of grazerSpecs) grazers.push({ ...gs, mesh: createGrazer(gs.coat, gs.horn) });
+
+// 3. River-Swifts (original blocky birds soaring past waterfall & valley!)
+const birds = [];
+const birdBodyGeo = new THREE.BoxGeometry(0.18, 0.14, 0.42);
+const birdWingGeo = new THREE.BoxGeometry(0.56, 0.05, 0.24);
+const birdMatWhite = makeCubeMat(0xf0eee8, 0.7);
+const birdMatSlate = makeCubeMat(0x2d3848, 0.75);
+for (let i = 0; i < 12; i++) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(birdBodyGeo, i % 3 === 0 ? birdMatSlate : birdMatWhite);
+  g.add(body);
+  const wL = new THREE.Mesh(birdWingGeo, birdMatWhite); wL.position.x = -0.28;
+  const wR = new THREE.Mesh(birdWingGeo, birdMatWhite); wR.position.x =  0.28;
+  g.add(wL, wR);
+  g.userData = { wL, wR, phase: i * 0.77, radius: 10 + (i % 5) * 4.5, alt: 22 + (i % 4) * 5.2, speed: 0.42 + (i % 3) * 0.12, centerZ: -12 + (i % 3) * 10 };
+  scene.add(g);
+  birds.push(g);
+}
+
+// 4. Sun-Carp (blocky shimmering fish visible through crystal refracted foreground river!)
+const fishList = [];
+const fishMatColors = [0xe86d28, 0xd99b2a, 0x3b8f9c, 0xc94f32];
+for (let i = 0; i < 14; i++) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.44), makeCubeMat(fishMatColors[i % 4], 0.35));
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.20), makeCubeMat(fishMatColors[(i + 1) % 4], 0.4));
+  tail.position.z = -0.28;
+  g.add(body, tail);
+  g.userData = { tail, zBase: 19 + i * 1.65, offset: (hash2i(i, 3, SEED) - 0.5) * 4.8, speed: 0.75 + (i % 4) * 0.18, phase: i * 1.1 };
+  scene.add(g); // rendered in opaque pass so water refracts & caustics kiss them!
+  fishList.push(g);
+}
+
+// ============================================================================
+// DETERMINISTIC ATMOSPHERIC PARTICLES (Waterfall Spray, Smoke, Fireflies, Leaves, Embers)
+// ============================================================================
+function makeSoftSpriteTex(r, g, b, coreHard = 0.0) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 32 * coreHard, 32, 32, 32);
+  grad.addColorStop(0, `rgba(${r},${g},${b},1)`);
+  grad.addColorStop(0.45, `rgba(${r},${g},${b},0.42)`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Waterfall billowing sunlit mist & spray (concentrated tightly at plunge pool!)
+const sprayCount = 90;
+const sprayGeo = new THREE.BufferGeometry();
+const sprayPos = new Float32Array(sprayCount * 3);
+const spraySeeds = [];
+for (let i = 0; i < sprayCount; i++) spraySeeds.push({ u: hash2i(i, 1, SEED), v: hash2i(i, 2, SEED), w: hash2i(i, 3, SEED) });
+sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+const sprayMat = new THREE.PointsMaterial({
+  map: makeSoftSpriteTex(245, 236, 224), size: 7.2, transparent: true, opacity: 0.24, depthWrite: false, color: new THREE.Color(1.05, 0.96, 0.88),
+});
+const sprayPts = new THREE.Points(sprayGeo, sprayMat);
+transScene.add(sprayPts);
+
+// Chimney rising smoke plumes
+const smokeCount = SMOKE_SOURCES.length * 14;
+const smokeGeo = new THREE.BufferGeometry();
+const smokePos = new Float32Array(smokeCount * 3);
+smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+const smokeMat = new THREE.PointsMaterial({
+  map: makeSoftSpriteTex(235, 226, 214), size: 1.9, transparent: true, opacity: 0.22, depthWrite: false, color: new THREE.Color(0.95, 0.90, 0.85),
+});
+const smokePts = new THREE.Points(smokeGeo, smokeMat);
+transScene.add(smokePts);
+
+// Fireflies hovering over river & banks (crisp tiny glowing specks!)
+const fireflyCount = 65;
+const ffGeo = new THREE.BufferGeometry();
+const ffPos = new Float32Array(fireflyCount * 3);
+ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+const ffMat = new THREE.PointsMaterial({
+  map: makeSoftSpriteTex(220, 255, 110, 0.25), size: 0.22, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
+  color: new THREE.Color(4.5, 3.8, 0.85),
+});
+const ffPts = new THREE.Points(ffGeo, ffMat);
+transScene.add(ffPts);
+
+// Lava embers soaring upward from every lava fall!
+const emberCount = LAVA_FALLS.length * 28;
+const embGeo = new THREE.BufferGeometry();
+const embPos = new Float32Array(emberCount * 3);
+embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
+const embMat = new THREE.PointsMaterial({
+  map: makeSoftSpriteTex(255, 150, 40, 0.2), size: 0.48, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
+  color: new THREE.Color(6.5, 2.2, 0.3),
+});
+const embPts = new THREE.Points(embGeo, embMat);
+transScene.add(embPts);
+
+// Heat shimmer soft warm glow column right above lava falls
+const shimmerPlanes = [];
+const shimmerMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uTime: sharedUniforms.uTime },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv; uniform float uTime;
+    void main() {
+      float wave = sin(vUv.y * 18.0 - uTime * 8.0 + sin(vUv.x * 12.0)) * 0.5 + 0.5;
+      float env = sin(vUv.x * 3.14159) * (1.0 - vUv.y) * smoothstep(0.0, 0.15, vUv.y);
+      gl_FragColor = vec4(vec3(1.4, 0.42, 0.08) * env * (0.3 + 0.5 * wave) * 0.35, 1.0);
+    }
+  `,
+});
+for (const lf of LAVA_FALLS) {
+  const pm = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 8.5), shimmerMat);
+  pm.position.set(lf.x, lf.topY + 2.5, lf.z + 0.4);
+  transScene.add(pm);
+  shimmerPlanes.push(pm);
+}
+
+// Falling sunlit autumn/emerald leaf flecks drifting down through god rays
+const leafFallCount = 90;
+const lfGeo = new THREE.BoxGeometry(0.11, 0.03, 0.15);
+const lfInstMat = new THREE.MeshBasicMaterial({ color: 0xe8b848 });
+const fallingLeaves = new THREE.InstancedMesh(lfGeo, lfInstMat, leafFallCount);
+transScene.add(fallingLeaves);
+const _dummy = new THREE.Object3D();
+
+// ============================================================================
+// INFINITE CHUNK STREAMING MANAGER (Deterministic, Memory-Bounded, Zero Pop-In!)
+// ============================================================================
+const chunks = new Map();       // key "cx,cz" -> { cx, cz, tier: 'full'|'mid', group, trans }
+const lodChunks = new Map();    // key "cx,cz" -> { cx, cz, group }
+const chunkRoot = new THREE.Group();
+const transChunkRoot = new THREE.Group();
+const lodRoot = new THREE.Group();
+scene.add(lodRoot);
+scene.add(chunkRoot);
+transScene.add(transChunkRoot);
+
+function disposeGroup(grp) {
+  grp.traverse(obj => {
+    if (obj.geometry) obj.geometry.dispose();
+  });
+}
+
+function getChunkKey(cx, cz) { return `${cx},${cz}`; }
+
+function ensureWorldForCamera(camPos, camDir, synchronous = false) {
+  const focusX = camPos.x + camDir.x * 48;
+  const focusZ = camPos.z + camDir.z * 48;
+  const ccx = Math.floor(focusX / CHUNK);
+  const ccz = Math.floor(focusZ / CHUNK);
+
+  // Full 1x1m detail radius (11 chunks = 176m around focus -> >220m ahead of camera!)
+  // Grass blades only inside 6 chunks (~96m around focus)
+  const FULL_R = 9;
+  const GRASS_R = 4;
+  const LOD_R = 26; // 416m horizon radius! (~830m diameter endless world!)
+
+  let builtThisFrame = 0;
+  const budget = synchronous ? 9999 : 3;
+
+  // Build priority list sorted nearest-first
+  const wantFull = [];
+  for (let dz = -FULL_R; dz <= FULL_R; dz++) {
+    for (let dx = -FULL_R; dx <= FULL_R; dx++) {
+      const dist = Math.hypot(dx, dz);
+      if (dist > FULL_R + 0.35) continue;
+      const cx = ccx + dx, cz = ccz + dz;
+      const k = getChunkKey(cx, cz);
+      const wantGrass = dist <= GRASS_R + 0.5;
+      const cur = chunks.get(k);
+      if (!cur || (wantGrass && !cur.hasGrass && (synchronous || builtThisFrame < budget))) {
+        wantFull.push({ cx, cz, k, dist, wantGrass });
+      }
+    }
+  }
+  wantFull.sort((a, b) => a.dist - b.dist);
+
+  for (const item of wantFull) {
+    if (builtThisFrame >= budget) break;
+    const old = chunks.get(item.k);
+    if (old && old.hasGrass >= item.wantGrass) continue;
+    if (old) {
+      chunkRoot.remove(old.group); transChunkRoot.remove(old.trans);
+      disposeGroup(old.group); disposeGroup(old.trans);
+    }
+    const built = buildChunkMeshes(item.cx, item.cz, item.wantGrass);
+    chunkRoot.add(built.group);
+    transChunkRoot.add(built.trans);
+    chunks.set(item.k, { cx: item.cx, cz: item.cz, group: built.group, trans: built.trans, hasGrass: item.wantGrass });
+    // Remove overlapping LOD chunk so zero z-fighting!
+    const oldLod = lodChunks.get(item.k);
+    if (oldLod) {
+      lodRoot.remove(oldLod.group); disposeGroup(oldLod.group); lodChunks.delete(item.k);
+    }
+    builtThisFrame++;
+  }
+
+  // Build outer horizon LOD shells where no full chunk exists
+  let lodBuilt = 0;
+  const lodBudget = synchronous ? 9999 : 6;
+  const wantLod = [];
+  for (let dz = -LOD_R; dz <= LOD_R; dz++) {
+    for (let dx = -LOD_R; dx <= LOD_R; dx++) {
+      const dist = Math.hypot(dx, dz);
+      if (dist > LOD_R + 0.5) continue;
+      const cx = ccx + dx, cz = ccz + dz;
+      const k = getChunkKey(cx, cz);
+      if (chunks.has(k) || lodChunks.has(k)) continue;
+      wantLod.push({ cx, cz, k, dist });
+    }
+  }
+  wantLod.sort((a, b) => a.dist - b.dist);
+  for (const item of wantLod) {
+    if (lodBuilt >= lodBudget) break;
+    const g = buildLodChunk(item.cx, item.cz);
+    lodRoot.add(g);
+    lodChunks.set(item.k, { cx: item.cx, cz: item.cz, group: g });
+    lodBuilt++;
+  }
+
+  // Evict far chunks strictly so memory stays bounded during infinite flight!
+  const UNLOAD_FULL = FULL_R + 3;
+  for (const [k, c] of chunks) {
+    if (Math.hypot(c.cx - ccx, c.cz - ccz) > UNLOAD_FULL) {
+      chunkRoot.remove(c.group); transChunkRoot.remove(c.trans);
+      disposeGroup(c.group); disposeGroup(c.trans);
+      chunks.delete(k);
+    }
+  }
+  const UNLOAD_LOD = LOD_R + 4;
+  for (const [k, c] of lodChunks) {
+    if (Math.hypot(c.cx - ccx, c.cz - ccz) > UNLOAD_LOD) {
+      lodRoot.remove(c.group); disposeGroup(c.group);
+      lodChunks.delete(k);
+    }
+  }
+}
+
+// ============================================================================
+// HDR POST-PROCESSING (Volumetric God Rays + Bloom + Lens Flare + Subtle DoF + AgX + Film Grain)
+// ============================================================================
+const GodRayShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tDepth: { value: null },
+    uSunScreen: { value: new THREE.Vector2(0.6, 0.72) },
+    uSunVisible: { value: 1.0 },
+    uIntensity: { value: 0.42 },
+    uTime: { value: 0.0 },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform vec2 uSunScreen;
+    uniform float uSunVisible;
+    uniform float uIntensity;
+    uniform float uTime;
+    varying vec2 vUv;
+
+    float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+    void main() {
+      vec3 base = texture2D(tDiffuse, vUv).rgb;
+      if (uSunVisible <= 0.001) { gl_FragColor = vec4(base, 1.0); return; }
+
+      vec2 delta = (uSunScreen - vUv) * (0.92 / 36.0);
+      float jit = ign(gl_FragCoord.xy + vec2(uTime * 1.3));
+      vec2 uv = vUv + delta * jit;
+      float illum = 1.0;
+      vec3 acc = vec3(0.0);
+      for (int i = 0; i < 36; i++) {
+        uv += delta;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+        float d = texture2D(tDepth, uv).r;
+        float skyMask = smoothstep(0.9965, 0.9999, d);
+        vec3 sCol = texture2D(tDiffuse, uv).rgb;
+        float lum = dot(sCol, vec3(0.299, 0.587, 0.114));
+        acc += min(sCol, vec3(3.5)) * skyMask * illum * smoothstep(0.75, 2.5, lum);
+        illum *= 0.945;
+      }
+      acc /= 36.0;
+      float radial = exp(-length(vUv - uSunScreen) * 1.65);
+      vec3 rayCol = vec3(1.0, 0.68, 0.34) * (acc.r * 0.4 + acc.g * 0.4 + acc.b * 0.2) * uIntensity * uSunVisible * (0.35 + 1.15 * radial);
+      gl_FragColor = vec4(base + rayCol, 1.0);
+    }
+  `,
+};
+
+const LensFlareAndGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tDepth: { value: null },
+    uSunScreen: { value: new THREE.Vector2(0.6, 0.72) },
+    uSunVisible: { value: 1.0 },
+    uResolution: { value: new THREE.Vector2(rtW, rtH) },
+    uDofAmount: { value: 0.0 },
+    uFocusDist: { value: 26.0 },
+    uNear: { value: camera.near },
+    uFar: { value: camera.far },
+    uTime: { value: 0.0 },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform vec2 uSunScreen;
+    uniform float uSunVisible;
+    uniform vec2 uResolution;
+    uniform float uDofAmount;
+    uniform float uFocusDist;
+    uniform float uNear;
+    uniform float uFar;
+    uniform float uTime;
+    varying vec2 vUv;
+
+    float linDepth(float d) {
+      float z = d * 2.0 - 1.0;
+      return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+    }
+    float grainNoise(vec2 p) {
+      return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    }
+
+    void main() {
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
+
+      // Subtle cinema Depth of Field on close opening shots
+      if (uDofAmount > 0.01) {
+        float d = linDepth(texture2D(tDepth, vUv).r);
+        float coc = clamp(abs(d - uFocusDist) / 48.0, 0.0, 1.0) * uDofAmount;
+        if (coc > 0.04) {
+          vec2 px = (1.0 / uResolution) * coc * 3.8;
+          vec3 blur = col * 0.25;
+          blur += texture2D(tDiffuse, vUv + vec2( px.x,  px.y * 0.4)).rgb * 0.125;
+          blur += texture2D(tDiffuse, vUv + vec2(-px.x, -px.y * 0.4)).rgb * 0.125;
+          blur += texture2D(tDiffuse, vUv + vec2( px.x * 0.4, -px.y)).rgb * 0.125;
+          blur += texture2D(tDiffuse, vUv + vec2(-px.x * 0.4,  px.y)).rgb * 0.125;
+          blur += texture2D(tDiffuse, vUv + vec2( px.x * 0.8,  px.y * 0.8)).rgb * 0.0625;
+          blur += texture2D(tDiffuse, vUv + vec2(-px.x * 0.8, -px.y * 0.8)).rgb * 0.0625;
+          blur += texture2D(tDiffuse, vUv + vec2(-px.x * 0.8,  px.y * 0.8)).rgb * 0.0625;
+          blur += texture2D(tDiffuse, vUv + vec2( px.x * 0.8, -px.y * 0.8)).rgb * 0.0625;
+          col = blur;
+        }
+      }
+
+      // Subtle anamorphic golden lens flare when sun is visible through sky gap!
+      if (uSunVisible > 0.01) {
+        float occ = 0.0;
+        for (int i = -1; i <= 1; i++) {
+          vec2 sp = clamp(uSunScreen + vec2(float(i) * 0.008, 0.0), 0.0, 1.0);
+          occ += step(0.996, texture2D(tDepth, sp).r);
+        }
+        occ /= 3.0;
+        float flareAmt = occ * uSunVisible;
+        if (flareAmt > 0.01) {
+          vec2 toSun = vUv - uSunScreen;
+          // Delicate golden horizontal anamorphic streak
+          float streak = exp(-abs(toSun.y) * 58.0) * exp(-abs(toSun.x) * 3.8);
+          col += vec3(1.0, 0.66, 0.30) * streak * 0.42 * flareAmt;
+          // Soft subtle ghost rings across optical axis
+          vec2 ghostDir = vec2(0.5) - uSunScreen;
+          for (int g = 1; g <= 3; g++) {
+            vec2 gp = uSunScreen + ghostDir * (float(g) * 0.62);
+            float dist = length((vUv - gp) * vec2(1.77, 1.0));
+            float ring = exp(-pow((dist - 0.035 * float(g)) * 28.0, 2.0));
+            vec3 gCol = g == 1 ? vec3(0.45, 0.72, 1.0) : (g == 2 ? vec3(1.0, 0.65, 0.32) : vec3(0.9, 0.55, 0.8));
+            col += gCol * ring * 0.055 * flareAmt;
+          }
+        }
+      }
+
+      // Gentle cinematic vignette + subtle contrast S-curve & vibrance + film grain before AgX!
+      float vig = 1.0 - smoothstep(0.55, 1.38, length((vUv - 0.5) * vec2(1.32, 1.05)));
+      col *= mix(0.80, 1.0, vig);
+      // Punchy cinematic shadow depth & color richness (never milky, never crushed!)
+      col = max(col, vec3(0.0));
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(luma), col, 1.18);
+      col = pow(col, vec3(1.08));
+      col += grainNoise(gl_FragCoord.xy + fract(uTime * 19.7) * 100.0) * 0.0065;
+
+      gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+    }
+  `,
+};
+
+// Simple fullscreen copy shader for blending transparent pass over opaque RT into hdrRT
+const copyTransPassMat = new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false,
+  uniforms: { tOpaque: { value: null } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy*2.0-1.0,0.0,1.0); }`,
+  fragmentShader: `uniform sampler2D tOpaque; varying vec2 vUv; void main(){ gl_FragColor=texture2D(tOpaque, vUv); }`,
+});
+copyTransPassMat.uniforms.tOpaque.value = opaqueRT.texture;
+const fsQuadScene = new THREE.Scene();
+const fsQuadCam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+fsQuadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0), copyTransPassMat));
+
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(rtW, rtH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat }));
+const dummyPass = new ShaderPass({
+  uniforms: { tSrc: { value: null } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform sampler2D tSrc; varying vec2 vUv; void main(){ gl_FragColor=texture2D(tSrc,vUv); }`,
+});
+dummyPass.uniforms.tSrc.value = hdrRT.texture;
+const godRayPass = new ShaderPass(GodRayShader);
+godRayPass.uniforms.tDepth.value = opaqueRT.depthTexture;
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(rtW, rtH), 0.22, 0.40, 1.75);
+const gradePass = new ShaderPass(LensFlareAndGradeShader);
+gradePass.uniforms.tDepth.value = opaqueRT.depthTexture;
+const outputPass = new OutputPass();
+
+composer.addPass(dummyPass);
+composer.addPass(godRayPass);
+composer.addPass(bloomPass);
+composer.addPass(gradePass);
+composer.addPass(outputPass);
+
+// ============================================================================
+// CONTINUOUS CINEMATIC CAMERA SPLINE (0..14s + Endless Flight Beyond!)
+// ============================================================================
+// Evenly time-spaced Catmull-Rom waypoints (u = t / 14.0 maps EXACTLY to each key time!)
+// Zero hillside clipping, clean Frame 0 river hero, majestic arc soaring right over waterfall crest!
+const camWaypoints = [
+  { pos: [ 1.2, 15.1,  42.0], look: [ 0.2, 18.6,  -22.0] }, // t = 0.00s: hero low sunrise river!
+  { pos: [ 1.2, 15.9,  30.0], look: [-0.2, 18.6,  -16.0] }, // t = 2.33s: glide past village & fishing bridge
+  { pos: [ 1.8, 22.0,  12.0], look: [-2.8, 22.8,  -22.0] }, // t = 4.67s: sweep past waterfall mist & lava cavern!
+  { pos: [-1.0, 52.0,  -8.0], look: [ 1.0, 35.0,  -66.0] }, // t = 7.00s: soar cleanly ABOVE cliff lip & waterfall!
+  { pos: [ 2.0, 72.0, -48.0], look: [ 5.0, 39.0, -148.0] }, // t = 9.33s: sweep high over alpine lake & pine forest!
+  { pos: [ 6.5, 86.0,-118.0], look: [12.0, 44.0, -255.0] }, // t = 11.67s: vast procedural valley, rivers & village!
+  { pos: [14.0,112.0, -205.0], look: [24.0, 52.0, -455.0] }, // t = 14.00s: grand endless block world panorama!
+];
+
+const posCurve = new THREE.CatmullRomCurve3(camWaypoints.map(w => new THREE.Vector3(...w.pos)), false, 'catmullrom', 0.45);
+const lookCurve = new THREE.CatmullRomCurve3(camWaypoints.map(w => new THREE.Vector3(...w.look)), false, 'catmullrom', 0.45);
+
+function getCameraState(t) {
+  if (t <= CINEMATIC_DURATION) {
+    const u = clamp(t / CINEMATIC_DURATION, 0, 1);
+    const pos = posCurve.getPoint(u);
+    const look = lookCurve.getPoint(u);
+    // Guarantee non-zero safe terrain clearance everywhere
+    const minFloor = getGroundY(pos.x, pos.z) + (u < 0.25 ? 2.1 : 6.5);
+    if (pos.y < minFloor) pos.y = minFloor;
+    // Slight subtle handheld cinematic breathing while keeping deterministic smoothness
+    pos.y += Math.sin(t * 0.72) * 0.14;
+    const fov = lerp(52, 56, smoothstep(0.45, 1.0, u));
+    const dof = lerp(0.55, 0.0, smoothstep(2.6, 6.2, t));
+    return { pos, look, fov, dof, focusDist: lerp(24.0, 42.0, u) };
+  }
+  // Infinite flight forever beyond 14.0 s!
+  const dt = t - CINEMATIC_DURATION;
+  const speed = 22.0;
+  const z = -205.0 - dt * speed;
+  const x = 14.0 + Math.sin(dt * 0.08) * 38.0;
+  const lookZ = z - 220.0;
+  const lookX = x + Math.cos(dt * 0.08) * 32.0 + 10.0;
+  const groundAhead = Math.max(getGroundY(x, z), getGroundY(x, z - 25), getGroundY(x, z - 55));
+  const y = Math.max(96.0 + Math.sin(dt * 0.14) * 14.0, groundAhead + 26.0);
+  return {
+    pos: new THREE.Vector3(x, y, z),
+    look: new THREE.Vector3(lookX, Math.max(38.0, groundAhead * 0.75 + 14.0), lookZ),
+    fov: 56, dof: 0.0, focusDist: 100,
+  };
+}
+
+// Free-fly camera state (?free=1)
+const freeCam = {
+  pos: new THREE.Vector3(0.2, 14.3, 43.0),
+  yaw: 0.0, pitch: 0.06,
+  keys: new Set(),
+  locked: false,
+};
+if (FREE_MODE) {
+  window.addEventListener('keydown', e => {
+    freeCam.keys.add(e.code);
+    if (e.code === 'KeyR') { freeCam.pos.set(0.2, 14.3, 43.0); freeCam.yaw = 0; freeCam.pitch = 0.06; }
+  });
+  window.addEventListener('keyup', e => freeCam.keys.delete(e.code));
+  renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock?.());
+  document.addEventListener('pointerlockchange', () => { freeCam.locked = document.pointerLockElement === renderer.domElement; });
+  document.addEventListener('mousemove', e => {
+    if (!freeCam.locked) return;
+    freeCam.yaw -= e.movementX * 0.0022;
+    freeCam.pitch = clamp(freeCam.pitch - e.movementY * 0.0022, -1.45, 1.45);
+  });
+}
+
+// ============================================================================
+// DETERMINISTIC ANIMATION UPDATE (pure function of t!)
+// ============================================================================
+function updateAnimations(t) {
+  sharedUniforms.uTime.value = t;
+  // Morning valley fog gently burns off over t=0..9s (crisp foreground, dreamy atmospheric valley!)
+  sharedUniforms.uFogDensity.value = lerp(0.0024, 0.00125, smoothstep(0.0, 9.5, t));
+
+  // Flickering lava & lantern warm glow
+  const flick = 0.88 + 0.12 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 17.1);
+  for (let i = 0; i < lavaPointLights.length; i++) {
+    const lf = LAVA_FALLS[Math.min(i, LAVA_FALLS.length - 1)];
+    lavaPointLights[i].position.set(lf.x + 1.8, (lf.topY + lf.botY) * 0.5, lf.z + 2.5);
+    lavaPointLights[i].intensity = (lf.hero ? 36 : 24) * (0.9 + 0.1 * Math.sin(t * 6.5 + i * 2.1));
+  }
+  oreLightBlue.intensity = 9.0 * (0.85 + 0.15 * Math.sin(t * 2.9));
+  oreLightRed.intensity = 7.5 * (0.85 + 0.15 * Math.sin(t * 3.4 + 1.0));
+  for (let i = 0; i < lanternLights.length; i++) {
+    lanternLights[i].intensity = 13.0 * (0.92 + 0.08 * Math.sin(t * 5.2 + i * 1.7));
+  }
+
+  // Villagers strolling along paths
+  for (const vp of villagerPaths) {
+    const u = Math.sin(t * vp.speed + vp.phase) * 0.5 + 0.5;
+    const x = lerp(vp.ax, vp.bx, u);
+    const z = lerp(vp.az, vp.bz, u);
+    let y = sampleColumn(x, z).h + 1.0;
+    if (vp.onBridge) {
+      const arch = Math.abs(x) <= 2 ? 2 : (Math.abs(x) <= 5 ? 1 : 0);
+      y = 14 + arch + 1.0;
+    }
+    vp.mesh.position.set(x, y, z);
+    const dir = Math.cos(t * vp.speed + vp.phase) >= 0 ? 1 : -1;
+    vp.mesh.rotation.y = Math.atan2((vp.bx - vp.ax) * dir, (vp.bz - vp.az) * dir);
+    const swing = Math.sin(t * 5.5 + vp.phase) * 0.42;
+    vp.mesh.userData.legL.rotation.x = swing;
+    vp.mesh.userData.legR.rotation.x = -swing;
+    vp.mesh.userData.armL.rotation.x = -swing * 0.7;
+    vp.mesh.userData.armR.rotation.x = swing * 0.7;
+  }
+
+  // Bridge fisher rod bobbing + shimmering fishing line dipping to water!
+  const rodBob = Math.sin(t * 2.2) * 0.06;
+  rodGroup.rotation.x = rodBob;
+  const tipWorld = new THREE.Vector3(0, 1.38, 2.25);
+  rodGroup.localToWorld(tipWorld);
+  const bobX = tipWorld.x + Math.sin(t * 0.9) * 0.16;
+  const bobZ = tipWorld.z + 0.65 + Math.cos(t * 0.7) * 0.16;
+  const bobY = WATER_Y - 0.08 + Math.sin(t * 3.1) * 0.04;
+  bobber.position.set(bobX, bobY, bobZ);
+  const lpAttr = lineGeo.attributes.position;
+  for (let i = 0; i < 12; i++) {
+    const f = i / 11;
+    const lx = lerp(tipWorld.x, bobX, f);
+    const lz = lerp(tipWorld.z, bobZ, f);
+    const sag = Math.sin(f * Math.PI) * 0.42;
+    const ly = lerp(tipWorld.y, bobY, f) - sag;
+    lpAttr.setXYZ(i, lx, ly, lz);
+  }
+  lpAttr.needsUpdate = true;
+
+  // Grazing meadow Fleecehorn Striders
+  for (const gr of grazers) {
+    const gx = gr.x + Math.sin(t * 0.18 + gr.ph) * 1.1;
+    const gz = gr.z + Math.cos(t * 0.15 + gr.ph) * 0.9;
+    const gy = sampleColumn(gx, gz).h + 1.0;
+    gr.mesh.position.set(gx, gy, gz);
+    gr.mesh.rotation.y = gr.ph + Math.sin(t * 0.14 + gr.ph) * 0.6;
+    const nibble = Math.sin(t * 1.1 + gr.ph) * 0.5 + 0.5;
+    gr.mesh.userData.neck.rotation.x = lerp(0.05, 0.72, nibble);
+    const step = Math.sin(t * 1.8 + gr.ph) * 0.12;
+    gr.mesh.userData.legs[0].rotation.x = step;
+    gr.mesh.userData.legs[3].rotation.x = step;
+    gr.mesh.userData.legs[1].rotation.x = -step;
+    gr.mesh.userData.legs[2].rotation.x = -step;
+  }
+
+  // Soaring blocky river-swifts sweeping across the waterfall mist!
+  for (const b of birds) {
+    const u = b.userData;
+    const ang = t * u.speed + u.phase;
+    const x = Math.sin(ang) * u.radius;
+    const z = u.centerZ + Math.sin(ang * 2.0) * (u.radius * 0.48);
+    const y = u.alt + Math.sin(ang * 1.5 + u.phase) * 1.6;
+    b.position.set(x, y, z);
+    const nx = Math.sin(ang + 0.05) * u.radius;
+    const nz = u.centerZ + Math.sin((ang + 0.05) * 2.0) * (u.radius * 0.48);
+    b.rotation.y = Math.atan2(nx - x, nz - z);
+    b.rotation.z = Math.cos(ang) * 0.25;
+    const flap = Math.sin(t * 11.5 + u.phase * 4.0) * 0.62;
+    u.wL.rotation.z = flap;
+    u.wR.rotation.z = -flap;
+  }
+
+  // Swimming Sun-Carp clearly visible beneath crystal foreground water!
+  for (const f of fishList) {
+    const u = f.userData;
+    const fz = u.zBase + Math.sin(t * u.speed + u.phase) * 2.8;
+    const fx = lowerRiverCenterX(fz) + u.offset + Math.cos(t * u.speed * 0.8 + u.phase) * 0.65;
+    const fy = WATER_Y - 0.82 + Math.sin(t * 1.8 + u.phase) * 0.14;
+    f.position.set(fx, fy, fz);
+    const dx = -Math.sin(t * u.speed * 0.8 + u.phase) * u.speed * 0.52;
+    const dz = Math.cos(t * u.speed + u.phase) * u.speed * 2.8;
+    f.rotation.y = Math.atan2(dx, dz);
+    u.tail.rotation.y = Math.sin(t * 10.5 + u.phase) * 0.45;
+  }
+
+  // Waterfall spray & rising mist plumes (concentrated at plunge pool base!)
+  for (let i = 0; i < sprayCount; i++) {
+    const s = spraySeeds[i];
+    const age = fract(t * 0.25 + s.u);
+    const x = lerp(-2.0, 5.2, s.v) + Math.sin(age * 4.0 + s.w * 6.2) * (1.2 + age * 2.8);
+    const y = WATER_Y + 0.5 + age * 7.8 + Math.sin(s.w * 9.0) * 0.8;
+    const z = -21.0 + age * 7.5 + (s.w - 0.5) * 3.0;
+    sprayPos[i * 3] = x; sprayPos[i * 3 + 1] = y; sprayPos[i * 3 + 2] = z;
+  }
+  sprayGeo.attributes.position.needsUpdate = true;
+
+  // Chimney smoke puffs rising lazily
+  let si = 0;
+  for (const src of SMOKE_SOURCES) {
+    for (let k = 0; k < 14; k++) {
+      const age = fract(t * 0.14 + k / 14.0);
+      smokePos[si * 3]     = src.x + age * 2.8 + Math.sin(t * 0.9 + k) * 0.45 * age;
+      smokePos[si * 3 + 1] = src.y + age * 10.5;
+      smokePos[si * 3 + 2] = src.z - age * 1.9 + Math.cos(t * 0.7 + k) * 0.35 * age;
+      si++;
+    }
+  }
+  smokeGeo.attributes.position.needsUpdate = true;
+
+  // Fireflies drifting over riverbanks (outside center lens path so no giant orb!)
+  for (let i = 0; i < fireflyCount; i++) {
+    const u = hash2i(i, 11, SEED), v = hash2i(i, 17, SEED);
+    const fz = lerp(40, -18, u);
+    const side = v < 0.5 ? -1 : 1;
+    const bankOff = 3.2 + Math.abs(v - 0.5) * 14.0;
+    const fx = lowerRiverCenterX(fz) + side * bankOff + Math.sin(t * 1.1 + i) * 0.72;
+    const fy = WATER_Y + 0.9 + Math.abs(Math.sin(i * 1.7 + t * 0.8)) * 3.6;
+    ffPos[i * 3] = fx; ffPos[i * 3 + 1] = fy; ffPos[i * 3 + 2] = fz;
+  }
+  ffGeo.attributes.position.needsUpdate = true;
+  ffMat.opacity = lerp(0.95, 0.35, smoothstep(2.0, 9.0, t));
+
+  // Glowing lava embers floating up from every lava fall
+  let ei = 0;
+  for (const lf of LAVA_FALLS) {
+    for (let k = 0; k < 28; k++) {
+      const age = fract(t * 0.34 + k / 28.0 + hash2i(k, ei, SEED) * 0.2);
+      embPos[ei * 3]     = lf.x + Math.sin(age * 8.0 + k * 2.1) * (0.9 + age * 1.4);
+      embPos[ei * 3 + 1] = lf.botY + age * (lf.topY - lf.botY + 12.0);
+      embPos[ei * 3 + 2] = lf.z + 0.6 + Math.cos(age * 6.5 + k * 1.7) * 0.9;
+      ei++;
+    }
+  }
+  embGeo.attributes.position.needsUpdate = true;
+
+  // Falling golden/emerald leaves spiraling downward through sunlit canopy
+  for (let i = 0; i < leafFallCount; i++) {
+    const u = hash2i(i, 41, SEED), v = hash2i(i, 43, SEED), w = hash2i(i, 47, SEED);
+    const age = fract(t * (0.09 + u * 0.06) + w);
+    const lx = (v - 0.5) * 34.0 + Math.sin(age * 7.0 + i) * 1.8;
+    const lz = lerp(40, -24, u) + Math.cos(age * 5.0 + i) * 1.4;
+    const ly = lerp(29.0, 12.5, age);
+    _dummy.position.set(lx, ly, lz);
+    _dummy.rotation.set(t * 2.1 + i, t * 1.5 + i * 2, Math.sin(t * 3.0 + i) * 0.8);
+    _dummy.updateMatrix();
+    fallingLeaves.setMatrixAt(i, _dummy.matrix);
+  }
+  fallingLeaves.instanceMatrix.needsUpdate = true;
+}
+
+// Snap directional sun shadow map to texels so edges NEVER shimmer/crawl!
+const _camDir = new THREE.Vector3();
+const _sunProj = new THREE.Vector3();
+function updateSunShadow(camPos, camDir) {
+  const frustum = lerp(68, 138, smoothstep(20, 95, camPos.y));
+  sunLight.shadow.camera.left = -frustum;
+  sunLight.shadow.camera.right = frustum;
+  sunLight.shadow.camera.top = frustum;
+  sunLight.shadow.camera.bottom = -frustum;
+  sunLight.shadow.camera.updateProjectionMatrix();
+
+  const focusX = camPos.x + camDir.x * (frustum * 0.55);
+  const focusZ = camPos.z + camDir.z * (frustum * 0.55);
+  const focusY = clamp(camPos.y * 0.45 + 10.0, 14.0, 48.0);
+  // Snap focus to shadow texel grid
+  const texel = (frustum * 2.0) / 4096.0;
+  const sx = Math.round(focusX / texel) * texel;
+  const sy = Math.round(focusY / texel) * texel;
+  const sz = Math.round(focusZ / texel) * texel;
+
+  sunLight.target.position.set(sx, sy, sz);
+  sunLight.position.set(sx + SUN_DIR.x * 165, sy + SUN_DIR.y * 165, sz + SUN_DIR.z * 165);
+  sunLight.target.updateMatrixWorld();
+}
+
+// ============================================================================
+// CORE RENDER PIPELINE (Single Deterministic Frame!)
+// ============================================================================
+function renderFrame(t, syncChunks = false) {
+  // Update camera
+  if (!FREE_MODE) {
+    const cs = getCameraState(t);
+    camera.fov = cs.fov;
+    camera.updateProjectionMatrix();
+    camera.position.copy(cs.pos);
+    camera.lookAt(cs.look);
+    gradePass.uniforms.uDofAmount.value = cs.dof;
+    gradePass.uniforms.uFocusDist.value = cs.focusDist;
+  } else {
+    const look = new THREE.Vector3(
+      freeCam.pos.x - Math.sin(freeCam.yaw) * Math.cos(freeCam.pitch),
+      freeCam.pos.y + Math.sin(freeCam.pitch),
+      freeCam.pos.z - Math.cos(freeCam.yaw) * Math.cos(freeCam.pitch)
+    );
+    camera.position.copy(freeCam.pos);
+    camera.lookAt(look);
+    gradePass.uniforms.uDofAmount.value = 0.0;
+  }
+  camera.getWorldDirection(_camDir);
+  camera.updateMatrixWorld();
+
+  // Keep sky dome centered on camera so horizon is infinitely distant!
+  skyDome.position.copy(camera.position);
+
+  // Stream infinite terrain chunks around camera
+  ensureWorldForCamera(camera.position, _camDir, syncChunks);
+
+  // Update sun shadows & animations strictly from t
+  updateSunShadow(camera.position, _camDir);
+  updateAnimations(t);
+
+  // Compute projected sun screen coordinates for volumetric god rays & lens flare
+  _sunProj.copy(camera.position).addScaledVector(SUN_DIR, 400).project(camera);
+  const sunInFront = _sunProj.z > -1 && _sunProj.z < 1;
+  const sunU = _sunProj.x * 0.5 + 0.5;
+  const sunV = _sunProj.y * 0.5 + 0.5;
+  const sunEdgeFade = sunInFront
+    ? smoothstep(-0.35, 0.1, sunU) * smoothstep(1.35, 0.9, sunU) * smoothstep(-0.25, 0.08, sunV) * smoothstep(1.35, 0.92, sunV)
+    : 0.0;
+
+  godRayPass.uniforms.uSunScreen.value.set(sunU, sunV);
+  godRayPass.uniforms.uSunVisible.value = sunEdgeFade;
+  godRayPass.uniforms.uTime.value = t;
+  // Slightly softer rays on high aerial shot, golden shafts in opening valley!
+  godRayPass.uniforms.uIntensity.value = lerp(0.38, 0.18, smoothstep(24, 95, camera.position.y));
+
+  gradePass.uniforms.uSunScreen.value.set(sunU, sunV);
+  gradePass.uniforms.uSunVisible.value = sunEdgeFade;
+  gradePass.uniforms.uTime.value = t;
+
+  // PASS 1: Opaque terrain + sky + creatures + submerged riverbed/fish -> opaqueRT (HalfFloat HDR + DepthTexture!)
+  renderer.setRenderTarget(opaqueRT);
+  renderer.clear();
+  renderer.render(scene, camera);
+  lastOpaqueTris = renderer.info.render.triangles;
+
+  // PASS 2: Copy opaqueRT color + copy depth then render refractive water/waterfall/lava/glass/particles -> hdrRT!
+  // Copy opaque colour onto hdrRT first, then render transScene with depth testing against opaqueRT depth!
+  renderer.setRenderTarget(hdrRT);
+  renderer.autoClear = false;
+  renderer.clear(true, true, true);
+  // Copy colour into hdrRT
+  renderer.render(fsQuadScene, fsQuadCam);
+  // Copy opaqueRT's depth buffer into hdrRT using WebGL2 blitFramebuffer!
+  const ctx = renderer.getContext();
+  const props = renderer.properties;
+  const srcFB = props.get(opaqueRT).__webglFramebuffer;
+  const dstFB = props.get(hdrRT).__webglFramebuffer;
+  if (srcFB && dstFB) {
+    ctx.bindFramebuffer(ctx.READ_FRAMEBUFFER, srcFB);
+    ctx.bindFramebuffer(ctx.DRAW_FRAMEBUFFER, dstFB);
+    ctx.blitFramebuffer(0, 0, rtW, rtH, 0, 0, rtW, rtH, ctx.DEPTH_BUFFER_BIT, ctx.NEAREST);
+  }
+  renderer.render(transScene, camera);
+  renderer.autoClear = true;
+
+  // PASS 3: Post-processing chain (God Rays -> Bloom -> DoF + Lens Flare + Grain -> AgX + sRGB)
+  composer.render();
+}
+
+// ============================================================================
+// PUBLIC DETERMINISTIC HOOKS & RESIZE
+// ============================================================================
+function handleResize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const dpr = CAPTURE_MODE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  rtW = Math.max(1, Math.floor(w * dpr));
+  rtH = Math.max(1, Math.floor(h * dpr));
+  opaqueRT.setSize(rtW, rtH);
+  hdrRT.setSize(rtW, rtH);
+  composer.setSize(rtW, rtH);
+  bloomPass.setSize(rtW, rtH);
+  waterMat.uniforms.uResolution.value.set(rtW, rtH);
+  gradePass.uniforms.uResolution.value.set(rtW, rtH);
+}
+window.addEventListener('resize', handleResize);
+
+window.renderAt = function(t) {
+  renderFrame(Number(t) || 0, true);
+  return true;
+};
+
+// Audit camera safety across entire 0..14s timeline!
+function auditClearance() {
+  let minClear = 999, minT = 0;
+  for (let i = 0; i <= 420; i++) {
+    const t = i / 30;
+    const cs = getCameraState(t);
+    const g = getGroundY(cs.pos.x, cs.pos.z);
+    const c = cs.pos.y - g;
+    if (c < minClear) { minClear = c; minT = t; }
+  }
+  return { minClear: Number(minClear.toFixed(2)), minT: Number(minT.toFixed(2)) };
+}
+
+let lastOpaqueTris = 0;
+window.__DEBUG__ = {
+  gpuRenderer: GPU_RENDERER,
+  clearance: auditClearance(),
+  getStats: () => ({
+    chunks: chunks.size,
+    lodChunks: lodChunks.size,
+    cam: camera.position.toArray().map(v => Number(v.toFixed(2))),
+    triangles: lastOpaqueTris,
+    calls: renderer.info.render.calls,
+  }),
+  getCameraState: (t) => {
+    const cs = getCameraState(t);
+    return { pos: cs.pos.toArray(), look: cs.look.toArray(), fov: cs.fov };
+  },
+};
+
+// Warm up Frame 0 synchronously so capture mode is instantly ready!
+renderFrame(0, true);
+window.__READY__ = true;
+
+// ============================================================================
+// LIVE LOOP (continuous cinematic -> infinite flight forever, OR ?free=1!)
+// ============================================================================
+if (!CAPTURE_MODE) {
+  let lastNow = performance.now();
+  let simTime = 0;
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((now - lastNow) * 0.001, 0.1);
+    lastNow = now;
+    simTime += dt;
+
+    if (FREE_MODE) {
+      const spd = (freeCam.keys.has('ShiftLeft') || freeCam.keys.has('ShiftRight') ? 38 : 14) * dt;
+      const fwd = new THREE.Vector3(-Math.sin(freeCam.yaw), 0, -Math.cos(freeCam.yaw));
+      const right = new THREE.Vector3(Math.cos(freeCam.yaw), 0, -Math.sin(freeCam.yaw));
+      if (freeCam.keys.has('KeyW')) freeCam.pos.addScaledVector(fwd, spd);
+      if (freeCam.keys.has('KeyS')) freeCam.pos.addScaledVector(fwd, -spd);
+      if (freeCam.keys.has('KeyD')) freeCam.pos.addScaledVector(right, spd);
+      if (freeCam.keys.has('KeyA')) freeCam.pos.addScaledVector(right, -spd);
+      if (freeCam.keys.has('KeyE')) freeCam.pos.y += spd;
+      if (freeCam.keys.has('KeyQ')) freeCam.pos.y -= spd;
+      const minH = getGroundY(freeCam.pos.x, freeCam.pos.z) + 1.4;
+      if (freeCam.pos.y < minH) freeCam.pos.y = minH;
+    }
+
+    renderFrame(simTime, false);
+  }
+  requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>

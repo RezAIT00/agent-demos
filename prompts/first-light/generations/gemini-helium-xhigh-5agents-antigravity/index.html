@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIRST LIGHT</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1350px;
+      overflow: hidden;
+      background: #020307;
+      color: #f0f4ff;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    #app, canvas#scene {
+      position: fixed;
+      inset: 0;
+      width: 1080px;
+      height: 1350px;
+      display: block;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" width="1080" height="1350"></canvas>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

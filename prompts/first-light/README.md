@@ -10,9 +10,16 @@ Three agents build one 40-second 3D showcase for X together, in one folder: an o
 
 | Generation | Still | Harness | Effort | Build time | Files |
 |---|---|---|---|---|---|
+| [Gemini Helium (xhigh, 5 agents)](generations/gemini-helium-xhigh-5agents-antigravity/) | <img src="generations/gemini-helium-xhigh-5agents-antigravity/thumbnail.png" width="260" alt="Gemini Helium 5 agents, FIRST LIGHT leaving across the sunrise"> | Antigravity (T3 Code), 5 agents | xhigh | 21m 31s | [video](generations/gemini-helium-xhigh-5agents-antigravity/first_light_share.mp4) · [notes](generations/gemini-helium-xhigh-5agents-antigravity/NOTES.md) · [source](generations/gemini-helium-xhigh-5agents-antigravity/src/) · [team notes](generations/gemini-helium-xhigh-5agents-antigravity/TEAM.md) · [contact sheet](generations/gemini-helium-xhigh-5agents-antigravity/contact_sheet.jpg) |
 | [Sonnet 5.6 (next) new checkpoint](generations/sonnet-5.6-next-new-checkpoint/) | <img src="generations/sonnet-5.6-next-new-checkpoint/thumbnail.png" width="260" alt="Sonnet 5.6 (next) new checkpoint, the finished starship leaving across a sunrise"> | Claude Code (T3 Code), 3 agents | xhigh | 93 min | [video](generations/sonnet-5.6-next-new-checkpoint/first_light_share.mp4) · [notes](generations/sonnet-5.6-next-new-checkpoint/NOTES.md) · [source](generations/sonnet-5.6-next-new-checkpoint/src/) · [team notes](generations/sonnet-5.6-next-new-checkpoint/TEAM.md) · [contact sheet](generations/sonnet-5.6-next-new-checkpoint/contact_sheet.jpg) |
 
-Build time is wall-clock time from the first message to the last agent's final reply. The three agents used 97.9 million tokens, 95.5 million of them cache reads. [`generation.json`](generations/sonnet-5.6-next-new-checkpoint/generation.json) has the details, including what the label rests on.
+Build time is wall-clock time from the first message to the last agent's final reply. The 5-agent Gemini Helium run used 31.21 million tokens (29.31 million cache reads, 252 model steps) over 21m 31s; the 3-agent Sonnet 5.6 run used 97.9 million tokens (95.5 million cache reads) over 93 min.
+
+## Gemini Helium (xhigh, 5 agents)
+
+A 5-agent recreation of **FIRST LIGHT** (`40.0 s`, `1080×1350`, `60 fps`, `2,400` frames, `0` full-screen flashes/s, synthesized 48 kHz soundtrack mastered to `-14.0 LUFS` / `-1.4 dBTP`) built by five parallel **Gemini Helium (`xhigh`)** agents in one shared folder using a 5-role split of the contract (Starship, Shipyard & Planet, Film & VFX, Sound & Score, and Producer & QA — see [`CONTRACT.md`](generations/gemini-helium-xhigh-5agents-antigravity/CONTRACT.md)). All four upstream modules finished in ~14 minutes, and Producer & QA completed integration fixes and piped all 2,400 frames on an RTX 5090 in 21m 31s total wall-clock.
+
+<img src="generations/gemini-helium-xhigh-5agents-antigravity/stills/01_weld_macro.png" width="49%" alt="Macro welding drone WD-07 on riveted hull seam"> <img src="generations/gemini-helium-xhigh-5agents-antigravity/stills/05_launch_ignition.png" width="49%" alt="Seven fusion engines firing at launch">
 
 ## Sonnet 5.6 (next) new checkpoint
 

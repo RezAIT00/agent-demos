@@ -1,0 +1,69 @@
+{
+  "label": "Gemini Helium (xhigh, 20 agents, Antigravity)",
+  "harness": "Antigravity (T3 Code), 20 delegated agents sharing one folder",
+  "model_requested": "gemini-helium (thought_level xhigh), 20 cooperating agents",
+  "model_reported": "gemini-helium-xhigh",
+  "provider": "Google Antigravity",
+  "reasoning_effort": "xhigh",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Direct3D 11)",
+  "three_js": "0.180.0",
+  "date": "2026-12-18",
+  "agent_count": 20,
+  "agents": [
+    "01 Train Exterior (src/modules/train_ext/)",
+    "02 Train Interior (src/modules/train_int/)",
+    "03 Glass Tunnel Architecture (src/modules/tunnel/)",
+    "04 Ocean Surface & Breach Hydrodynamics (src/modules/ocean/)",
+    "05 Coral Reef Canyon (src/modules/coral/)",
+    "06 Sunken Armada (src/modules/wrecks/)",
+    "07 Kelp Cathedral (src/modules/kelp/)",
+    "08 Whale Pod (src/modules/whales/)",
+    "09 Volcanic Vents & Magma Trench (src/modules/vents/)",
+    "10 Hadal Station Megacity (src/modules/city/)",
+    "11 Submersibles & Deep-Sea Machinery (src/modules/subs/)",
+    "12 260m Bioluminescent Abyssal Leviathan (src/modules/leviathan/)",
+    "13 Bioluminescent Jellyfish Cathedral (src/modules/biolum/)",
+    "14 Abyssal Trench & Ancient Monoliths (src/modules/trench/)",
+    "15 Coastal Metropolis & Sunset Harbor (src/modules/harbor/)",
+    "16 Sky Viaduct, Sunset Clouds & Seabirds (src/modules/skybridge/)",
+    "17 Lighting, Environment & Caustics (src/film/environment.js, lighting.js)",
+    "18 Camera, VFX, Post & Cues (src/film/index.js, camera.js, vfx.js, post.js, cues.js)",
+    "19 Sound & Score (src/audio/)",
+    "20 Producer & QA (tools/render_video.mjs, contact_sheet.mjs, check_flashes.mjs, integration QA)"
+  ],
+  "build_time_minutes": 42.3,
+  "build_time_seconds": 2540,
+  "upstream_build_minutes": 10.5,
+  "timeline_local": {
+    "prompt_sent": "2026-12-18T12:51:00-06:00",
+    "all_19_upstream_done": "2026-12-18T13:01:32-06:00",
+    "final_reply": "2026-12-18T13:33:20-06:00"
+  },
+  "tokens": {
+    "input": 3950194,
+    "cache_read_input": 76807712,
+    "output": 1879119,
+    "total": 82637025
+  },
+  "model_steps": 695,
+  "follow_up_messages": [],
+  "video": {
+    "file": "abyssal_express_share.mp4",
+    "master_size_bytes": 304896499,
+    "share_size_bytes": 64045183,
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2700,
+    "duration_seconds": 45.0,
+    "codec": "H.264 High, yuv420p, faststart",
+    "audio": "AAC LC, 48000 Hz, stereo, -14.1 LUFS, -3.3 dBTP (master)",
+    "peak_flashes_per_second": 2
+  },
+  "notes": "20-agent Gemini Helium (xhigh) pure-code Three.js + Python synthesized audio showcase in one shared folder. The orchestrator pre-installed three and playwright-core and wrote the frozen 5.4 km track spline (src/shared/track.js), CONTRACT.md, and RTX 5090 GPU still harness before launching all 20 agents simultaneously. All 19 upstream build/film/audio agents finished in 10.5 min; Producer QA, a server-restart render recovery, and 5x9s chunked lossless-concat encoding brought total wall-clock to 42.3 min. Master CRF 17 MP4 was 290.8 MB; transcoded to abyssal_express_share.mp4 (CRF 22, 11 Mbps cap, faststart) to fit GitHub's 100 MB limit.",
+  "not_in_repo": [
+    "node_modules",
+    "out/abyssal_express.mp4 (290.8 MB master)",
+    "out/soundtrack.wav"
+  ]
+}

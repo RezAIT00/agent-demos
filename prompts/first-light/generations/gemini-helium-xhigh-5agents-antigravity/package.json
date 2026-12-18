@@ -1,0 +1,18 @@
+{
+  "name": "first-light-showcase",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "still": "node tools/still.mjs",
+    "cues": "node tools/export_cues.mjs out/cues.json",
+    "contact": "node tools/contact_sheet.mjs",
+    "render": "node tools/render_video.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.1"
+  }
+}

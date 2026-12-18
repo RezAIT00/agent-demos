@@ -1,0 +1,3315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Paris 1888</title>
+<link rel="icon" href="data:," />
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #d8b58e;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// =============================================================================
+// DETERMINISTIC RNG & MATH HELPERS (never call Math.random in renderAt!)
+// =============================================================================
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(18880914);
+const rand = (lo = 0, hi = 1) => lo + rng() * (hi - lo);
+const randInt = (lo, hi) => Math.floor(rand(lo, hi + 1));
+const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+function hash2(x, y) {
+  let n = Math.imul(Math.floor(x), 374761393) + Math.imul(Math.floor(y), 668265263);
+  n = (n ^ (n >>> 13)) | 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function valueNoise2(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
+}
+function fbm2(x, y, oct = 3) {
+  let v = 0, amp = 0.5, freq = 1, sum = 0;
+  for (let i = 0; i < oct; i++) {
+    v += amp * valueNoise2(x * freq, y * freq);
+    sum += amp;
+    amp *= 0.5;
+    freq *= 2.02;
+  }
+  return v / sum;
+}
+
+// Color jitter helper
+const _cTmp = new THREE.Color();
+function varyHex(hex, amount = 0.04) {
+  _cTmp.setHex(hex);
+  const hsl = {};
+  _cTmp.getHSL(hsl);
+  hsl.l = clamp(hsl.l + rand(-amount, amount), 0.02, 0.96);
+  hsl.s = clamp(hsl.s + rand(-amount * 0.4, amount * 0.4), 0, 1);
+  _cTmp.setHSL(hsl.h, hsl.s, hsl.l);
+  return _cTmp.getHex();
+}
+
+// =============================================================================
+// SHARED WORLD TOPOLOGY CONSTANTS (single source of truth!)
+// =============================================================================
+const DURATION = 14.0;
+const TOWER_X = 0.0;
+const TOWER_Z = -5.5;
+const WATER_Y = -1.75;
+const RIVER_BED_Y = -5;
+
+function seineCenterZ(x) {
+  return 26.2 + 3.4 * Math.sin(x * 0.044 - 0.22);
+}
+function seineHalfW(x) {
+  return 8.15 + 0.45 * Math.cos(x * 0.068 + 0.4);
+}
+function seineSlope(x) {
+  return 3.4 * 0.044 * Math.cos(x * 0.044 - 0.22);
+}
+
+// Signed distance (<0 inside island) in XZ
+function islandRadiusFactor(x, z) {
+  // Rounded rectangle chunk with subtle organic edge wobble
+  const cx = 0, cz = -1.0;
+  const hx = 54.5, hz = 46.5;
+  const dx = Math.max(Math.abs(x - cx) - (hx - 14), 0);
+  const dz = Math.max(Math.abs(z - cz) - (hz - 14), 0);
+  const roundedDist = Math.hypot(dx, dz) - 14;
+  // Straighter clean cut on the E/W river exits so Seine slices neatly
+  const riverBand = smoothstep(10.0, 2.5, Math.abs(z - seineCenterZ(x)));
+  const wobble = (fbm2(x * 0.09 + 11.3, z * 0.09 + 4.7, 3) - 0.5) * 4.8 * (1 - riverBand * 0.88);
+  const straightX = Math.abs(x) - 56.0;
+  const baseDist = Math.max(roundedDist + wobble, straightX);
+  return baseDist;
+}
+function isInsideIsland(x, z) {
+  return islandRadiusFactor(x, z) <= 0;
+}
+
+// Bridge Pont d'Iena geometry (spans Z across Seine centered at X = 0)
+const BRIDGE_X = 0;
+const BRIDGE_HALF_W = 3.5; // total 7 wide (lanes + sidewalks + parapets)
+const BRIDGE_Z0 = 14.0;
+const BRIDGE_Z1 = 38.0;
+const BRIDGE_CZ = seineCenterZ(0); // ~25.45
+
+function bridgeDeckY(z) {
+  if (z <= BRIDGE_Z0 || z >= BRIDGE_Z1) return 0;
+  const u = (z - BRIDGE_Z0) / (BRIDGE_Z1 - BRIDGE_Z0);
+  // Smooth arch-cambered deck rising to y = 3.15 over the center arch
+  const arch = Math.sin(u * Math.PI);
+  return 3.15 * Math.pow(arch, 0.85);
+}
+function bridgeDeckSlopeZ(z) {
+  const e = 0.05;
+  return (bridgeDeckY(z + e) - bridgeDeckY(z - e)) / (2 * e);
+}
+
+// Cart dirt-track loop across Champ de Mars yard (closed CatmullRomCurve3)
+const cartLoopPoints = [
+  new THREE.Vector3(-22.5, 0, 12.2),
+  new THREE.Vector3(-12.5, 0, 13.8),
+  new THREE.Vector3(-5.5, 0, 11.8),
+  new THREE.Vector3(6.5, 0, 11.8),
+  new THREE.Vector3(16.0, 0, 13.5),
+  new THREE.Vector3(23.5, 0, 9.0),
+  new THREE.Vector3(21.5, 0, -2.5),
+  new THREE.Vector3(17.5, 0, -14.0),
+  new THREE.Vector3(14.0, 0, -22.8),
+  new THREE.Vector3(0.0, 0, -24.5),
+  new THREE.Vector3(-14.5, 0, -22.8),
+  new THREE.Vector3(-19.0, 0, -12.0),
+  new THREE.Vector3(-24.2, 0, -0.5),
+  new THREE.Vector3(-25.2, 0, 8.2),
+];
+const cartCurve = new THREE.CatmullRomCurve3(cartLoopPoints, true, 'catmullrom', 0.45);
+
+// Distance to cart curve for painted dirt wheel ruts
+const cartSamplePts = cartCurve.getPoints(160);
+function distToCartTrack(x, z) {
+  let best = 999;
+  for (let i = 0; i < cartSamplePts.length; i++) {
+    const p = cartSamplePts[i];
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+// =============================================================================
+// RENDERER, SCENE, COMPOSER, ENVIRONMENT & LIGHTING
+// =============================================================================
+const initW = window.innerWidth || 1280;
+const initH = window.innerHeight || 720;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(1);
+renderer.setSize(initW, initH);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdca97d);
+scene.fog = new THREE.FogExp2(0xe6be96, 0.00125);
+
+const camera = new THREE.PerspectiveCamera(35, initW / initH, 2.0, 1800);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI * 0.62;
+controls.minDistance = 40;
+controls.maxDistance = 300;
+let userInteracted = false;
+controls.addEventListener('start', () => { userInteracted = true; });
+
+// Post-processing with MSAA HalfFloat render target so thin iron lattice is razor sharp
+const renderTarget = new THREE.WebGLRenderTarget(initW, initH, {
+  type: THREE.HalfFloatType,
+  samples: 4,
+});
+const composer = new EffectComposer(renderer, renderTarget);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(initW, initH),
+  0.34, // strength - crisp soft bloom on glowing sparks & firebox
+  0.48, // radius
+  1.18  // threshold > 1.0 so bright cream walls never wash out!
+);
+composer.addPass(bloomPass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// Sun direction: warm late-afternoon west-southwest raking light
+const SUN_DIR = new THREE.Vector3(-0.74, 0.44, 0.50).normalize();
+
+// Sky dome shader (rich apricot horizon -> warm rose -> clear Parisian cerulean zenith)
+const skyGeo = new THREE.SphereGeometry(950, 48, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+  uniforms: {
+    uSunDir: { value: SUN_DIR.clone() },
+    uHorizon: { value: new THREE.Color(0xf4aa68) },
+    uMid: { value: new THREE.Color(0xcf948e) },
+    uZenith: { value: new THREE.Color(0x325d99) },
+    uBottom: { value: new THREE.Color(0x6e6a82) },
+  },
+  vertexShader: /* glsl */`
+    varying vec3 vWorldDir;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldDir = normalize(position);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform vec3 uSunDir;
+    uniform vec3 uHorizon;
+    uniform vec3 uMid;
+    uniform vec3 uZenith;
+    uniform vec3 uBottom;
+    varying vec3 vWorldDir;
+    void main() {
+      vec3 d = normalize(vWorldDir);
+      // Shift horizon slightly lower so elevated diorama camera sees golden horizon -> soft dusk blue sky!
+      float h = d.y + 0.22;
+      vec3 col;
+      if (h >= 0.0) {
+        float t1 = smoothstep(0.0, 0.20, h);
+        float t2 = smoothstep(0.14, 0.48, h);
+        col = mix(uHorizon, uMid, t1);
+        col = mix(col, uZenith, t2);
+      } else {
+        float tb = smoothstep(0.0, -0.32, h);
+        col = mix(uHorizon * 0.85, uBottom, tb);
+      }
+      float sunDot = max(dot(d, uSunDir), 0.0);
+      // Warm broad golden-hour glow + soft sun halo
+      col += vec3(1.0, 0.62, 0.28) * pow(sunDot, 4.5) * 0.38;
+      col += vec3(1.0, 0.82, 0.52) * pow(sunDot, 32.0) * 0.44;
+      col += vec3(1.0, 0.94, 0.78) * smoothstep(0.9982, 0.9997, sunDot) * 1.0;
+      // Subtle horizon mist band
+      col = mix(col, vec3(0.96, 0.76, 0.56), exp(-abs(h) * 12.0) * 0.28);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+scene.add(skyMesh);
+
+// Synthesize procedural PMREM environment from a warm-sunset/cool-sky mini dome
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envScene = new THREE.Scene();
+  const envSky = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), skyMat);
+  envScene.add(envSky);
+  const envGround = new THREE.Mesh(
+    new THREE.CircleGeometry(18, 24),
+    new THREE.MeshBasicMaterial({ color: 0x7b634b })
+  );
+  envGround.rotation.x = -Math.PI / 2;
+  envGround.position.y = -2;
+  envScene.add(envGround);
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  scene.environmentIntensity = 0.72;
+  pmrem.dispose();
+}
+
+// Lights — strong golden-hour sun vs cool Parisian slate-blue shadows!
+const hemiLight = new THREE.HemisphereLight(0x9bc0eb, 0x7a5c3e, 0.74);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xffc67d, 3.65);
+sunLight.position.copy(SUN_DIR).multiplyScalar(150).add(new THREE.Vector3(0, 10, -4));
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(4096, 4096);
+sunLight.shadow.camera.near = 40;
+sunLight.shadow.camera.far = 310;
+sunLight.shadow.camera.left = -74;
+sunLight.shadow.camera.right = 74;
+sunLight.shadow.camera.top = 78;
+sunLight.shadow.camera.bottom = -60;
+sunLight.shadow.bias = -0.00032;
+sunLight.shadow.normalBias = 0.14;
+sunLight.shadow.radius = 2.4;
+sunLight.target.position.set(0, 12, -2);
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+// Cool rim/fill light from northeast so shaded faces read rich blue-lavender
+const fillLight = new THREE.DirectionalLight(0x7ca7de, 0.58);
+fillLight.position.set(95, 55, -75);
+scene.add(fillLight);
+
+// Soft warm bounce light from below-front so layered rock underside reads clearly
+const bounceLight = new THREE.DirectionalLight(0xd9a77c, 0.36);
+bounceLight.position.set(20, -65, 55);
+scene.add(bounceLight);
+
+// Local warm practical point lights (boiler firebox, forge hearth, 1st platform work lanterns)
+const fireboxLight = new THREE.PointLight(0xff7722, 18, 16, 1.8);
+fireboxLight.position.set(-19.5, 2.0, 5.2);
+scene.add(fireboxLight);
+
+const forgeLight = new THREE.PointLight(0xff8028, 16, 15, 1.8);
+forgeLight.position.set(-20.2, 2.2, -16.8);
+scene.add(forgeLight);
+
+const plat1LightA = new THREE.PointLight(0xffae52, 14, 18, 1.7);
+plat1LightA.position.set(TOWER_X - 7.5, 23.0, TOWER_Z + 7.5);
+scene.add(plat1LightA);
+
+const plat1LightB = new THREE.PointLight(0xffae52, 14, 18, 1.7);
+plat1LightB.position.set(TOWER_X + 7.5, 23.0, TOWER_Z + 7.5);
+scene.add(plat1LightB);
+
+// =============================================================================
+// BEVELED-VOXEL STATIC GRID MESHER WITH EXACT 4-CORNER VERTEX AO
+// =============================================================================
+const GX_MIN = -60, GX_MAX = 60;
+const GY_MIN = -28, GY_MAX = 24;
+const GZ_MIN = -52, GZ_MAX = 50;
+const SX = GX_MAX - GX_MIN + 1;
+const SY = GY_MAX - GY_MIN + 1;
+const SZ = GZ_MAX - GZ_MIN + 1;
+
+// Packed value: 0 empty; otherwise (rgb24) | (matId << 24) | (bevelQ << 28)
+// matId: 1 = matte (stone/dirt/wood/leaves), 2 = zinc/metal, 3 = windowGlass, 4 = emissiveWarm
+const grid = new Uint32Array(SX * SY * SZ);
+
+function gIdx(x, y, z) {
+  return (x - GX_MIN) + SX * ((z - GZ_MIN) + SZ * (y - GY_MIN));
+}
+function inGrid(x, y, z) {
+  return x >= GX_MIN && x <= GX_MAX && y >= GY_MIN && y <= GY_MAX && z >= GZ_MIN && z <= GZ_MAX;
+}
+function setVox(x, y, z, hex, matId = 1, bevel = 9) {
+  x = Math.round(x); y = Math.round(y); z = Math.round(z);
+  if (!inGrid(x, y, z)) return;
+  grid[gIdx(x, y, z)] = (hex & 0xffffff) | ((matId & 0xf) << 24) | ((bevel & 0xf) << 28);
+}
+function clearVox(x, y, z) {
+  x = Math.round(x); y = Math.round(y); z = Math.round(z);
+  if (!inGrid(x, y, z)) return;
+  grid[gIdx(x, y, z)] = 0;
+}
+function getVox(x, y, z) {
+  if (x < GX_MIN || x > GX_MAX || y < GY_MIN || y > GY_MAX || z < GZ_MIN || z > GZ_MAX) return 0;
+  return grid[gIdx(x, y, z)];
+}
+function fillBox(x0, y0, z0, x1, y1, z1, hexOrFn, matId = 1, bevel = 9) {
+  const fn = typeof hexOrFn === 'function' ? hexOrFn : () => hexOrFn;
+  for (let y = Math.round(y0); y <= Math.round(y1); y++) {
+    for (let z = Math.round(z0); z <= Math.round(z1); z++) {
+      for (let x = Math.round(x0); x <= Math.round(x1); x++) {
+        const c = fn(x, y, z);
+        if (c !== null && c !== undefined) setVox(x, y, z, c, matId, bevel);
+      }
+    }
+  }
+}
+
+// Inject crisp fragment-shader bevel normals & seam darkening into MeshStandardMaterial
+function makeVoxelMaterial(baseOpts, seamDark = 0.085, bevelWidth = 0.145, bevelTilt = 0.48) {
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    ...baseOpts,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSeamDark = { value: seamDark };
+    shader.uniforms.uBevelWidth = { value: bevelWidth };
+    shader.uniforms.uBevelTilt = { value: bevelTilt };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec2 aFaceUv;
+        attribute vec3 aFaceTan;
+        attribute vec3 aFaceBit;
+        attribute float aBevel;
+        varying vec2 vFaceUv;
+        varying vec3 vTanView;
+        varying vec3 vBitView;
+        varying float vBevel;`
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        vFaceUv = aFaceUv;
+        vTanView = normalize(normalMatrix * aFaceTan);
+        vBitView = normalize(normalMatrix * aFaceBit);
+        vBevel = aBevel;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uSeamDark;
+        uniform float uBevelWidth;
+        uniform float uBevelTilt;
+        varying vec2 vFaceUv;
+        varying vec3 vTanView;
+        varying vec3 vBitView;
+        varying float vBevel;`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          float bw = uBevelWidth;
+          float ex = smoothstep(bw, 0.0, vFaceUv.x) * -1.0 + smoothstep(1.0 - bw, 1.0, vFaceUv.x);
+          float ey = smoothstep(bw, 0.0, vFaceUv.y) * -1.0 + smoothstep(1.0 - bw, 1.0, vFaceUv.y);
+          float strength = uBevelTilt * vBevel;
+          normal = normalize(normal + (ex * vTanView + ey * vBitView) * strength);
+        }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          float dEdge = min(min(vFaceUv.x, 1.0 - vFaceUv.x), min(vFaceUv.y, 1.0 - vFaceUv.y));
+          float seam = 1.0 - smoothstep(0.0, 0.095, dEdge) * uSeamDark * vBevel;
+          diffuseColor.rgb *= seam;
+        }`
+      );
+  };
+  return mat;
+}
+
+// =============================================================================
+// REUSABLE GEOMETRY HELPERS (rounded boxes, beveled beams for tower & props)
+// =============================================================================
+// Create a chamfered square prism centered at origin, length 1 along Y, width 1 in X/Z
+// Keeps crisp beveled highlights without stretching bevels on long thin iron beams!
+function createBeveledBeamGeo(bevel = 0.16) {
+  const h = 0.5;
+  const b = bevel;
+  const shape = new THREE.Shape();
+  shape.moveTo(-h + b, -h);
+  shape.lineTo(h - b, -h);
+  shape.lineTo(h, -h + b);
+  shape.lineTo(h, h - b);
+  shape.lineTo(h - b, h);
+  shape.lineTo(-h + b, h);
+  shape.lineTo(-h, h - b);
+  shape.lineTo(-h, -h + b);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 1.0,
+    steps: 1,
+    bevelEnabled: false,
+  });
+  geo.translate(0, 0, -0.5);
+  geo.rotateX(Math.PI / 2); // align length axis to +Y
+  // ExtrudeGeometry is already non-indexed; recompute crisp flat-bevel normals
+  geo.computeVertexNormals();
+  return geo;
+}
+const beamGeo = createBeveledBeamGeo(0.18);
+const roundedCubeGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.11);
+const roundedTinyGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.15);
+const puffGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.38);
+
+// =============================================================================
+// STEP 1: BUILD THE FLOATING ISLAND, ROCK UNDERSIDE, SEINE, QUAYS & BRIDGE
+// =============================================================================
+// Palette for stratified geology
+const soilPal = [0x6e5339, 0x614830, 0x7a5c40, 0x563f2a];
+const limestonePal = [0xc2a985, 0xb69c77, 0xcdb692, 0xab916d];
+const marlPal = [0x8b745d, 0x998068, 0x7d6854];
+const sandStrataPal = [0xa88a68, 0x9c7f5f, 0xb39673];
+const slatePal = [0x675f5b, 0x5b5452, 0x736a65, 0x4e4847];
+
+// Haussmann block exclusion rectangles for Champ de Mars & river
+function isOnRoadOrPlaza(x, z) {
+  // Perimeter boulevards framing Champ de Mars
+  if (Math.abs(x) >= 27.5 && Math.abs(x) <= 32.5 && z >= -30 && z <= seineCenterZ(x) - seineHalfW(x)) return true;
+  if (z >= -29.5 && z <= -24.5 && Math.abs(x) <= 32.5) return true;
+  // Back central avenue straight behind the tower!
+  if (Math.abs(x) <= 4.5 && z <= -24) return true;
+  // Front riverside quay strip (north bank)
+  const sc = seineCenterZ(x), hw = seineHalfW(x);
+  if (z >= sc - hw - 3.6 && z <= sc - hw) return true;
+  // Opposite bank promenade (south bank)
+  if (z >= sc + hw && z <= sc + hw + 10) return true;
+  // Side avenue breaks inside west/east Haussmann blocks
+  if (Math.abs(z + 7.5) <= 2.4 && Math.abs(x) >= 31) return true;
+  return false;
+}
+
+// Compute terrain & underside strata
+const treeSpots = [];
+const lampSpots = [];
+const quayBollards = [];
+
+for (let z = GZ_MIN; z <= GZ_MAX; z++) {
+  for (let x = GX_MIN; x <= GX_MAX; x++) {
+    const sdf = islandRadiusFactor(x, z);
+    if (sdf > 0) continue;
+
+    // Organic edge depth taper so floating island has dramatic craggy strata underside
+    const edgeT = clamp(-sdf / 22.0, 0, 1);
+    const n1 = fbm2(x * 0.065 + 3.1, z * 0.065 + 7.7, 3);
+    const n2 = fbm2(x * 0.14 + 21.0, z * 0.14 + 13.0, 2);
+    const spire = Math.pow(clamp(1.0 - Math.hypot(x * 0.017, (z + 2) * 0.020), 0, 1), 1.45);
+    const rockyDrop = (4.0 + Math.pow(edgeT, 0.72) * 14.5 + spire * 7.5 + (n1 - 0.38) * 9.5 + (n2 - 0.5) * 4.5);
+    let bottomY = -Math.max(3, Math.round(rockyDrop));
+    // Under river channel keep thick enough rocky slab underneath riverbed
+    const sc = seineCenterZ(x);
+    const hw = seineHalfW(x);
+    const dRiver = Math.abs(z - sc);
+    const inRiver = dRiver <= hw;
+    if (inRiver) bottomY = Math.min(bottomY, -8 - Math.round(edgeT * 10 + n1 * 4));
+    bottomY = Math.max(bottomY, GY_MIN + 1);
+
+    // Fill stratified underside rock from bottomY to -1
+    const topRockY = inRiver ? RIVER_BED_Y : -1;
+    for (let y = bottomY; y <= topRockY; y++) {
+      // Subtle horizontal undulation in geological strata
+      const sy = y + Math.sin(x * 0.09 + z * 0.05) * 0.9 + (n2 - 0.5) * 1.4;
+      let col, bev = 11;
+      if (sy > -2.2) {
+        col = pick(soilPal);
+      } else if (sy > -6.8) {
+        col = pick(limestonePal);
+        // Lighter chalk seam band
+        if (Math.abs(sy + 4.3) < 0.7) col = varyHex(0xd4c2a2, 0.03);
+      } else if (sy > -9.2) {
+        col = pick(marlPal);
+      } else if (sy > -12.6) {
+        col = pick(sandStrataPal);
+      } else {
+        col = pick(slatePal);
+        if (y === bottomY && rng() < 0.45) col = varyHex(0x4c4747, 0.03);
+      }
+      // Subtle darkening toward very bottom
+      if (y < -16) {
+        _cTmp.setHex(col);
+        _cTmp.multiplyScalar(clamp(1.0 + (y + 16) * 0.025, 0.72, 1.0));
+        col = _cTmp.getHex();
+      }
+      setVox(x, y, z, col, 1, bev);
+    }
+
+    // Riverbed surface pebble/silt shading
+    if (inRiver) {
+      const bankNear = smoothstep(hw - 2.5, hw, dRiver);
+      const bedCol = bankNear > 0.45 ? pick([0x5a574d, 0x696254]) : pick([0x364446, 0x2f3e42, 0x3e4c4d]);
+      setVox(x, RIVER_BED_Y, z, bedCol, 1, 8);
+      continue;
+    }
+
+    // Stone quay vertical embankment walls right next to the Seine!
+    const isQuayLip = dRiver > hw && dRiver <= hw + 1.35;
+    if (isQuayLip) {
+      for (let y = RIVER_BED_Y; y <= 0; y++) {
+        const ashlar = (y === 0) ? pick([0xd4c7ad, 0xcabca0]) : ((x + y) % 2 === 0 ? 0xb4a489 : 0xa5967c);
+        setVox(x, y, z, varyHex(ashlar, 0.025), 1, 11);
+      }
+      // Low stone parapet on outer river edge (leave bridge approach open!)
+      const nearBridge = Math.abs(x - BRIDGE_X) <= BRIDGE_HALF_W + 0.8;
+      const isNorthUnloading = z < sc && x >= -21 && x <= -11;
+      if (!nearBridge && !isNorthUnloading && (Math.round(x) % 1 === 0)) {
+        // Only place parapet along front bank & non-ramp quay
+        if (Math.abs(sdf) > 1.5) {
+          setVox(x, 1, z, varyHex(0xd2c5ac, 0.025), 1, 10);
+        }
+      }
+      if (Math.abs(x) % 10 === 4 && Math.abs(x) > 6 && !isNorthUnloading && z < sc) {
+        quayBollards.push([x, 1.0, z]);
+      }
+      continue;
+    }
+
+    // Top surface (y = 0)
+    const distYardX = Math.abs(x);
+    const inChamp = distYardX <= 27.5 && z >= -24.5 && z < sc - hw - 1.3;
+    const onTrack = inChamp && distToCartTrack(x, z) < 2.15;
+    const onRoad = isOnRoadOrPlaza(x, z);
+
+    let topCol = 0x7e8a52; // Parisian lawn grass
+    let topBevel = 8;
+
+    if (onTrack) {
+      // Packed darker dirt wagon ruts
+      const rut = Math.abs(distToCartTrack(x, z) - 0.95) < 0.55;
+      topCol = rut ? pick([0x8b6e4a, 0x7f6342]) : pick([0xa6875d, 0x9c7d55, 0xb09066]);
+      topBevel = 8;
+    } else if (inChamp) {
+      // Champ de Mars dirt work yard with subtle patchy sand/ochre/gravel
+      const dn = fbm2(x * 0.17, z * 0.17, 2);
+      if (dn > 0.62) topCol = pick([0xc6a980, 0xbe9f75]);
+      else if (dn > 0.36) topCol = pick([0xb59469, 0xab8a60, 0xbca076]);
+      else topCol = pick([0x9f7f58, 0x947550]);
+      // Subtle gravel/cobble skirt right around tower pier pedestals
+      const nearPier =
+        (Math.abs(Math.abs(x - TOWER_X) - 11.4) < 3.5) &&
+        (Math.abs(Math.abs(z - TOWER_Z) - 11.4) < 3.5);
+      if (nearPier) topCol = pick([0x8d7b64, 0x9a8870, 0x806e58]);
+      topBevel = 9;
+    } else if (onRoad) {
+      // Warm Parisian grey-beige cobblestone boulevards & quayside promenades
+      const checker = ((x + z) & 1) === 0;
+      const onFrontPromenade = z > sc + hw + 1.0 && z < sc + hw + 5.5;
+      if (onFrontPromenade) {
+        topCol = checker ? varyHex(0xc9bda4, 0.025) : varyHex(0xbcb096, 0.025);
+        topBevel = 10;
+      } else {
+        topCol = checker ? varyHex(0x8e867c, 0.03) : varyHex(0x9b9286, 0.03);
+        topBevel = 9;
+      }
+    } else if (z > sc + hw) {
+      // Grass strips on the outer front bank edges
+      topCol = pick([0x6d7f46, 0x76894b, 0x62733e]);
+      topBevel = 7;
+    } else {
+      // Building lot sidewalks & small courtyards
+      topCol = pick([0xc6ba9f, 0xb9ac92]);
+      topBevel = 9;
+    }
+
+    // Grass trim along the very outermost rocky lip for lush floating-diorama charm!
+    if (sdf > -2.1 && z > sc + hw + 5.2 && !onRoad) {
+      topCol = pick([0x637d3d, 0x708b46, 0x566e34]);
+    }
+    setVox(x, 0, z, topCol, 1, topBevel);
+
+    // Subtle hanging root/moss/grass blocks just under rim
+    if (sdf > -1.4 && sdf <= -0.1 && rng() < 0.28 && !inRiver && z > sc + hw) {
+      setVox(x, -1, z, pick([0x536932, 0x62783d]), 1, 9);
+    }
+  }
+}
+
+// Lower quay unloading cut-down dock on north bank (x in [-21, -11])
+for (let x = -21; x <= -11; x++) {
+  const sc = seineCenterZ(x), hw = seineHalfW(x);
+  const edgeZ = Math.round(sc - hw);
+  for (let dz = 1; dz <= 2; dz++) {
+    setVox(x, 0, edgeZ - dz, pick([0x9f927e, 0xada08a]), 1, 10);
+  }
+}
+
+// =============================================================================
+// STEP 2: PONT D'IENA (3-ARCH LIMESTONE BRIDGE — smooth curved arches!)
+// =============================================================================
+// Build crisp voxel masonry piers, abutments, and smooth beveled voussoir arches
+const bridgeExtraMats = []; // collected into rounded instanced stones later
+const bridgeStoneInstances = []; // {pos, scale, rot, col}
+
+// Bridge piers (clear center arch z in [20.6, 26.2] -> 5.6 wide, crown soffit y = 2.45!)
+const archSpecs = [
+  { z0: 16.9, z1: 20.6, crownY: 1.15 }, // North arch
+  { z0: 21.8, z1: 28.4, crownY: 2.35 }, // Wide Center Hero Arch (for riverboat!)
+  { z0: 29.6, z1: 33.3, crownY: 1.15 }, // South arch
+];
+// Recompute exact piers centered cleanly around BRIDGE_CZ (~25.45)
+const pierZPositions = [
+  BRIDGE_CZ - 4.15, // ~21.30 (between N and Center)
+  BRIDGE_CZ + 4.15, // ~29.60 (between Center and S)
+];
+// Adjust arch spans to hug piers seamlessly
+archSpecs[0] = { z0: BRIDGE_CZ - 8.1, z1: pierZPositions[0] - 0.65, crownY: 1.15 };
+archSpecs[1] = { z0: pierZPositions[0] + 0.65, z1: pierZPositions[1] - 0.65, crownY: 2.42 };
+archSpecs[2] = { z0: pierZPositions[1] + 0.65, z1: BRIDGE_CZ + 8.1, crownY: 1.15 };
+
+function archSoffitY(z) {
+  for (const a of archSpecs) {
+    if (z >= a.z0 && z <= a.z1) {
+      const mid = (a.z0 + a.z1) * 0.5;
+      const half = (a.z1 - a.z0) * 0.5;
+      const u = (z - mid) / half;
+      return -0.65 + (a.crownY + 0.65) * Math.sqrt(Math.max(0, 1 - u * u));
+    }
+  }
+  return -99; // inside pier or abutment
+}
+
+// Clear river water space inside arches; fill solid piers & stone deck approach in voxel grid
+for (let z = Math.round(BRIDGE_Z0); z <= Math.round(BRIDGE_Z1); z++) {
+  const deckY = bridgeDeckY(z);
+  const soffit = archSoffitY(z);
+  const isArchSpan = soffit > -50;
+  for (let x = -3; x <= 3; x++) {
+    if (!isArchSpan && z > BRIDGE_CZ - 8.3 && z < BRIDGE_CZ + 8.3) {
+      // Pier solid stone column straight down to riverbed
+      for (let y = RIVER_BED_Y; y <= Math.floor(deckY); y++) {
+        const c = (y <= -1) ? pick([0x998b74, 0x8e816b]) : pick([0xd4c7ad, 0xc9bb9e]);
+        setVox(x, y, z, c, 1, 10);
+      }
+    } else if (z <= BRIDGE_CZ - 8.3 || z >= BRIDGE_CZ + 8.3) {
+      // Solid masonry approach ramps on banks
+      for (let y = 0; y <= Math.floor(deckY); y++) {
+        setVox(x, y, z, pick([0xcfc2a8, 0xc4b79d]), 1, 10);
+      }
+    }
+  }
+}
+
+// Add ultra-crisp sub-voxel curved deck, smooth arch voussoir rings, spandrel walls, parapets & cutwaters!
+{
+  const segs = 32;
+  for (let i = 0; i < segs; i++) {
+    const zA = lerp(BRIDGE_Z0, BRIDGE_Z1, i / segs);
+    const zB = lerp(BRIDGE_Z0, BRIDGE_Z1, (i + 1) / segs);
+    const zm = (zA + zB) * 0.5;
+    const dz = zB - zA;
+    const ym = bridgeDeckY(zm);
+    const slope = bridgeDeckSlopeZ(zm);
+    const pitch = -Math.atan(slope);
+    // Cobblestone road deck slab
+    bridgeStoneInstances.push({
+      pos: [0, ym + 0.18, zm],
+      scale: [5.6, 0.42, dz * 1.15],
+      rot: [pitch, 0, 0],
+      col: (i % 2 === 0) ? 0x999084 : 0x8f877b,
+    });
+    // Raised cream stone sidewalks + outer cornice ledge
+    for (const sx of [-1, 1]) {
+      bridgeStoneInstances.push({
+        pos: [sx * 3.15, ym + 0.34, zm],
+        scale: [1.0, 0.52, dz * 1.15],
+        rot: [pitch, 0, 0],
+        col: varyHex(0xd6c9b0, 0.02),
+      });
+      // Low stone parapet wall
+      bridgeStoneInstances.push({
+        pos: [sx * 3.55, ym + 0.88, zm],
+        scale: [0.46, 0.72, dz * 1.12],
+        rot: [pitch, 0, 0],
+        col: varyHex(0xcfbca0, 0.025),
+      });
+      // Coping stone cap
+      bridgeStoneInstances.push({
+        pos: [sx * 3.55, ym + 1.28, zm],
+        scale: [0.58, 0.16, dz * 1.12],
+        rot: [pitch, 0, 0],
+        col: varyHex(0xe2d6be, 0.015),
+      });
+    }
+    // Masonry spandrel fill between arch soffit and deck
+    const sy = archSoffitY(zm);
+    if (sy > -50 && ym > sy + 0.1) {
+      const h = (ym + 0.05) - sy;
+      bridgeStoneInstances.push({
+        pos: [0, sy + h * 0.5, zm],
+        scale: [6.8, Math.max(0.25, h), dz * 1.10],
+        rot: [0, 0, 0],
+        col: varyHex(0xccbca0, 0.025),
+      });
+    }
+  }
+  // Curved arch voussoir rings on both East and West facades!
+  for (const a of archSpecs) {
+    const mid = (a.z0 + a.z1) * 0.5;
+    const half = (a.z1 - a.z0) * 0.5;
+    const vn = 16;
+    for (let k = 0; k < vn; k++) {
+      const ang = lerp(0.08, Math.PI - 0.08, (k + 0.5) / vn);
+      const vz = mid - Math.cos(ang) * half;
+      const vy = -0.65 + (a.crownY + 0.65) * Math.sin(ang);
+      const tx = Math.sin(ang) * half;
+      const ty = Math.cos(ang) * (a.crownY + 0.65);
+      const rotX = -Math.atan2(ty, tx);
+      for (const sx of [-1, 1]) {
+        const isKey = Math.abs(k - vn / 2 + 0.5) < 0.7;
+        bridgeStoneInstances.push({
+          pos: [sx * 3.52, vy, vz],
+          scale: [0.36, isKey ? 0.68 : 0.48, isKey ? 0.62 : 0.56],
+          rot: [rotX, 0, 0],
+          col: isKey ? 0xe5dac2 : varyHex(0xd2c4a8, 0.03),
+        });
+      }
+      // Smooth curved barrel vault ceiling blocks underneath so looking under bridge is crisp
+      bridgeStoneInstances.push({
+        pos: [0, vy - 0.06, vz],
+        scale: [6.7, 0.28, 0.68],
+        rot: [rotX, 0, 0],
+        col: varyHex(0x9b8e78, 0.03),
+      });
+    }
+  }
+  // Pointed triangular cutwaters & pedestals on the two piers
+  for (const pz of pierZPositions) {
+    const dy = bridgeDeckY(pz);
+    for (const sx of [-1, 1]) {
+      // Cutwater nose rising out of water
+      bridgeStoneInstances.push({
+        pos: [sx * 4.05, -0.5, pz],
+        scale: [1.1, 3.3, 1.1],
+        rot: [0, Math.PI / 4, 0],
+        col: 0xa89a82,
+      });
+      bridgeStoneInstances.push({
+        pos: [sx * 3.9, 1.25, pz],
+        scale: [1.15, 0.35, 1.15],
+        rot: [0, Math.PI / 4, 0],
+        col: 0xd9cbb1,
+      });
+      // Lamp pedestal atop parapet
+      bridgeStoneInstances.push({
+        pos: [sx * 3.62, dy + 0.9, pz],
+        scale: [0.92, 1.35, 1.0],
+        rot: [0, 0, 0],
+        col: 0xdcd0b8,
+      });
+      lampSpots.push([sx * 3.62, dy + 1.58, pz]);
+    }
+  }
+  // Bridge abutment lamps
+  for (const az of [BRIDGE_Z0 + 0.8, BRIDGE_Z1 - 0.8]) {
+    const dy = bridgeDeckY(az);
+    for (const sx of [-1, 1]) {
+      bridgeStoneInstances.push({
+        pos: [sx * 3.65, dy + 0.72, az],
+        scale: [0.92, 1.15, 0.92],
+        rot: [0, 0, 0],
+        col: 0xdcd0b8,
+      });
+      lampSpots.push([sx * 3.65, dy + 1.3, az]);
+    }
+  }
+}
+
+// =============================================================================
+// STEP 3: HAUSSMANN BUILDINGS, SHEDS, STEAM ENGINE, TREES & YARD PROPS
+// =============================================================================
+const propBoxes = []; // sub-voxel crisp details {pos, scale, rot, col, mat:'matte'|'iron'|'wood'|'emissive'}
+
+// Haussmann block builder
+function buildHaussmannBuilding(x0, z0, x1, z1, floors, facing, opts = {}) {
+  const w = x1 - x0 + 1;
+  const d = z1 - z0 + 1;
+  const wallBase = opts.wall || pick([0xe6dac1, 0xded1b6, 0xebe1cb, 0xd8cab0, 0xe2d5ba]);
+  const groundWall = varyHex(wallBase, -0.05);
+  const roofCol = opts.roof || pick([0x637282, 0x6e7d8c, 0x586878]);
+  const awningCol = opts.awning || pick([0x8b2e35, 0x2a5442, 0x334d68, 0x9b5a34]);
+  const hasDome = !!opts.dome;
+
+  // Height in voxels: ground floor (3) + upper floors (2 each)
+  const bodyTopY = 3 + (floors - 1) * 2;
+  const roofTopY = bodyTopY + 3;
+
+  // Check island containment slightly inward so corners stay cleanly supported
+  for (let z = z0; z <= z1; z++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!isInsideIsland(x, z)) return;
+    }
+  }
+
+  // Solid building mass (clean matte cream stone)
+  for (let y = 1; y <= bodyTopY; y++) {
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        const isEdgeX = (x === x0 || x === x1);
+        const isEdgeZ = (z === z0 || z === z1);
+        if (!isEdgeX && !isEdgeZ && y < bodyTopY) continue; // keep interior hollow-safe
+        const base = y <= 3 ? 0xcfc1a5 : wallBase;
+        let col = varyHex(base, 0.018);
+        let matId = 1;
+        let bev = 6; // subtle plaster stone tiles
+
+        // Punched Haussmann tall windows on exterior walls!
+        const onZFace = isEdgeZ;
+        const onXFace = isEdgeX;
+        const along = onZFace ? (x - x0) : (z - z0);
+        const spanLen = onZFace ? w : d;
+
+        if ((onZFace || onXFace) && !(onZFace && onXFace)) {
+          const isWindowCol = (along >= 1 && along <= spanLen - 2 && along % 2 === 1);
+          const isUpperWinRow = y >= 5 && y <= bodyTopY - 1 && (y % 2 === 1);
+          const isGroundShop = y >= 1 && y <= 2 && along >= 1 && along <= spanLen - 2 && (along % 3 !== 0);
+
+          if (isUpperWinRow && isWindowCol) {
+            // Subtle warm sunset-reflected amber windows (~22%) or cool blue-grey glass
+            if (rng() < 0.22) {
+              col = pick([0xd9a86c, 0xc79258, 0xe0b67a]);
+              matId = 3;
+            } else {
+              col = pick([0x3b4d60, 0x45586d, 0x334456]);
+              matId = 3;
+            }
+            bev = 4;
+          } else if (isGroundShop && y === 1) {
+            col = rng() < 0.35 ? 0x6f553c : 0x323d48;
+            matId = 3;
+          } else if (isGroundShop && y === 2) {
+            col = varyHex(0x3b4550, 0.03);
+            matId = 3;
+          }
+          // Floor band stringcourse subtle tint
+          if (y === 4 || y === bodyTopY) {
+            col = varyHex(0xd6c7ac, 0.015);
+            bev = 8;
+          }
+        }
+        setVox(x, y, z, col, matId, bev);
+      }
+    }
+  }
+
+  // Projecting stone cornice & iron balcony bands (crisp sub-voxel bars!)
+  propBoxes.push({
+    pos: [(x0 + x1) * 0.5, bodyTopY + 0.6, (z0 + z1) * 0.5],
+    scale: [w + 0.55, 0.34, d + 0.55],
+    col: 0xe3d6bd,
+    mat: 'matte',
+  });
+  // Wrought iron balcony railings on 2nd floor (y=4.3) and top floor (y=bodyTopY-0.55)
+  for (const by of [4.25, bodyTopY - 0.5]) {
+    if (by < 4 || by > bodyTopY) continue;
+    for (const side of ['S', 'N', 'E', 'W']) {
+      if ((facing === 'all') || (side === facing) || (rng() < 0.55)) {
+        if (side === 'S' && z1 > z0 + 2) {
+          propBoxes.push({ pos: [(x0 + x1) * 0.5, by, z1 + 0.62], scale: [w - 0.6, 0.24, 0.16], col: 0x2e3237, mat: 'iron' });
+        } else if (side === 'N') {
+          propBoxes.push({ pos: [(x0 + x1) * 0.5, by, z0 - 0.62], scale: [w - 0.6, 0.24, 0.16], col: 0x2e3237, mat: 'iron' });
+        } else if (side === 'E') {
+          propBoxes.push({ pos: [x1 + 0.62, by, (z0 + z1) * 0.5], scale: [0.16, 0.24, d - 0.6], col: 0x2e3237, mat: 'iron' });
+        } else if (side === 'W') {
+          propBoxes.push({ pos: [x0 - 0.62, by, (z0 + z1) * 0.5], scale: [0.16, 0.24, d - 0.6], col: 0x2e3237, mat: 'iron' });
+        }
+      }
+    }
+  }
+
+  // Shopfront striped awning on the street-facing wall!
+  const awSpan = (facing === 'E' || facing === 'W') ? d : w;
+  if (awSpan >= 5 && rng() < 0.8) {
+    const startA = 1, endA = awSpan - 2;
+    for (let i = startA; i <= endA; i++) {
+      const sc = (i % 2 === 0) ? awningCol : 0xebe3d2;
+      if (facing === 'S') propBoxes.push({ pos: [x0 + i, 2.55, z1 + 0.95], scale: [0.95, 0.22, 1.05], rot: [0.35, 0, 0], col: sc, mat: 'matte' });
+      else if (facing === 'N') propBoxes.push({ pos: [x0 + i, 2.55, z0 - 0.95], scale: [0.95, 0.22, 1.05], rot: [-0.35, 0, 0], col: sc, mat: 'matte' });
+      else if (facing === 'E') propBoxes.push({ pos: [x1 + 0.95, 2.55, z0 + i], scale: [1.05, 0.22, 0.95], rot: [0, 0, -0.35], col: sc, mat: 'matte' });
+      else if (facing === 'W') propBoxes.push({ pos: [x0 - 0.95, 2.55, z0 + i], scale: [1.05, 0.22, 0.95], rot: [0, 0, 0.35], col: sc, mat: 'matte' });
+    }
+  }
+
+  // Steep stepped Parisian blue-slate Mansard zinc roof with standing-seam highlights!
+  for (let ry = 1; ry <= 3; ry++) {
+    const inset = ry <= 1 ? 0 : (ry === 2 ? 1 : 2);
+    if (x0 + inset > x1 - inset || z0 + inset > z1 - inset) break;
+    for (let z = z0 + inset; z <= z1 - inset; z++) {
+      for (let x = x0 + inset; x <= x1 - inset; x++) {
+        const edge = (x === x0 + inset || x === x1 - inset || z === z0 + inset || z === z1 - inset);
+        if (!edge && ry < 3) continue;
+        const seamLift = ((x + z) % 2 === 0 && ry < 3) ? 0.035 : -0.015;
+        _cTmp.setHex(roofCol);
+        _cTmp.offsetHSL(0, 0, seamLift + rand(-0.012, 0.012));
+        setVox(x, bodyTopY + ry, z, _cTmp.getHex(), 2, 10);
+      }
+    }
+    // Mansard dormer windows (`lucarnes`) on row 1-2
+    if (ry === 1) {
+      for (let x = x0 + 2; x <= x1 - 2; x += 3) {
+        propBoxes.push({ pos: [x, bodyTopY + 1.55, z1 + 0.05], scale: [1.0, 1.25, 0.72], col: 0xddd1b9, mat: 'matte' });
+        propBoxes.push({ pos: [x, bodyTopY + 1.5, z1 + 0.36], scale: [0.55, 0.85, 0.16], col: 0x354657, mat: 'iron' });
+        propBoxes.push({ pos: [x, bodyTopY + 1.55, z0 - 0.05], scale: [1.0, 1.25, 0.72], col: 0xddd1b9, mat: 'matte' });
+        propBoxes.push({ pos: [x, bodyTopY + 1.5, z0 - 0.36], scale: [0.55, 0.85, 0.16], col: 0x354657, mat: 'iron' });
+      }
+      for (let z = z0 + 2; z <= z1 - 2; z += 3) {
+        propBoxes.push({ pos: [x1 + 0.05, bodyTopY + 1.55, z], scale: [0.72, 1.25, 1.0], col: 0xddd1b9, mat: 'matte' });
+        propBoxes.push({ pos: [x1 + 0.36, bodyTopY + 1.5, z], scale: [0.16, 0.85, 0.55], col: 0x354657, mat: 'iron' });
+        propBoxes.push({ pos: [x0 - 0.05, bodyTopY + 1.55, z], scale: [0.72, 1.25, 1.0], col: 0xddd1b9, mat: 'matte' });
+        propBoxes.push({ pos: [x0 - 0.36, bodyTopY + 1.5, z], scale: [0.16, 0.85, 0.55], col: 0x354657, mat: 'iron' });
+      }
+    }
+  }
+
+  // Optional Parisian corner zinc cupola/dome!
+  if (hasDome) {
+    const cx = opts.domeCorner[0] < 0 ? x0 + 1.2 : x1 - 1.2;
+    const cz = opts.domeCorner[1] < 0 ? z0 + 1.2 : z1 - 1.2;
+    propBoxes.push({ pos: [cx, bodyTopY + 3.2, cz], scale: [2.8, 1.8, 2.8], col: 0x52616e, mat: 'iron' });
+    propBoxes.push({ pos: [cx, bodyTopY + 4.4, cz], scale: [2.0, 1.2, 2.0], col: 0x5f7476, mat: 'iron' });
+    propBoxes.push({ pos: [cx, bodyTopY + 5.2, cz], scale: [1.0, 0.9, 1.0], col: 0x6f8786, mat: 'iron' });
+    propBoxes.push({ pos: [cx, bodyTopY + 6.0, cz], scale: [0.22, 1.1, 0.22], col: 0x3c434a, mat: 'iron' });
+  }
+
+  // Stone chimney stacks + terracotta chimney pots!
+  const nStacks = Math.max(1, Math.floor((w + d) / 14));
+  for (let s = 0; s < nStacks; s++) {
+    const sx = clamp(Math.round(lerp(x0 + 2, x1 - 2, (s + 0.5) / nStacks)), x0 + 1, x1 - 1);
+    const sz = z0 + 2 + (s % 2 === 0 ? 0 : Math.max(0, d - 5));
+    const stackH = rand(1.6, 2.6);
+    propBoxes.push({ pos: [sx, roofTopY + stackH * 0.5, sz], scale: [1.2, stackH, 2.2], col: 0xd6c7ac, mat: 'matte' });
+    for (let p = -0.65; p <= 0.66; p += 0.65) {
+      propBoxes.push({ pos: [sx, roofTopY + stackH + 0.4, sz + p], scale: [0.36, 0.78, 0.36], col: pick([0xba6542, 0xa85838, 0xc7744c]), mat: 'matte' });
+    }
+  }
+}
+
+const chimneySmokeSources = [];
+// West Haussmann row (facing Champ de Mars / East!)
+buildHaussmannBuilding(-49, -24, -34, -11, 5, 'E', { awning: 0x8b2e35, dome: true, domeCorner: [1, 1] });
+buildHaussmannBuilding(-49, -4, -34, 8, 4, 'E', { awning: 0x2a5442 });
+buildHaussmannBuilding(-46, 10, -34, 17, 4, 'E', { awning: 0x334d68 });
+chimneySmokeSources.push(new THREE.Vector3(-42, 16.5, -18));
+
+// East Haussmann row (facing Champ de Mars / West!)
+buildHaussmannBuilding(34, -24, 49, -11, 5, 'W', { awning: 0x334d68, dome: true, domeCorner: [-1, 1] });
+buildHaussmannBuilding(34, -4, 49, 10, 4, 'W', { awning: 0x8b2e35 });
+buildHaussmannBuilding(34, 12, 46, 19, 4, 'W', { awning: 0x9b5a34 });
+chimneySmokeSources.push(new THREE.Vector3(41, 15.2, -16));
+
+// Back (North) Haussmann row — framing behind the Eiffel Tower with a central boulevard gap!
+buildHaussmannBuilding(-43, -43, -31, -31, 4, 'S', { awning: 0x9b5a34 });
+buildHaussmannBuilding(-29, -45, -17, -31, 5, 'S', { awning: 0x2a5442, dome: true, domeCorner: [1, 1] });
+buildHaussmannBuilding(-15, -44, -6, -31, 4, 'S', { awning: 0x8b2e35 });
+// Central vista opening at x in [-5, +5] looking through the Eiffel Tower legs!
+buildHaussmannBuilding(6, -44, 15, -31, 4, 'S', { awning: 0x334d68 });
+buildHaussmannBuilding(17, -45, 29, -31, 5, 'S', { awning: 0x8b2e35, dome: true, domeCorner: [-1, 1] });
+buildHaussmannBuilding(31, -43, 43, -31, 4, 'S', { awning: 0x2a5442 });
+chimneySmokeSources.push(new THREE.Vector3(-22, 16.5, -38));
+chimneySmokeSources.push(new THREE.Vector3(24, 16.5, -38));
+
+// Tiny charming riverside book/café kiosk on far front-left & front-right wings (low so view stays open!)
+propBoxes.push({ pos: [-38, 1.35, 39.2], scale: [4.2, 2.7, 3.0], col: 0x2b503e, mat: 'wood' });
+propBoxes.push({ pos: [-38, 2.9, 39.2], scale: [4.8, 0.55, 3.6], col: 0x4e5964, mat: 'iron' });
+propBoxes.push({ pos: [-38, 2.1, 37.45], scale: [4.0, 0.2, 1.0], rot: [-0.35, 0, 0], col: 0x8e3038, mat: 'matte' });
+
+// Paris Morris advertising column on front right promenade
+propBoxes.push({ pos: [22, 1.5, 38.2], scale: [1.05, 2.6, 1.05], col: 0x2f5a44, mat: 'iron' });
+propBoxes.push({ pos: [22, 1.5, 38.2], scale: [1.12, 1.4, 1.12], col: 0xdcc58a, mat: 'matte' });
+propBoxes.push({ pos: [22, 3.0, 38.2], scale: [1.35, 0.55, 1.35], col: 0x264836, mat: 'iron' });
+propBoxes.push({ pos: [22, 3.45, 38.2], scale: [0.65, 0.45, 0.65], col: 0x264836, mat: 'iron' });
+
+// Wooden Construction Sheds in Champ de Mars yard!
+function buildWoodenShed(cx, cz, w, d, h, rotY = 0, hasForge = false) {
+  const cos = Math.cos(rotY), sin = Math.sin(rotY);
+  const place = (lx, ly, lz, sx, sy, sz, col, mat = 'wood', r = [0, rotY, 0]) => {
+    propBoxes.push({
+      pos: [cx + lx * cos - lz * sin, ly, cz + lx * sin + lz * cos],
+      scale: [sx, sy, sz],
+      rot: r,
+      col,
+      mat,
+    });
+  };
+  // Plank floor
+  place(0, 0.14, 0, w + 0.2, 0.28, d + 0.2, 0x846442);
+  // Corner timber posts
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      place(sx * (w * 0.5 - 0.2), h * 0.5, sz * (d * 0.5 - 0.2), 0.36, h, 0.36, 0x62462b);
+    }
+  }
+  // Timber walls (leave front facing tower slightly open if forge/workshop!)
+  const planks = [0x916e47, 0x86633f, 0x9c7850, 0x7b5b39];
+  for (let py = 0.6; py < h; py += 0.62) {
+    place(0, py, -d * 0.5 + 0.12, w - 0.1, 0.56, 0.22, pick(planks));
+    place(-w * 0.5 + 0.12, py, 0, 0.22, 0.56, d - 0.1, pick(planks));
+    place(w * 0.5 - 0.12, py, 0, 0.22, 0.56, d - 0.1, pick(planks));
+    if (!hasForge || py > h * 0.65) {
+      place(0, py, d * 0.5 - 0.12, w * 0.58, 0.56, 0.22, pick(planks));
+    }
+  }
+  // Pitched tarred-slate / timber gable roof
+  for (const s of [-1, 1]) {
+    place(0, h + 0.68, s * d * 0.29, w + 0.75, 0.26, d * 0.62, varyHex(0x4f4844, 0.03), 'matte', [s * 0.36, rotY, 0]);
+  }
+  place(0, h + 1.15, 0, w + 0.8, 0.25, 0.35, 0x3b3532, 'iron');
+  if (hasForge) {
+    // Glowing orange blacksmith forge hearth!
+    place(-0.6, 0.7, 0.2, 1.5, 1.2, 1.4, 0x6f3e2e, 'matte');
+    place(-0.6, 1.35, 0.2, 0.85, 0.36, 0.85, 0xff6f1c, 'emissive');
+    // Small brick chimney sticking through roof
+    place(-0.6, h + 1.6, 0.2, 0.8, 2.5, 0.8, 0x874534, 'matte');
+    chimneySmokeSources.push(new THREE.Vector3(cx - 0.6 * cos - 0.2 * sin, h + 2.95, cz - 0.6 * sin + 0.2 * cos));
+  }
+}
+
+buildWoodenShed(-23.2, -9.2, 5.2, 8.2, 3.2, 0.05, false);
+buildWoodenShed(-21.2, -18.2, 5.6, 5.2, 3.1, -0.35, true);
+buildWoodenShed(23.2, -10.5, 5.2, 7.6, 3.2, -0.06, false);
+
+// Stacks of Iron Girders on wooden cribbing sleepers across the yard!
+function addGirderStack(cx, cz, rotY, rows = 3, count = 4, len = 6.2) {
+  const cos = Math.cos(rotY), sin = Math.sin(rotY);
+  const place = (lx, ly, lz, sx, sy, sz, col, mat) => {
+    propBoxes.push({
+      pos: [cx + lx * cos - lz * sin, ly, cz + lx * sin + lz * cos],
+      scale: [sx, sy, sz],
+      rot: [0, rotY, 0],
+      col,
+      mat,
+    });
+  };
+  for (const lz of [-len * 0.32, len * 0.32]) {
+    place(0, 0.18, lz, count * 0.56 + 0.4, 0.32, 0.36, 0x8b6944, 'wood');
+  }
+  for (let r = 0; r < rows; r++) {
+    const n = count - (r === rows - 1 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const lx = (i - (n - 1) * 0.5) * 0.58;
+      place(lx, 0.52 + r * 0.44, 0, 0.34, 0.34, len - r * 0.3, pick([0x5a3126, 0x673728, 0x4b281f]), 'iron');
+    }
+  }
+}
+addGirderStack(-15.5, 10.6, 1.38, 3, 4, 6.0);
+addGirderStack(15.2, 10.4, -1.42, 3, 4, 5.8);
+addGirderStack(-17.8, -2.5, 0.12, 2, 4, 6.4);
+addGirderStack(19.2, -4.2, -0.14, 3, 3, 5.6);
+addGirderStack(-14.2, 16.5, 1.54, 2, 4, 5.2); // quay unloading stack!
+
+// Crates, barrels, sand & coal piles, timber construction fences
+for (const [bx, bz] of [
+  [-21.2, -3.5], [-20.2, -4.2], [-22.4, -2.8], [21.5, -5.8], [22.6, -5.0],
+  [21.2, 6.2], [22.0, 7.0], [-14.2, -16.8], [13.5, -18.5], [-19.8, 8.8],
+]) {
+  propBoxes.push({ pos: [bx, 0.42, bz], scale: [0.82, 0.82, 0.82], rot: [0, rand(0, 1.5), 0], col: pick([0x9c764b, 0x8a653d, 0xb08a5d]), mat: 'wood' });
+  if (rng() < 0.55) {
+    propBoxes.push({ pos: [bx + rand(-0.2, 0.2), 1.12, bz + rand(-0.2, 0.2)], scale: [0.64, 0.64, 0.64], rot: [0, rand(0, 1.5), 0], col: 0x8f6b44, mat: 'wood' });
+  }
+}
+// Coal pile beside steam engine boiler house
+for (let i = 0; i < 18; i++) {
+  const ang = rand(0, Math.PI * 2), r = rand(0, 1.5);
+  propBoxes.push({
+    pos: [-23.4 + Math.cos(ang) * r, 0.25 + (1.5 - r) * 0.42, 6.4 + Math.sin(ang) * r],
+    scale: [0.65, 0.55, 0.65],
+    rot: [rand(0, 0.4), rand(0, 3), rand(0, 0.4)],
+    col: pick([0x222326, 0x2c2d31, 0x1a1b1e]),
+    mat: 'matte',
+  });
+}
+
+// Timber construction yard fence along parts of the north/south/east/west perimeter
+function addFenceLine(x0, z0, x1, z1) {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const n = Math.max(2, Math.round(len / 2.2));
+  const rotY = Math.atan2(x1 - x0, z1 - z0);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    propBoxes.push({ pos: [lerp(x0, x1, t), 0.72, lerp(z0, z1, t)], scale: [0.24, 1.44, 0.24], col: 0x6b4f31, mat: 'wood' });
+  }
+  for (const hy of [0.48, 1.08]) {
+    propBoxes.push({
+      pos: [(x0 + x1) * 0.5, hy, (z0 + z1) * 0.5],
+      scale: [0.14, 0.20, len],
+      rot: [0, rotY, 0],
+      col: 0x8f6b44,
+      mat: 'wood',
+    });
+  }
+}
+addFenceLine(-27, 14.5, -5.0, 14.5);
+addFenceLine(5.0, 14.5, 27, 14.5);
+addFenceLine(-27.2, -23.5, -27.2, 14.5);
+addFenceLine(27.2, -23.5, 27.2, 14.5);
+addFenceLine(-27.2, -23.8, -5.5, -23.8);
+addFenceLine(5.5, -23.8, 27.2, -23.8);
+
+// Main Steam Engine & Boiler House (west-front work yard, super visible from camera!)
+const steamEnginePos = new THREE.Vector3(-19.5, 0, 4.2);
+const flywheelGroup = new THREE.Group();
+const pistonRodGroup = new THREE.Group();
+{
+  const sx = steamEnginePos.x, sz = steamEnginePos.z;
+  // Brick masonry foundation & firebox base
+  propBoxes.push({ pos: [sx, 0.85, sz], scale: [4.2, 1.7, 3.0], col: 0x8c4432, mat: 'matte' });
+  // Glowing firebox ember door facing front-right toward camera!
+  propBoxes.push({ pos: [sx + 1.25, 0.72, sz + 1.52], scale: [0.85, 0.78, 0.2], col: 0xff7a24, mat: 'emissive' });
+  propBoxes.push({ pos: [sx + 1.25, 0.72, sz + 1.6], scale: [1.05, 0.98, 0.12], col: 0x2a2c30, mat: 'iron' });
+  // Horizontal cylindrical cast-iron boiler (octagonal beveled voxel tube)
+  propBoxes.push({ pos: [sx - 0.1, 2.35, sz], scale: [4.0, 1.85, 1.9], col: 0x292e34, mat: 'iron' });
+  propBoxes.push({ pos: [sx - 0.1, 2.35, sz], scale: [3.8, 1.45, 2.25], col: 0x2f353c, mat: 'iron' });
+  propBoxes.push({ pos: [sx - 0.1, 2.35, sz], scale: [3.8, 2.22, 1.45], col: 0x2f353c, mat: 'iron' });
+  // Brass boiler bands & steam dome
+  for (const bx of [-1.2, 0.0, 1.1]) {
+    propBoxes.push({ pos: [sx + bx, 2.35, sz], scale: [0.18, 2.3, 2.3], col: 0xc29346, mat: 'iron' });
+  }
+  propBoxes.push({ pos: [sx + 0.5, 3.65, sz], scale: [0.9, 0.95, 0.9], col: 0x353b42, mat: 'iron' });
+  propBoxes.push({ pos: [sx + 0.5, 4.2, sz], scale: [0.32, 0.65, 0.32], col: 0xd0a250, mat: 'iron' });
+  // Stepped brick-masonry smokestack with cream stone base, iron tension bands & corbeled crown!
+  const cx = sx - 1.55, cz = sz - 0.15;
+  propBoxes.push({ pos: [cx, 1.9, cz], scale: [2.05, 1.5, 2.05], col: 0x9b8972, mat: 'matte' });
+  propBoxes.push({ pos: [cx, 2.75, cz], scale: [1.85, 0.32, 1.85], col: 0xcabca0, mat: 'matte' });
+  const brickShades = [0x924735, 0x823d2d, 0x9c4e39, 0x7a3829, 0x8a4332];
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10;
+    const w = lerp(1.68, 1.12, t);
+    const col = i >= 9 ? 0x5c362e : brickShades[i % brickShades.length]; // subtle soot near top
+    propBoxes.push({ pos: [cx, 3.35 + i * 0.86, cz], scale: [w, 0.82, w], col, mat: 'matte' });
+    if (i === 2 || i === 5 || i === 8) {
+      propBoxes.push({ pos: [cx, 3.35 + i * 0.86, cz], scale: [w + 0.14, 0.16, w + 0.14], col: 0x26292e, mat: 'iron' });
+    }
+  }
+  // Corbeled cream stone & cast-iron chimney crown collar
+  propBoxes.push({ pos: [cx, 12.6, cz], scale: [1.46, 0.36, 1.46], col: 0xc2b296, mat: 'matte' });
+  propBoxes.push({ pos: [cx, 12.95, cz], scale: [1.62, 0.32, 1.62], col: 0x292d33, mat: 'iron' });
+  chimneySmokeSources.push(new THREE.Vector3(cx, 13.35, cz));
+
+  // Animated spoked iron flywheel on the front side!
+  flywheelGroup.position.set(sx + 1.15, 2.15, sz + 1.95);
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0x32373e, roughness: 0.48, metalness: 0.72 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.16, 8, 16), rimMat);
+  flywheelGroup.add(rim);
+  for (let i = 0; i < 6; i++) {
+    const sp = new THREE.Mesh(roundedTinyGeo, rimMat);
+    sp.scale.set(0.14, 2.15, 0.12);
+    sp.rotation.z = (i * Math.PI) / 6;
+    flywheelGroup.add(sp);
+  }
+  scene.add(flywheelGroup);
+
+  pistonRodGroup.position.set(sx - 0.4, 2.15, sz + 1.95);
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99a4b, roughness: 0.35, metalness: 0.85 });
+  const rod = new THREE.Mesh(roundedTinyGeo, brassMat);
+  rod.scale.set(1.9, 0.16, 0.16);
+  pistonRodGroup.add(rod);
+  scene.add(pistonRodGroup);
+}
+
+// East Portable Steam Winch / Donkey Engine
+const winchDrumGroup = new THREE.Group();
+let eastSteamPos = new THREE.Vector3(20.6, 0, 2.8);
+{
+  const ex = eastSteamPos.x, ez = eastSteamPos.z;
+  propBoxes.push({ pos: [ex, 0.32, ez], scale: [3.2, 0.36, 2.0], col: 0x725233, mat: 'wood' });
+  propBoxes.push({ pos: [ex - 0.65, 1.55, ez], scale: [1.3, 2.2, 1.3], col: 0x2a2f35, mat: 'iron' });
+  propBoxes.push({ pos: [ex - 0.65, 3.6, ez], scale: [0.46, 2.2, 0.46], col: 0x22262b, mat: 'iron' });
+  propBoxes.push({ pos: [ex - 0.65, 4.75, ez], scale: [0.65, 0.25, 0.65], col: 0xc79849, mat: 'iron' });
+  propBoxes.push({ pos: [ex + 0.75, 1.1, ez], scale: [1.2, 1.2, 1.2], col: 0x3b4047, mat: 'iron' });
+  winchDrumGroup.position.set(ex + 0.75, 1.15, ez);
+  const dMat = new THREE.MeshStandardMaterial({ color: 0x765a3d, roughness: 0.75, metalness: 0.2 });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.45, 10), dMat);
+  drum.rotation.x = Math.PI / 2;
+  winchDrumGroup.add(drum);
+  scene.add(winchDrumGroup);
+  eastSteamPos.set(ex - 0.65, 4.95, ez);
+}
+
+// Boulevard & promenade chestnut trees (lush multi-cluster rounded voxel crowns!)
+const foliagePal = [0x4c6e34, 0x5c7f3c, 0x6f8c3f, 0x829542, 0x456330, 0x9b9241];
+function addTreeSpot(x, z, scale = 1.0) {
+  if (!isInsideIsland(x, z)) return;
+  treeSpots.push({ x, z, scale });
+}
+// Along west & east boulevards
+for (let z = -22; z <= 12; z += 6.2) {
+  addTreeSpot(-30.5, z, rand(0.95, 1.25));
+  addTreeSpot(30.5, z, rand(0.95, 1.25));
+}
+// Along back boulevard & central avenue behind tower!
+for (let x = -28; x <= 28; x += 6.8) {
+  if (Math.abs(x) < 5.5) continue;
+  addTreeSpot(x, -27.4, rand(0.95, 1.2));
+}
+for (let z = -34; z <= -44; z -= 5.2) {
+  addTreeSpot(-3.6, z, 0.92);
+  addTreeSpot(3.6, z, 0.92);
+}
+// Extra right-side yard life props (sawhorse, timber pile, workbench, iron plates)
+propBoxes.push({ pos: [17.8, 0.6, 1.6], scale: [2.6, 0.24, 0.95], rot: [0, 0.28, 0], col: 0x9b7447, mat: 'wood' });
+propBoxes.push({ pos: [17.0, 0.35, 1.9], scale: [0.22, 0.72, 0.85], rot: [0, 0.28, 0], col: 0x705030, mat: 'wood' });
+propBoxes.push({ pos: [18.6, 0.35, 1.3], scale: [0.22, 0.72, 0.85], rot: [0, 0.28, 0], col: 0x705030, mat: 'wood' });
+propBoxes.push({ pos: [18.2, 0.92, -0.4], scale: [2.2, 0.32, 3.2], rot: [0, -0.2, 0], col: 0xa67e4f, mat: 'wood' });
+propBoxes.push({ pos: [20.4, 0.26, -1.8], scale: [2.0, 0.52, 2.0], rot: [0, 0.15, 0], col: 0x4b2a21, mat: 'iron' });
+
+// Outer east & west corner garden planters/trees so no flat stone corner looks bare!
+for (const [tx, tz] of [[50.5, 4.0], [50.5, -5.0], [50.5, -16.0], [-50.5, 4.0], [-50.5, -16.0]]) {
+  addTreeSpot(tx, tz, 0.92);
+}
+// Along front bank Trocadero promenade (framing views of the tower without blocking!)
+for (const tx of [-33, -25, -17, -10.5, 10.5, 17, 25, 33, -44, 44]) {
+  const sc = seineCenterZ(tx), hw = seineHalfW(tx);
+  const tz = sc + hw + 5.8;
+  addTreeSpot(tx, tz, rand(0.9, 1.22));
+}
+// Build tree trunks & crisp handcrafted multi-voxel chestnut crowns (dark core -> sunlit crown!)
+for (const t of treeSpots) {
+  const th = 2.5 * t.scale;
+  propBoxes.push({ pos: [t.x, th * 0.5, t.z], scale: [0.54 * t.scale, th, 0.54 * t.scale], col: 0x563c26, mat: 'wood' });
+  const cY = th + 1.0 * t.scale;
+  const subClusters = [
+    [0, 0.35, 0, 1.45, -0.02],
+    [-0.9, -0.15, 0.35, 1.15, -0.01],
+    [0.88, -0.1, -0.35, 1.2, 0.02],
+    [0.15, -0.05, 0.92, 1.12, 0.0],
+    [-0.3, -0.12, -0.85, 1.1, -0.02],
+    [-0.55, 0.72, 0.45, 1.08, 0.05],
+    [0.52, 0.78, -0.3, 1.12, 0.06],
+    [0.08, 1.32, 0.08, 0.98, 0.08],
+    [-0.7, 0.45, -0.62, 0.95, 0.01],
+  ];
+  const baseHue = rng() < 0.30 ? 0x9b8c3b : pick(foliagePal);
+  for (const [ox, oy, oz, sz, lShift] of subClusters) {
+    _cTmp.setHex(baseHue);
+    _cTmp.offsetHSL(rand(-0.012, 0.012), rand(-0.02, 0.02), lShift + rand(-0.018, 0.018));
+    propBoxes.push({
+      pos: [t.x + ox * t.scale, cY + oy * t.scale, t.z + oz * t.scale],
+      scale: [sz * t.scale, sz * 0.92 * t.scale, sz * t.scale],
+      rot: [rand(-0.08, 0.08), rand(0, 1.6), rand(-0.08, 0.08)],
+      col: _cTmp.getHex(),
+      mat: 'matte',
+    });
+  }
+}
+// Front promenade low ornamental box hedges between trees!
+for (const hx of [-29, -21, -13.8, 13.8, 21, 29]) {
+  const sc = seineCenterZ(hx), hw = seineHalfW(hx);
+  const hz = sc + hw + 6.4;
+  if (isInsideIsland(hx, hz)) {
+    propBoxes.push({ pos: [hx, 0.46, hz], scale: [3.2, 0.68, 0.95], col: 0x456330, mat: 'matte' });
+  }
+}
+
+// Parisian gas lamps along quays, front promenade, and boulevards
+for (let x = -34; x <= 34; x += 11) {
+  if (Math.abs(x) < 5) continue;
+  const sc = seineCenterZ(x), hw = seineHalfW(x);
+  lampSpots.push([x, 0.15, sc + hw + 1.8]);
+  if (Math.abs(x) > 10) lampSpots.push([x, 0.15, sc - hw - 1.8]);
+}
+for (const [lx, ly, lz] of lampSpots) {
+  propBoxes.push({ pos: [lx, ly + 1.3, lz], scale: [0.22, 2.6, 0.22], col: 0x2a3136, mat: 'iron' });
+  propBoxes.push({ pos: [lx, ly + 2.75, lz], scale: [0.46, 0.52, 0.46], col: 0xffd27a, mat: 'emissive' });
+  propBoxes.push({ pos: [lx, ly + 3.08, lz], scale: [0.58, 0.14, 0.58], col: 0x2a3136, mat: 'iron' });
+}
+for (const [qx, qy, qz] of quayBollards) {
+  propBoxes.push({ pos: [qx, qy + 0.12, qz], scale: [0.42, 0.55, 0.42], col: 0x303338, mat: 'iron' });
+}
+
+// Quay unloading wooden derrick crane + moored cargo barge on north bank (clear of boat lane!)
+const quayCraneJib = new THREE.Group();
+{
+  const cx = -14.8, cz = seineCenterZ(cx) - seineHalfW(cx) - 0.8;
+  propBoxes.push({ pos: [cx, 1.9, cz], scale: [0.58, 3.8, 0.58], col: 0x7b5633, mat: 'wood' });
+  propBoxes.push({ pos: [cx - 1.6, 0.9, cz - 1.5], scale: [0.35, 3.6, 0.35], rot: [0.6, 0.45, -0.55], col: 0x6b4b2b, mat: 'wood' });
+  quayCraneJib.position.set(cx, 3.55, cz);
+  const jMat = new THREE.MeshStandardMaterial({ color: 0x805a35, roughness: 0.82 });
+  const jib = new THREE.Mesh(beamGeo, jMat);
+  jib.scale.set(0.32, 6.2, 0.32);
+  jib.position.set(0, 1.5, 2.3);
+  jib.rotation.x = 0.98;
+  quayCraneJib.add(jib);
+  // Hanging chain & iron beam over moored barge!
+  const chMat = new THREE.MeshStandardMaterial({ color: 0x323437, roughness: 0.55, metalness: 0.78 });
+  const ch = new THREE.Mesh(beamGeo, chMat);
+  ch.scale.set(0.08, 3.2, 0.08);
+  ch.position.set(0, 1.4, 4.7);
+  quayCraneJib.add(ch);
+  const gMat = new THREE.MeshStandardMaterial({ color: 0x5d3225, roughness: 0.52, metalness: 0.65 });
+  const g = new THREE.Mesh(beamGeo, gMat);
+  g.scale.set(0.35, 3.4, 0.35);
+  g.rotation.z = Math.PI / 2;
+  g.position.set(0, -0.2, 4.7);
+  quayCraneJib.add(g);
+  scene.add(quayCraneJib);
+
+  // Moored timber barge hugging north bank right below unloading crane
+  const bx = -16.8, bz = seineCenterZ(bx) - seineHalfW(bx) + 2.1;
+  const by = WATER_Y + 0.25;
+  propBoxes.push({ pos: [bx, by, bz], scale: [9.2, 0.85, 2.9], rot: [0, -Math.atan(seineSlope(bx)), 0], col: 0x5a3e28, mat: 'wood' });
+  propBoxes.push({ pos: [bx, by + 0.65, bz], scale: [6.0, 0.42, 0.52], rot: [0, -Math.atan(seineSlope(bx)), 0], col: 0x5e3226, mat: 'iron' });
+  propBoxes.push({ pos: [bx, by + 0.65, bz + 0.6], scale: [6.0, 0.42, 0.52], rot: [0, -Math.atan(seineSlope(bx)), 0], col: 0x4f2a20, mat: 'iron' });
+  propBoxes.push({ pos: [bx - 3.3, by + 0.9, bz], scale: [1.6, 1.2, 2.1], rot: [0, -Math.atan(seineSlope(bx)), 0], col: 0xd8cbb2, mat: 'matte' });
+}
+
+// =============================================================================
+// STEP 4: COMPILE STATIC AO VOXEL MESHES (3 draw calls: matte, zinc, glass!)
+// =============================================================================
+const FACES = [
+  { dir: [1, 0, 0], tan: [0, 0, -1], bit: [0, 1, 0], corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], shade: 0.96 },
+  { dir: [-1, 0, 0], tan: [0, 0, 1], bit: [0, 1, 0], corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], shade: 0.88 },
+  { dir: [0, 1, 0], tan: [1, 0, 0], bit: [0, 0, -1], corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], shade: 1.00 },
+  { dir: [0, -1, 0], tan: [1, 0, 0], bit: [0, 0, 1], corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], shade: 0.72 },
+  { dir: [0, 0, 1], tan: [1, 0, 0], bit: [0, 1, 0], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], shade: 0.94 },
+  { dir: [0, 0, -1], tan: [-1, 0, 0], bit: [0, 1, 0], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], shade: 0.90 },
+];
+const FACE_UVS = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const AO_CURVE = [0.40, 0.64, 0.83, 1.0];
+
+function buildVoxelMeshBuffers() {
+  const buckets = {
+    1: { pos: [], nor: [], col: [], uv: [], tan: [], bit: [], bev: [], idx: [] },
+    2: { pos: [], nor: [], col: [], uv: [], tan: [], bit: [], bev: [], idx: [] },
+    3: { pos: [], nor: [], col: [], uv: [], tan: [], bit: [], bev: [], idx: [] },
+  };
+  const tmpColor = new THREE.Color();
+
+  for (let y = GY_MIN; y <= GY_MAX; y++) {
+    for (let z = GZ_MIN; z <= GZ_MAX; z++) {
+      for (let x = GX_MIN; x <= GX_MAX; x++) {
+        const v = getVox(x, y, z);
+        if (!v) continue;
+        const hex = v & 0xffffff;
+        const matId = (v >>> 24) & 0xf;
+        const bev = ((v >>> 28) & 0xf) / 10.0;
+        const b = buckets[matId] || buckets[1];
+        tmpColor.setHex(hex);
+
+        for (let f = 0; f < 6; f++) {
+          const face = FACES[f];
+          const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
+          if (getVox(nx, ny, nz) !== 0) continue;
+
+          const baseIdx = b.pos.length / 3;
+          const aos = [3, 3, 3, 3];
+          for (let c = 0; c < 4; c++) {
+            const cr = face.corners[c];
+            const su = FACE_UVS[c][0] === 0 ? -1 : 1;
+            const sv = FACE_UVS[c][1] === 0 ? -1 : 1;
+            // Sample 3 neighbors in the outer plane along face tangent/bitangent
+            const s1 = getVox(nx + face.tan[0] * su, ny + face.tan[1] * su, nz + face.tan[2] * su) !== 0 ? 1 : 0;
+            const s2 = getVox(nx + face.bit[0] * sv, ny + face.bit[1] * sv, nz + face.bit[2] * sv) !== 0 ? 1 : 0;
+            const cn = getVox(
+              nx + face.tan[0] * su + face.bit[0] * sv,
+              ny + face.tan[1] * su + face.bit[1] * sv,
+              nz + face.tan[2] * su + face.bit[2] * sv
+            ) !== 0 ? 1 : 0;
+            const aoIdx = (s1 && s2) ? 0 : (3 - (s1 + s2 + cn));
+            aos[c] = aoIdx;
+            const mult = AO_CURVE[aoIdx] * face.shade;
+
+            b.pos.push(x + cr[0] - 0.5, y + cr[1] - 0.5, z + cr[2] - 0.5);
+            b.nor.push(face.dir[0], face.dir[1], face.dir[2]);
+            b.col.push(tmpColor.r * mult, tmpColor.g * mult, tmpColor.b * mult);
+            b.uv.push(FACE_UVS[c][0], FACE_UVS[c][1]);
+            b.tan.push(face.tan[0], face.tan[1], face.tan[2]);
+            b.bit.push(face.bit[0], face.bit[1], face.bit[2]);
+            b.bev.push(bev);
+          }
+
+          // Flip quad diagonal to eliminate anisotropic AO triangle artifacts
+          if (aos[0] + aos[2] > aos[1] + aos[3]) {
+            b.idx.push(baseIdx, baseIdx + 1, baseIdx + 2, baseIdx, baseIdx + 2, baseIdx + 3);
+          } else {
+            b.idx.push(baseIdx + 1, baseIdx + 2, baseIdx + 3, baseIdx + 1, baseIdx + 3, baseIdx);
+          }
+        }
+      }
+    }
+  }
+
+  const mats = {
+    1: makeVoxelMaterial({ roughness: 0.90, metalness: 0.04 }, 0.095, 0.145, 0.52), // stone, dirt, cream stucco
+    2: makeVoxelMaterial({ roughness: 0.44, metalness: 0.58 }, 0.08, 0.14, 0.48),   // Haussmann grey zinc roofs
+    3: makeVoxelMaterial({ roughness: 0.18, metalness: 0.65 }, 0.04, 0.10, 0.30),   // Parisian window glass
+  };
+
+  for (const id of [1, 2, 3]) {
+    const b = buckets[id];
+    if (b.idx.length === 0) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+    geo.setAttribute('aFaceUv', new THREE.Float32BufferAttribute(b.uv, 2));
+    geo.setAttribute('aFaceTan', new THREE.Float32BufferAttribute(b.tan, 3));
+    geo.setAttribute('aFaceBit', new THREE.Float32BufferAttribute(b.bit, 3));
+    geo.setAttribute('aBevel', new THREE.Float32BufferAttribute(b.bev, 1));
+    geo.setIndex(b.idx);
+    const mesh = new THREE.Mesh(geo, mats[id]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+}
+buildVoxelMeshBuffers();
+
+// Compile rounded prop boxes & bridge stone instances cleanly into 4 InstancedMeshes!
+{
+  const dummy = new THREE.Object3D();
+  const c = new THREE.Color();
+  const byMat = { matte: [], iron: [], wood: [], emissive: [] };
+  for (const p of bridgeStoneInstances) {
+    byMat.matte.push(p);
+  }
+  for (const p of propBoxes) {
+    (byMat[p.mat || 'matte'] || byMat.matte).push(p);
+  }
+  const matConfigs = {
+    matte: new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.04 }),
+    wood: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0.05 }),
+    iron: new THREE.MeshStandardMaterial({ roughness: 0.44, metalness: 0.68 }),
+    emissive: new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffa64a,
+      emissiveIntensity: 1.55,
+      roughness: 0.2,
+      toneMapped: false,
+    }),
+  };
+  for (const [k, list] of Object.entries(byMat)) {
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(roundedCubeGeo, matConfigs[k], list.length);
+    im.castShadow = k !== 'emissive';
+    im.receiveShadow = k !== 'emissive';
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      dummy.position.set(it.pos[0], it.pos[1], it.pos[2]);
+      dummy.scale.set(it.scale[0], it.scale[1], it.scale[2]);
+      if (it.rot) dummy.rotation.set(it.rot[0], it.rot[1], it.rot[2]);
+      else dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+      if (k !== 'emissive') {
+        c.setHex(it.col);
+        im.setColorAt(i, c);
+      } else {
+        c.setHex(it.col).multiplyScalar(1.4);
+        im.setColorAt(i, c);
+      }
+    }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    scene.add(im);
+  }
+}
+
+// =============================================================================
+// STEP 5: THE HERO — EIFFEL TOWER (MID-1888) — SEE-THROUGH IRON LATTICE!
+// =============================================================================
+const ironBeamList = [];
+const woodBeamList = [];
+const towerBlockList = []; // stone pedestals & solid deck accents
+
+const _vA = new THREE.Vector3();
+const _vB = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+const _quat = new THREE.Quaternion();
+const _mid = new THREE.Vector3();
+
+function pushBeam(list, p0, p1, thickX, col, thickZ = thickX) {
+  _vA.set(p0[0], p0[1], p0[2]);
+  _vB.set(p1[0], p1[1], p1[2]);
+  _dir.subVectors(_vB, _vA);
+  const len = _dir.length();
+  if (len < 0.01) return;
+  _mid.addVectors(_vA, _vB).multiplyScalar(0.5);
+  _dir.divideScalar(len);
+  _quat.setFromUnitVectors(_up, _dir);
+  list.push({
+    pos: [_mid.x, _mid.y, _mid.z],
+    quat: [_quat.x, _quat.y, _quat.z, _quat.w],
+    scale: [thickX, len, thickZ],
+    col,
+  });
+}
+
+function addXBrace(pA0, pA1, pB0, pB1, thick, nOff, colFn) {
+  // Slight offset along outward normal so overlapping diagonal bars NEVER z-fight!
+  const o0 = [nOff[0] * 0.035, nOff[1] * 0.035, nOff[2] * 0.035];
+  const o1 = [-o0[0], -o0[1], -o0[2]];
+  pushBeam(ironBeamList,
+    [pA0[0] + o0[0], pA0[1] + o0[1], pA0[2] + o0[2]],
+    [pB1[0] + o0[0], pB1[1] + o0[1], pB1[2] + o0[2]],
+    thick, colFn()
+  );
+  pushBeam(ironBeamList,
+    [pB0[0] + o1[0], pB0[1] + o1[1], pB0[2] + o1[2]],
+    [pA1[0] + o1[0], pA1[1] + o1[1], pA1[2] + o1[2]],
+    thick, colFn()
+  );
+  // Tiny riveted center gusset plate
+  const mx = (pA0[0] + pA1[0] + pB0[0] + pB1[0]) * 0.25;
+  const my = (pA0[1] + pA1[1] + pB0[1] + pB1[1]) * 0.25;
+  const mz = (pA0[2] + pA1[2] + pB0[2] + pB1[2]) * 0.25;
+  towerBlockList.push({ pos: [mx, my, mz], scale: [thick * 1.9, thick * 1.9, thick * 1.9], col: 0x3b1d16, mat: 'iron' });
+}
+
+// Curated reddish-brown Venetian-iron palette (authentic 1888 Eiffel Tower!)
+const ironChordPal = [0x4c261d, 0x572c22, 0x422018, 0x603226];
+const ironBracePal = [0x683729, 0x5b2f23, 0x723d2e, 0x4f271e];
+const woodScaffPal = [0xa97d4d, 0x9b7042, 0xb58958, 0x8e653a];
+const pChord = () => pick(ironChordPal);
+const pBrace = () => pick(ironBracePal);
+const pWood = () => pick(woodScaffPal);
+
+// Smooth Eiffel curve: leg center radial offset & leg box half-width by height y
+function legParams(y) {
+  // Exponential concave inward curve matching iconic Eiffel silhouette
+  if (y <= 20.5) {
+    const t = clamp((y - 3.0) / 17.5, 0, 1);
+    return {
+      r: lerp(11.6, 7.15, Math.pow(t, 0.80)),
+      hw: lerp(2.1, 1.48, t),
+    };
+  }
+  if (y <= 40.0) {
+    const t = clamp((y - 22.8) / 17.2, 0, 1);
+    return {
+      r: lerp(6.75, 4.15, Math.pow(t, 0.86)),
+      hw: lerp(1.36, 1.00, t),
+    };
+  }
+  const t = clamp((y - 42.0) / 24.5, 0, 1);
+  return {
+    r: lerp(3.85, 1.48, Math.pow(t, 0.78)),
+    hw: lerp(0.95, 0.52, t),
+  };
+}
+
+function legCorners(sx, sz, y) {
+  const { r, hw } = legParams(y);
+  const cx = TOWER_X + sx * r;
+  const cz = TOWER_Z + sz * r;
+  return [
+    [cx - hw, y, cz - hw], // 0: NW
+    [cx + hw, y, cz - hw], // 1: NE
+    [cx + hw, y, cz + hw], // 2: SE
+    [cx - hw, y, cz + hw], // 3: SW
+  ];
+}
+
+// 4 Masonry Pier Pedestals (y = 0..3.4)
+const LEG_SIGNS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+for (const [sx, sz] of LEG_SIGNS) {
+  const { r } = legParams(3.0);
+  const px = TOWER_X + sx * r;
+  const pz = TOWER_Z + sz * r;
+  // Stepped cream limestone masonry plinths
+  towerBlockList.push({ pos: [px, 0.9, pz], scale: [6.4, 1.8, 6.4], col: 0xd0c1a6, mat: 'stone' });
+  towerBlockList.push({ pos: [px, 2.25, pz], scale: [5.7, 1.2, 5.7], col: 0xdccdb3, mat: 'stone' });
+  towerBlockList.push({ pos: [px, 3.05, pz], scale: [5.0, 0.55, 5.0], col: 0xbda98c, mat: 'stone' });
+  // Iron hydraulic anchor shoes at corners
+  for (const [cx, cz] of [[-1.9, -1.9], [1.9, -1.9], [1.9, 1.9], [-1.9, 1.9]]) {
+    towerBlockList.push({ pos: [px + cx, 3.42, pz + cz], scale: [0.85, 0.45, 0.85], col: 0x3a2019, mat: 'iron' });
+  }
+  // Wooden worker platform flanking each pier
+  towerBlockList.push({ pos: [px - sx * 2.2, 0.45, pz + sz * 3.4], scale: [4.2, 0.25, 1.8], col: 0x9b7448, mat: 'wood' });
+}
+
+// Helper to build a lattice leg bay between y0 and y1
+function buildLegTier(yStart, yEnd, bays, chordThick, girtThick, braceThick, missChanceFn = null) {
+  for (let b = 0; b < bays; b++) {
+    const ya = lerp(yStart, yEnd, b / bays);
+    const yb = lerp(yStart, yEnd, (b + 1) / bays);
+    for (let li = 0; li < 4; li++) {
+      const [sx, sz] = LEG_SIGNS[li];
+      const ca = legCorners(sx, sz, ya);
+      const cb = legCorners(sx, sz, yb);
+      // 4 main corner chords
+      for (let k = 0; k < 4; k++) {
+        if (missChanceFn && missChanceFn(li, b, 'chord', k)) continue;
+        pushBeam(ironBeamList, ca[k], cb[k], chordThick, pChord());
+      }
+      // 4 horizontal collar girts at top of bay
+      for (let k = 0; k < 4; k++) {
+        const kn = (k + 1) % 4;
+        if (missChanceFn && missChanceFn(li, b, 'girt', k)) continue;
+        pushBeam(ironBeamList, cb[k], cb[kn], girtThick, pChord());
+      }
+      // 4 open X-braced faces
+      const normals = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
+      for (let k = 0; k < 4; k++) {
+        const kn = (k + 1) % 4;
+        if (missChanceFn && missChanceFn(li, b, 'brace', k)) continue;
+        addXBrace(ca[k], ca[kn], cb[k], cb[kn], braceThick, normals[k], pBrace);
+      }
+      // Light inner cross-tie diagonal at alternate bays for real 3D truss depth
+      if (b % 2 === 0 && !missChanceFn) {
+        pushBeam(ironBeamList, cb[0], cb[2], braceThick * 0.85, pBrace());
+        pushBeam(ironBeamList, cb[1], cb[3], braceThick * 0.85, pBrace());
+      }
+    }
+  }
+}
+
+// TIER 1: Four curved legs (y = 3.0 -> 20.2), 6 crisp airy bays!
+buildLegTier(3.0, 20.2, 6, 0.42, 0.28, 0.19);
+
+// Iconic Lower Decorative Spandrel Arches spanning between adjacent legs!
+for (const side of [
+  { axis: 'x', fixed: 1 },  // South (front facing camera!)
+  { axis: 'x', fixed: -1 }, // North
+  { axis: 'z', fixed: 1 },  // East
+  { axis: 'z', fixed: -1 }, // West
+]) {
+  const segs = 16;
+  const rBase = 9.45;
+  const archSpan = 9.1;
+  const ySpring = 6.2;
+  const archH = 12.2;
+  let prevIn = null, prevOut = null;
+  for (let i = 0; i <= segs; i++) {
+    const ang = lerp(0.06, Math.PI - 0.06, i / segs);
+    const u = Math.cos(ang);
+    const v = Math.sin(ang);
+    const rIn = archSpan * u;
+    const yIn = ySpring + archH * v;
+    const rOut = (archSpan + 1.05) * u;
+    const yOut = ySpring + (archH + 0.95) * v;
+    const yCur = legParams(clamp(yIn, 3.0, 20.0)).r;
+    const fCoord = side.fixed * (yCur + 0.35);
+
+    const pIn = side.axis === 'x' ? [TOWER_X + rIn, yIn, TOWER_Z + fCoord] : [TOWER_X + fCoord, yIn, TOWER_Z + rIn];
+    const pOut = side.axis === 'x' ? [TOWER_X + rOut, yOut, TOWER_Z + fCoord] : [TOWER_X + fCoord, yOut, TOWER_Z + rOut];
+
+    // Radial lattice rung linking inner & outer arch ring
+    pushBeam(ironBeamList, pIn, pOut, 0.18, pBrace());
+    if (prevIn) {
+      pushBeam(ironBeamList, prevIn, pIn, 0.26, pChord());
+      pushBeam(ironBeamList, prevOut, pOut, 0.26, pChord());
+      // Crisp arch lattice diagonal lacing!
+      if (i % 2 === 0) pushBeam(ironBeamList, prevIn, pOut, 0.13, pBrace());
+      else pushBeam(ironBeamList, prevOut, pIn, 0.13, pBrace());
+    }
+    // Delicate spandrel vertical hanger struts up to the 1st platform beam!
+    if (i > 1 && i < segs - 1 && i % 2 === 0 && yOut < 19.3) {
+      const topY = 19.8;
+      const pTop = side.axis === 'x' ? [pOut[0], topY, TOWER_Z + side.fixed * 7.6] : [TOWER_X + side.fixed * 7.6, topY, pOut[2]];
+      pushBeam(ironBeamList, pOut, pTop, 0.14, pBrace());
+    }
+    prevIn = pIn;
+    prevOut = pOut;
+  }
+}
+
+// WOODEN SCAFFOLDING TOWERS under the inclined bellies of all 4 legs! (Iconic 1888 look!)
+for (const [sx, sz] of LEG_SIGNS) {
+  const tx0 = TOWER_X + sx * 6.5;
+  const tz0 = TOWER_Z + sz * 6.5;
+  const levels = [0, 4.4, 8.8, 13.0, 17.0];
+  const scHW = [2.2, 2.0, 1.85, 1.65, 1.45];
+  for (let lv = 0; lv < levels.length - 1; lv++) {
+    const ya = levels[lv], yb = levels[lv + 1];
+    // Shift slightly inward as it climbs to cradle the inner face of the curving leg!
+    const ax = TOWER_X + sx * lerp(7.9, 6.2, lv / 4);
+    const az = TOWER_Z + sz * lerp(7.9, 6.2, lv / 4);
+    const bx = TOWER_X + sx * lerp(7.9, 6.2, (lv + 1) / 4);
+    const bz = TOWER_Z + sz * lerp(7.9, 6.2, (lv + 1) / 4);
+    const ha = scHW[lv], hb = scHW[lv + 1];
+    const ca = [[ax - ha, ya, az - ha], [ax + ha, ya, az - ha], [ax + ha, ya, az + ha], [ax - ha, ya, az + ha]];
+    const cb = [[bx - hb, yb, bz - hb], [bx + hb, yb, bz - hb], [bx + hb, yb, bz + hb], [bx - hb, yb, bz + hb]];
+    for (let k = 0; k < 4; k++) {
+      const kn = (k + 1) % 4;
+      pushBeam(woodBeamList, ca[k], cb[k], 0.30, pWood());
+      pushBeam(woodBeamList, cb[k], cb[kn], 0.24, pWood());
+      // Diagonal timber cross-braces
+      pushBeam(woodBeamList, ca[k], cb[kn], 0.16, pWood());
+      pushBeam(woodBeamList, ca[kn], cb[k], 0.16, pWood());
+    }
+    // Plank work deck every level
+    towerBlockList.push({ pos: [bx, yb + 0.1, bz], scale: [hb * 2.15, 0.22, hb * 2.15], col: 0x9f7547, mat: 'wood' });
+  }
+}
+
+// FIRST PLATFORM (y = 19.8 .. 22.8) — FINISHED!
+{
+  const outer = 10.1;
+  const inner = 4.9;
+  const yFloor = 21.3;
+  // Cantilevered deep edge plate-girders + decorative lattice arcade skirt!
+  for (const s of [-1, 1]) {
+    // Upper & lower horizontal frieze chords
+    pushBeam(ironBeamList, [TOWER_X - outer, 21.05, TOWER_Z + s * outer], [TOWER_X + outer, 21.05, TOWER_Z + s * outer], 0.42, pChord());
+    pushBeam(ironBeamList, [TOWER_X - outer, 19.95, TOWER_Z + s * outer], [TOWER_X + outer, 19.95, TOWER_Z + s * outer], 0.36, pChord());
+    pushBeam(ironBeamList, [TOWER_X + s * outer, 21.05, TOWER_Z - outer], [TOWER_X + s * outer, 21.05, TOWER_Z + outer], 0.42, pChord());
+    pushBeam(ironBeamList, [TOWER_X + s * outer, 19.95, TOWER_Z - outer], [TOWER_X + s * outer, 19.95, TOWER_Z + outer], 0.36, pChord());
+    // Decorative open X-bracing frieze bays along the 1st platform rim
+    const bays = 12;
+    for (let i = 0; i < bays; i++) {
+      const a = lerp(-outer, outer, i / bays), b = lerp(-outer, outer, (i + 1) / bays);
+      addXBrace([TOWER_X + a, 19.95, TOWER_Z + s * outer], [TOWER_X + b, 19.95, TOWER_Z + s * outer],
+                [TOWER_X + a, 21.05, TOWER_Z + s * outer], [TOWER_X + b, 21.05, TOWER_Z + s * outer], 0.14, [0, 0, s], pBrace);
+      addXBrace([TOWER_X + s * outer, 19.95, TOWER_Z + a], [TOWER_X + s * outer, 19.95, TOWER_Z + b],
+                [TOWER_X + s * outer, 21.05, TOWER_Z + a], [TOWER_X + s * outer, 21.05, TOWER_Z + b], 0.14, [s, 0, 0], pBrace);
+    }
+    // Wrought-iron railings along finished perimeter!
+    pushBeam(ironBeamList, [TOWER_X - outer, 22.45, TOWER_Z + s * outer], [TOWER_X + outer, 22.45, TOWER_Z + s * outer], 0.20, pChord());
+    pushBeam(ironBeamList, [TOWER_X + s * outer, 22.45, TOWER_Z - outer], [TOWER_X + s * outer, 22.45, TOWER_Z + outer], 0.20, pChord());
+    for (let i = -outer; i <= outer + 0.01; i += 2.0) {
+      pushBeam(ironBeamList, [TOWER_X + i, 21.3, TOWER_Z + s * outer], [TOWER_X + i, 22.5, TOWER_Z + s * outer], 0.14, pChord());
+      pushBeam(ironBeamList, [TOWER_X + s * outer, 21.3, TOWER_Z + i], [TOWER_X + s * outer, 22.5, TOWER_Z + i], 0.14, pChord());
+    }
+  }
+  // Hollow-centered finished promenade deck (4 strips forming a square donut around the open atrium!)
+  const band = outer - inner;
+  const midOff = inner + band * 0.5;
+  towerBlockList.push({ pos: [TOWER_X, yFloor, TOWER_Z + midOff], scale: [outer * 2, 0.45, band], col: 0x5c3024, mat: 'iron' });
+  towerBlockList.push({ pos: [TOWER_X, yFloor, TOWER_Z - midOff], scale: [outer * 2, 0.45, band], col: 0x5c3024, mat: 'iron' });
+  towerBlockList.push({ pos: [TOWER_X + midOff, yFloor, TOWER_Z], scale: [band, 0.45, inner * 2], col: 0x5c3024, mat: 'iron' });
+  towerBlockList.push({ pos: [TOWER_X - midOff, yFloor, TOWER_Z], scale: [band, 0.45, inner * 2], col: 0x5c3024, mat: 'iron' });
+  // Warm timber decking boards overlay around walkway
+  towerBlockList.push({ pos: [TOWER_X, yFloor + 0.26, TOWER_Z + outer - 1.5], scale: [outer * 1.9, 0.12, 2.5], col: 0x9b7247, mat: 'wood' });
+  towerBlockList.push({ pos: [TOWER_X, yFloor + 0.26, TOWER_Z - outer + 1.5], scale: [outer * 1.9, 0.12, 2.5], col: 0x9b7247, mat: 'wood' });
+  towerBlockList.push({ pos: [TOWER_X + outer - 1.5, yFloor + 0.26, TOWER_Z], scale: [2.5, 0.12, outer * 1.4], col: 0x9b7247, mat: 'wood' });
+  towerBlockList.push({ pos: [TOWER_X - outer + 1.5, yFloor + 0.26, TOWER_Z], scale: [2.5, 0.12, outer * 1.4], col: 0x9b7247, mat: 'wood' });
+  // Inner atrium railing
+  for (const s of [-1, 1]) {
+    pushBeam(ironBeamList, [TOWER_X - inner, 22.3, TOWER_Z + s * inner], [TOWER_X + inner, 22.3, TOWER_Z + s * inner], 0.16, pChord());
+    pushBeam(ironBeamList, [TOWER_X + s * inner, 22.3, TOWER_Z - inner], [TOWER_X + s * inner, 22.3, TOWER_Z + inner], 0.16, pChord());
+  }
+  // Tiny timber work shack on the NE corner of the finished 1st platform + warm hanging lanterns
+  towerBlockList.push({ pos: [TOWER_X + 7.2, 22.6, TOWER_Z - 7.0], scale: [2.8, 2.0, 2.2], col: 0x8f6941, mat: 'wood' });
+  towerBlockList.push({ pos: [TOWER_X + 7.2, 23.75, TOWER_Z - 7.0], scale: [3.1, 0.28, 2.6], col: 0x4b4440, mat: 'iron' });
+  // Warm construction lanterns at platform corners (moderate glow so rivet sparks shine brightest!)
+  for (const [sx, sz] of LEG_SIGNS) {
+    towerBlockList.push({ pos: [TOWER_X + sx * 9.8, 22.9, TOWER_Z + sz * 9.8], scale: [0.46, 0.54, 0.46], col: 0xffc66e, mat: 'emissive' });
+  }
+  // Tiny timber flagpole on SE corner for a fluttering 1888 French Tricolore banner!
+  towerBlockList.push({ pos: [TOWER_X + 9.4, 24.4, TOWER_Z + 9.4], scale: [0.16, 4.4, 0.16], col: 0x6c4c2f, mat: 'wood' });
+}
+
+// TIER 2: Middle Curved Legs (y = 21.6 -> 40.2), 6 slender open lattice bays!
+buildLegTier(21.6, 40.2, 6, 0.34, 0.23, 0.16);
+
+// Delicate Mid-Level Decorative Arches beneath the 2nd platform!
+for (const side of [{ axis: 'x', fixed: 1 }, { axis: 'x', fixed: -1 }, { axis: 'z', fixed: 1 }, { axis: 'z', fixed: -1 }]) {
+  const segs = 12;
+  const span = 5.1;
+  let prev = null;
+  for (let i = 0; i <= segs; i++) {
+    const ang = lerp(0.1, Math.PI - 0.1, i / segs);
+    const u = Math.cos(ang) * span;
+    const y = 31.0 + 7.8 * Math.sin(ang);
+    const fc = side.fixed * (legParams(clamp(y, 23, 39.5)).r + 0.18);
+    const p = side.axis === 'x' ? [TOWER_X + u, y, TOWER_Z + fc] : [TOWER_X + fc, y, TOWER_Z + u];
+    if (prev) pushBeam(ironBeamList, prev, p, 0.21, pBrace());
+    prev = p;
+  }
+}
+
+// SECOND LEVEL (y = 39.6 .. 42.2) — HALF BUILT! (South/West finished, North/East bare open trusses!)
+{
+  const outer = 6.5;
+  const inner = 2.8;
+  const yB = 39.8, yT = 41.3;
+  // Full steel perimeter frame & cross grid trusses (the skeletal bones exist everywhere!)
+  for (const s of [-1, 1]) {
+    pushBeam(ironBeamList, [TOWER_X - outer, yB, TOWER_Z + s * outer], [TOWER_X + outer, yB, TOWER_Z + s * outer], 0.30, pChord());
+    pushBeam(ironBeamList, [TOWER_X - outer, yT, TOWER_Z + s * outer], [TOWER_X + outer, yT, TOWER_Z + s * outer], 0.30, pChord());
+    pushBeam(ironBeamList, [TOWER_X + s * outer, yB, TOWER_Z - outer], [TOWER_X + s * outer, yB, TOWER_Z + outer], 0.30, pChord());
+    pushBeam(ironBeamList, [TOWER_X + s * outer, yT, TOWER_Z - outer], [TOWER_X + s * outer, yT, TOWER_Z + outer], 0.30, pChord());
+    // Expose only partial diagonal web bracing on the incomplete East/North sides!
+    const nb = 8;
+    for (let i = 0; i < nb; i++) {
+      const a = lerp(-outer, outer, i / nb), b = lerp(-outer, outer, (i + 1) / nb);
+      if (s === 1 || i < 5) {
+        addXBrace([TOWER_X + a, yB, TOWER_Z + s * outer], [TOWER_X + b, yB, TOWER_Z + s * outer],
+                  [TOWER_X + a, yT, TOWER_Z + s * outer], [TOWER_X + b, yT, TOWER_Z + s * outer], 0.13, [0, 0, s], pBrace);
+      }
+      if (s === -1 || i > 2) {
+        addXBrace([TOWER_X + s * outer, yB, TOWER_Z + a], [TOWER_X + s * outer, yB, TOWER_Z + b],
+                  [TOWER_X + s * outer, yT, TOWER_Z + a], [TOWER_X + s * outer, yT, TOWER_Z + b], 0.13, [s, 0, 0], pBrace);
+      }
+    }
+  }
+  // Open cross-floor I-beams underneath the half-built deck
+  for (let p = -outer + 1.4; p <= outer - 1.4; p += 2.0) {
+    pushBeam(ironBeamList, [TOWER_X + p, yT - 0.15, TOWER_Z - outer], [TOWER_X + p, yT - 0.15, TOWER_Z + outer], 0.18, pChord());
+    pushBeam(ironBeamList, [TOWER_X - outer, yT - 0.15, TOWER_Z + p], [TOWER_X + outer, yT - 0.15, TOWER_Z + p], 0.18, pChord());
+  }
+  // FINISHED South-West half deck planks + railings
+  towerBlockList.push({ pos: [TOWER_X - 1.8, yT + 0.12, TOWER_Z + 4.7], scale: [9.4, 0.36, 3.6], col: 0x5c3024, mat: 'iron' });
+  towerBlockList.push({ pos: [TOWER_X - 4.7, yT + 0.12, TOWER_Z - 0.8], scale: [3.6, 0.36, 10.6], col: 0x5c3024, mat: 'iron' });
+  // Temporary golden pine plank catwalks bridging into the unfinished East gap!
+  towerBlockList.push({ pos: [TOWER_X + 2.8, yT + 0.28, TOWER_Z + 4.1], scale: [6.5, 0.16, 1.3], col: 0xaa7f4e, mat: 'wood' });
+  towerBlockList.push({ pos: [TOWER_X + 4.8, yT + 0.28, TOWER_Z - 0.5], scale: [1.3, 0.16, 7.6], col: 0xaa7f4e, mat: 'wood' });
+  // Finished railing only along SW edges
+  pushBeam(ironBeamList, [TOWER_X - outer, yT + 1.05, TOWER_Z + outer], [TOWER_X + 2.8, yT + 1.05, TOWER_Z + outer], 0.17, pChord());
+  pushBeam(ironBeamList, [TOWER_X - outer, yT + 1.05, TOWER_Z - 2.0], [TOWER_X - outer, yT + 1.05, TOWER_Z + outer], 0.17, pChord());
+  // Small stacked beams waiting on finished 2nd deck
+  towerBlockList.push({ pos: [TOWER_X - 4.2, yT + 0.45, TOWER_Z + 4.8], scale: [3.2, 0.28, 0.32], col: 0x673728, mat: 'iron' });
+  towerBlockList.push({ pos: [TOWER_X - 4.2, yT + 0.72, TOWER_Z + 4.6], scale: [2.8, 0.28, 0.32], col: 0x52291f, mat: 'iron' });
+}
+
+// TIER 3: UPPER TOWER SKELETON (y = 41.3 -> 66.5) — ONLY A SKELETON!
+// Sub-tier 3a: dense open curving shaft up to y = 54.0
+buildLegTier(41.3, 54.0, 5, 0.28, 0.19, 0.13);
+// Slender cross-shaft tie beams tying all 4 legs together
+for (const ty of [45.0, 49.5, 54.0]) {
+  const { r } = legParams(ty);
+  for (const s of [-1, 1]) {
+    pushBeam(ironBeamList, [TOWER_X - r, ty, TOWER_Z + s * r], [TOWER_X + r, ty, TOWER_Z + s * r], 0.20, pChord());
+    pushBeam(ironBeamList, [TOWER_X + s * r, ty, TOWER_Z - r], [TOWER_X + s * r, ty, TOWER_Z + r], 0.20, pChord());
+  }
+  // Open center diagonal braces tying shaft
+  pushBeam(ironBeamList, [TOWER_X - r, ty - 3.6, TOWER_Z + r], [TOWER_X + r, ty, TOWER_Z + r], 0.12, pBrace());
+  pushBeam(ironBeamList, [TOWER_X + r, ty - 3.6, TOWER_Z + r], [TOWER_X - r, ty, TOWER_Z + r], 0.12, pBrace());
+  pushBeam(ironBeamList, [TOWER_X - r, ty - 3.6, TOWER_Z - r], [TOWER_X + r, ty, TOWER_Z - r], 0.12, pBrace());
+  pushBeam(ironBeamList, [TOWER_X + r, ty - 3.6, TOWER_Z - r], [TOWER_X - r, ty, TOWER_Z - r], 0.12, pBrace());
+}
+// Temporary wooden catwalk platform at y = 54.0!
+towerBlockList.push({ pos: [TOWER_X, 54.15, TOWER_Z], scale: [6.8, 0.24, 6.8], col: 0xa47a4b, mat: 'wood' });
+
+// Sub-tier 3b: partial open skeleton (y = 54.0 -> 62.2), missing half its diagonals asymmetrically!
+buildLegTier(54.0, 62.2, 4, 0.24, 0.17, 0.12, (li, b, kind, k) => {
+  if (kind === 'brace') return ((li + b + k) % 2 === 1) || (b === 3 && li !== 0);
+  if (kind === 'girt' && b === 3 && li >= 2) return true;
+  return false;
+});
+// Upper wooden working scaffold deck at y = 58.6
+towerBlockList.push({ pos: [TOWER_X - 0.5, 58.65, TOWER_Z + 0.4], scale: [5.4, 0.22, 4.8], col: 0xab804f, mat: 'wood' });
+
+// Sub-tier 3c: Jagged incomplete skeleton crown ribs (y = 62.2 -> 66.8)!
+const crownTops = [66.6, 63.4, 62.5, 64.9]; // NW tallest, SE lowest -> authentic mid-build silhouette!
+for (let li = 0; li < 4; li++) {
+  const [sx, sz] = LEG_SIGNS[li];
+  const ca = legCorners(sx, sz, 62.2);
+  const cb = legCorners(sx, sz, crownTops[li]);
+  for (let k = 0; k < 4; k++) {
+    // Even some individual chords slightly jagged/shorter!
+    const topScale = (k === 1 && li === 2) ? 0.65 : 1.0;
+    const pTop = [
+      lerp(ca[k][0], cb[k][0], topScale),
+      lerp(ca[k][1], cb[k][1], topScale),
+      lerp(ca[k][2], cb[k][2], topScale),
+    ];
+    pushBeam(ironBeamList, ca[k], pTop, 0.21, pChord());
+  }
+  if (li === 0 || li === 3) {
+    pushBeam(ironBeamList, cb[0], cb[1], 0.15, pBrace());
+    pushBeam(ironBeamList, ca[0], cb[2], 0.11, pBrace());
+  }
+}
+
+// Compile iron beams, wood beams, and tower blocks into crisp InstancedMeshes!
+{
+  const dummy = new THREE.Object3D();
+  const c = new THREE.Color();
+  const ironMat = new THREE.MeshStandardMaterial({ roughness: 0.46, metalness: 0.66 });
+  const woodMat = new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.04 });
+
+  const makeBeamIM = (list, mat) => {
+    const im = new THREE.InstancedMesh(beamGeo, mat, list.length);
+    im.castShadow = true;
+    im.receiveShadow = true;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      dummy.position.set(b.pos[0], b.pos[1], b.pos[2]);
+      dummy.quaternion.set(b.quat[0], b.quat[1], b.quat[2], b.quat[3]);
+      dummy.scale.set(b.scale[0], b.scale[1], b.scale[2]);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+      c.setHex(b.col);
+      im.setColorAt(i, c);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    scene.add(im);
+  };
+  makeBeamIM(ironBeamList, ironMat);
+  makeBeamIM(woodBeamList, woodMat);
+
+  // Split tower blocks by material
+  const bGroups = { stone: [], iron: [], wood: [], emissive: [] };
+  for (const tb of towerBlockList) bGroups[tb.mat].push(tb);
+  const bmConfigs = {
+    stone: new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.03 }),
+    iron: ironMat,
+    wood: woodMat,
+    emissive: new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffaa44, emissiveIntensity: 1.65, toneMapped: false }),
+  };
+  for (const [k, list] of Object.entries(bGroups)) {
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(roundedCubeGeo, bmConfigs[k], list.length);
+    im.castShadow = k !== 'emissive';
+    im.receiveShadow = k !== 'emissive';
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      dummy.position.set(it.pos[0], it.pos[1], it.pos[2]);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(it.scale[0], it.scale[1], it.scale[2]);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+      c.setHex(it.col);
+      im.setColorAt(i, c);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    scene.add(im);
+  }
+}
+
+// =============================================================================
+// STEP 6: ANIMATED CREEPER CRANES & HOISTED GIRDERS ON CHAINS
+// =============================================================================
+const cranes = [];
+function createCreeperCrane(cfg) {
+  const root = new THREE.Group();
+  root.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+  scene.add(root);
+
+  const craneIron = new THREE.MeshStandardMaterial({ color: 0x623426, roughness: 0.45, metalness: 0.65 });
+  const craneWood = new THREE.MeshStandardMaterial({ color: 0x9f7546, roughness: 0.82 });
+  const chainMat = new THREE.MeshStandardMaterial({ color: 0x292c30, roughness: 0.45, metalness: 0.82 });
+  const freshGirderMat = new THREE.MeshStandardMaterial({ color: 0x743b28, roughness: 0.42, metalness: 0.68 });
+
+  // Vertical mast fixed inside leg frame
+  const mast = new THREE.Mesh(beamGeo, craneIron);
+  mast.scale.set(0.45, cfg.mastH, 0.45);
+  mast.position.y = cfg.mastH * 0.5;
+  mast.castShadow = true;
+  root.add(mast);
+
+  // Slewing jib boom pivot at top of mast
+  const jibPivot = new THREE.Group();
+  jibPivot.position.y = cfg.mastH;
+  root.add(jibPivot);
+
+  // Operator winch cab + counterweight
+  const cab = new THREE.Mesh(roundedCubeGeo, craneWood);
+  cab.scale.set(1.3, 1.35, 1.5);
+  cab.position.set(0, 0.2, -0.7);
+  cab.castShadow = true;
+  jibPivot.add(cab);
+
+  const cweight = new THREE.Mesh(roundedCubeGeo, chainMat);
+  cweight.scale.set(1.0, 0.9, 0.7);
+  cweight.position.set(0, -0.25, -cfg.jibLen * 0.34);
+  jibPivot.add(cweight);
+
+  // Twin-chord lattice jib boom with crisp cross-struts angling outward
+  const jibTipY = Math.sin(cfg.jibAngle) * cfg.jibLen;
+  const jibTipZ = Math.cos(cfg.jibAngle) * cfg.jibLen;
+  for (const ox of [-0.22, 0.22]) {
+    const boom = new THREE.Mesh(beamGeo, craneIron);
+    boom.scale.set(0.18, cfg.jibLen, 0.18);
+    boom.position.set(ox, jibTipY * 0.5, jibTipZ * 0.5);
+    boom.rotation.x = Math.PI * 0.5 - cfg.jibAngle;
+    boom.castShadow = true;
+    jibPivot.add(boom);
+  }
+  for (let s = 1; s < 6; s++) {
+    const f = s / 6;
+    const rung = new THREE.Mesh(beamGeo, craneIron);
+    rung.scale.set(0.12, 0.52, 0.12);
+    rung.position.set(0, jibTipY * f, jibTipZ * f);
+    rung.rotation.z = Math.PI / 2;
+    jibPivot.add(rung);
+  }
+
+  // Backstay tie rod to counterweight
+  const stayA = new THREE.Vector3(0, 0.5, -cfg.jibLen * 0.34);
+  const stayB = new THREE.Vector3(0, jibTipY, jibTipZ);
+  const stayLen = stayA.distanceTo(stayB);
+  const stay = new THREE.Mesh(beamGeo, chainMat);
+  stay.scale.set(0.11, stayLen, 0.11);
+  stay.position.copy(stayA).add(stayB).multiplyScalar(0.5);
+  stay.quaternion.setFromUnitVectors(_up, stayB.clone().sub(stayA).normalize());
+  jibPivot.add(stay);
+
+  // Pendulum swing pivot at jib tip!
+  const loadPivot = new THREE.Group();
+  loadPivot.position.set(0, jibTipY, jibTipZ);
+  jibPivot.add(loadPivot);
+
+  // Twin taut steel hoist chains (dynamically scaled in length)
+  const chainL = new THREE.Mesh(beamGeo, chainMat);
+  const chainR = new THREE.Mesh(beamGeo, chainMat);
+  loadPivot.add(chainL, chainR);
+
+  // Hook block & heavy hoisted reddish-brown iron girder!
+  const loadGroup = new THREE.Group();
+  loadPivot.add(loadGroup);
+
+  // Spreader hook beam connecting twin chains cleanly down to hoisted girder!
+  const spreader = new THREE.Mesh(beamGeo, chainMat);
+  spreader.scale.set(0.18, cfg.girderLen * 0.66, 0.24);
+  spreader.rotation.z = Math.PI / 2;
+  spreader.position.y = 0.58;
+  loadGroup.add(spreader);
+  for (const ox of [-cfg.girderLen * 0.28, cfg.girderLen * 0.28]) {
+    const sling = new THREE.Mesh(beamGeo, chainMat);
+    sling.scale.set(0.08, 0.62, 0.08);
+    sling.position.set(ox, 0.28, 0);
+    loadGroup.add(sling);
+  }
+  const girder = new THREE.Mesh(beamGeo, freshGirderMat);
+  girder.scale.set(0.46, cfg.girderLen, 0.46);
+  girder.rotation.z = Math.PI / 2;
+  girder.castShadow = true;
+  loadGroup.add(girder);
+  // Flange bars on hoisted girder so silhouette reads as real I-beam!
+  const fl = new THREE.Mesh(beamGeo, craneIron);
+  fl.scale.set(0.24, cfg.girderLen * 0.96, 0.68);
+  fl.rotation.z = Math.PI / 2;
+  loadGroup.add(fl);
+  // Small glowing rivet lantern / beacon tag? No—keep authentic 1888!
+
+  cranes.push({ ...cfg, jibPivot, loadPivot, chainL, chainR, loadGroup });
+}
+
+// 4 heroic creeper cranes placed at classic construction heights!
+createCreeperCrane({
+  pos: [TOWER_X - 5.2, 22.0, TOWER_Z + 5.2],
+  mastH: 8.8, jibLen: 9.2, jibAngle: 0.42, girderLen: 5.6,
+  baseYaw: 0.65, yawAmp: 0.32, yawFreq: 0.35, phase: 0.2,
+  chainBase: 6.2, chainAmp: 1.9, hoistFreq: 0.44, swingAmp: 0.085,
+});
+createCreeperCrane({
+  pos: [TOWER_X + 5.4, 22.0, TOWER_Z + 5.2],
+  mastH: 8.2, jibLen: 8.6, jibAngle: 0.38, girderLen: 5.2,
+  baseYaw: -0.78, yawAmp: 0.28, yawFreq: 0.30, phase: 1.8,
+  chainBase: 5.8, chainAmp: 1.6, hoistFreq: 0.38, swingAmp: 0.09,
+});
+createCreeperCrane({
+  pos: [TOWER_X + 3.8, 41.2, TOWER_Z + 2.4],
+  mastH: 8.6, jibLen: 8.4, jibAngle: 0.45, girderLen: 5.4,
+  baseYaw: 1.35, yawAmp: 0.38, yawFreq: 0.42, phase: 0.9,
+  chainBase: 5.2, chainAmp: 1.5, hoistFreq: 0.48, swingAmp: 0.10,
+});
+createCreeperCrane({
+  pos: [TOWER_X - 1.3, 60.5, TOWER_Z - 1.1],
+  mastH: 7.4, jibLen: 7.2, jibAngle: 0.50, girderLen: 4.4,
+  baseYaw: 2.05, yawAmp: 0.44, yawFreq: 0.36, phase: 3.1,
+  chainBase: 4.8, chainAmp: 1.2, hoistFreq: 0.41, swingAmp: 0.11,
+});
+
+// =============================================================================
+// STEP 7: TRANSLUCENT SEINE WATER WITH ANIMATED RIPPLES, WAKE & CUT EDGE!
+// =============================================================================
+const boatWakeUniform = { value: new THREE.Vector3(-24, WATER_Y, seineCenterZ(-24) + 1.2) };
+const waterUniforms = {
+  uTime: { value: 0 },
+  uSunDir: { value: SUN_DIR.clone() },
+  uBoatPos: boatWakeUniform,
+};
+const waterMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: waterUniforms,
+  vertexShader: /* glsl */`
+    uniform float uTime;
+    varying vec3 vWorldPos;
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      // Gentle faceted ripple displacement on top surface
+      if (wp.y > -2.1) {
+        wp.y += sin(wp.x * 0.55 + uTime * 2.1) * 0.08 + cos(wp.z * 0.8 - uTime * 1.6) * 0.06;
+      }
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uTime;
+    uniform vec3 uSunDir;
+    uniform vec3 uBoatPos;
+    varying vec3 vWorldPos;
+    varying vec2 vUv;
+    void main() {
+      vec3 wp = vWorldPos;
+      bool isSide = abs(wp.y - (-1.75)) > 0.35;
+      // Linear-space jewel-toned Parisian Seine colors (OutputPass applies ACES + sRGB!)
+      vec3 deepCol = vec3(0.012, 0.058, 0.118);
+      vec3 shallowCol = vec3(0.032, 0.152, 0.228);
+      vec3 sunCol = vec3(1.0, 0.72, 0.36);
+
+      if (isSide) {
+        // Glass-like cross-sectioned cut water slab on island ends!
+        float depthT = clamp((-1.75 - wp.y) / 3.2, 0.0, 1.0);
+        vec3 col = mix(vec3(0.055, 0.205, 0.285), vec3(0.010, 0.048, 0.095), depthT);
+        col += vec3(0.08, 0.16, 0.20) * smoothstep(0.10, 0.0, depthT);
+        gl_FragColor = vec4(col, 0.85);
+        return;
+      }
+
+      // Compute rippled normal analytically
+      float nx = cos(wp.x * 0.72 + uTime * 2.2) * 0.16 + sin(wp.z * 1.15 - uTime * 1.7) * 0.09;
+      float nz = sin(wp.z * 0.88 - uTime * 1.9) * 0.16 + cos(wp.x * 0.92 + uTime * 1.5) * 0.08;
+      vec3 N = normalize(vec3(nx, 1.0, nz));
+      vec3 V = normalize(cameraPosition - wp);
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+
+      vec3 H = normalize(uSunDir + V);
+      float spec = pow(max(dot(N, H), 0.0), 84.0) * 1.75;
+      float broadSpec = pow(max(dot(N, H), 0.0), 11.0) * 0.24;
+
+      // Subtle voxel flow streaks along the river (+X)
+      float streak = smoothstep(0.58, 0.93, sin(wp.x * 0.40 - uTime * 1.9 + sin(wp.z * 1.3) * 2.2) * 0.5 + 0.5);
+      vec3 col = mix(deepCol, shallowCol, fres * 0.72 + 0.28);
+      // Soft golden-apricot sunset reflection across the water surface!
+      col = mix(col, vec3(0.36, 0.28, 0.27), fres * 0.58);
+      col += sunCol * (spec + broadSpec);
+      col += vec3(0.24, 0.36, 0.44) * streak * 0.16;
+
+      // Animated V-shaped riverboat wake behind uBoatPos!
+      vec2 rel = vec2(wp.x - uBoatPos.x, wp.z - uBoatPos.z);
+      if (rel.x < 2.2 && rel.x > -18.0) {
+        float distBack = 2.2 - rel.x;
+        float vSpread = 0.6 + distBack * 0.24;
+        float wakeLine = exp(-pow(abs(abs(rel.y) - vSpread), 2.0) * 7.5);
+        float churn = exp(-pow(rel.y, 2.0) * 2.5) * exp(-distBack * 0.14);
+        float fade = smoothstep(18.0, 2.5, distBack);
+        float foam = (wakeLine * 0.72 + churn * 0.95) * fade;
+        col = mix(col, vec3(0.72, 0.74, 0.74), clamp(foam, 0.0, 0.92));
+      }
+
+      // Crisp foam band hugging bridge piers
+      float bridgeDist = abs(wp.x);
+      if (bridgeDist < 5.0) {
+        float pN = abs(wp.z - ${pierZPositions[0].toFixed(2)});
+        float pS = abs(wp.z - ${pierZPositions[1].toFixed(2)});
+        float pierFoam = smoothstep(1.30, 0.62, min(pN, pS)) * smoothstep(4.6, 3.0, bridgeDist);
+        col = mix(col, vec3(0.68, 0.72, 0.74), pierFoam * 0.62);
+      }
+
+      gl_FragColor = vec4(col, 0.88);
+    }
+  `,
+});
+
+// Build curved river surface ribbon + crisp vertical cross-section cut faces on X ends!
+{
+  const segsX = 72;
+  const segsZ = 10;
+  const pos = [], uvs = [], idx = [];
+  for (let ix = 0; ix <= segsX; ix++) {
+    const x = lerp(-56.0, 56.0, ix / segsX);
+    const sc = seineCenterZ(x);
+    const hw = seineHalfW(x) + 0.15;
+    for (let iz = 0; iz <= segsZ; iz++) {
+      const z = sc + lerp(-hw, hw, iz / segsZ);
+      pos.push(x, WATER_Y, z);
+      uvs.push(ix / segsX, iz / segsZ);
+    }
+  }
+  const stride = segsZ + 1;
+  for (let ix = 0; ix < segsX; ix++) {
+    for (let iz = 0; iz < segsZ; iz++) {
+      const a = ix * stride + iz;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      idx.push(a, b, d, a, d, c);
+    }
+  }
+  // Vertical water cross-section slab walls at x = -56 (left) and x = +56 (right)
+  const addEndWall = (x, flip) => {
+    const sc = seineCenterZ(x), hw = seineHalfW(x);
+    const base = pos.length / 3;
+    pos.push(x, WATER_Y, sc - hw, x, WATER_Y, sc + hw, x, RIVER_BED_Y + 0.4, sc + hw, x, RIVER_BED_Y + 0.4, sc - hw);
+    uvs.push(0, 1, 1, 1, 1, 0, 0, 0);
+    if (flip) idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  addEndWall(-56.0, true);
+  addEndWall(56.0, false);
+
+  const waterGeo = new THREE.BufferGeometry();
+  waterGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  waterGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  waterGeo.setIndex(idx);
+  waterGeo.computeVertexNormals();
+  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+  waterMesh.renderOrder = 2;
+  scene.add(waterMesh);
+}
+
+// =============================================================================
+// STEP 8: ANIMATED RIVERBOAT (Bateau-Mouche!), HORSE CARTS, CARRIAGES & PIGEONS
+// =============================================================================
+// 1. Steam Riverboat on the Seine
+const riverboat = new THREE.Group();
+const boatFunnelTipLocal = new THREE.Vector3(-0.35, 3.05, 0);
+{
+  const addPart = (geo, sx, sy, sz, px, py, pz, col, matProps = {}) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.7, ...matProps }));
+    m.scale.set(sx, sy, sz);
+    m.position.set(px, py, pz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    riverboat.add(m);
+    return m;
+  };
+  // Hull (dark mahogany + red waterline trim + pointed bow toward +X!)
+  addPart(roundedCubeGeo, 7.6, 0.85, 2.5, 0, 0.35, 0, 0x4b2f21);
+  addPart(roundedCubeGeo, 1.8, 0.82, 1.8, 4.1, 0.36, 0, 0x4b2f21);
+  riverboat.children[riverboat.children.length - 1].rotation.y = Math.PI / 4;
+  addPart(roundedCubeGeo, 7.8, 0.20, 2.6, 0, 0.05, 0, 0x9b312d);
+  // Deck & cream passenger cabin with warm glowing windows!
+  addPart(roundedCubeGeo, 7.2, 0.16, 2.25, -0.1, 0.84, 0, 0xab8252);
+  addPart(roundedCubeGeo, 4.6, 1.05, 1.75, -0.35, 1.42, 0, 0xeae0cb);
+  addPart(roundedCubeGeo, 4.9, 0.20, 2.02, -0.35, 1.98, 0, 0x3b4856);
+  // Tiny warm cabin windows
+  for (const wx of [-1.8, -0.8, 0.2, 1.1]) {
+    addPart(roundedTinyGeo, 0.56, 0.44, 1.84, wx, 1.46, 0, 0xffc66e, { emissive: 0xffa644, emissiveIntensity: 1.8, toneMapped: false });
+  }
+  // Tall black smokestack with brass band (clears Pont d'Iena arch crown easily!)
+  addPart(roundedTinyGeo, 0.52, 1.45, 0.52, -0.35, 2.58, 0, 0x222529, { metalness: 0.72, roughness: 0.42 });
+  addPart(roundedTinyGeo, 0.60, 0.16, 0.60, -0.35, 2.95, 0, 0xd4a448, { metalness: 0.85, roughness: 0.32 });
+  // Tiny boat deck passengers
+  addPart(roundedTinyGeo, 0.38, 0.65, 0.38, 2.3, 1.25, 0.4, 0x2c3442);
+  addPart(roundedTinyGeo, 0.28, 0.30, 0.28, 2.3, 1.72, 0.4, 0xe8c7a8);
+  addPart(roundedTinyGeo, 0.38, 0.65, 0.38, 2.0, 1.25, -0.45, 0x8b2e38);
+  addPart(roundedTinyGeo, 0.28, 0.30, 0.28, 2.0, 1.72, -0.45, 0xf2dfc8);
+  scene.add(riverboat);
+}
+
+// 2. Horse-Drawn Carts carrying Iron across Champ de Mars! (4 animated carts)
+function createHorseCart(hasLoad = true, isCarriage = false) {
+  const g = new THREE.Group();
+  const wheels = [];
+  const horseLegs = [];
+  const woodMat = new THREE.MeshStandardMaterial({ color: isCarriage ? 0x23252a : 0x7c5733, roughness: isCarriage ? 0.35 : 0.84, metalness: isCarriage ? 0.25 : 0.04 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x383a3e, roughness: 0.5, metalness: 0.7 });
+  const horseCoat = pick([0x7a4f2d, 0x4b3322, 0xa8825b, 0xc7baa7]);
+  const hMat = new THREE.MeshStandardMaterial({ color: horseCoat, roughness: 0.85 });
+
+  // Cart / Carriage body (+Z forward!)
+  if (isCarriage) {
+    const cab = new THREE.Mesh(roundedCubeGeo, woodMat);
+    cab.scale.set(1.38, 1.45, 2.0);
+    cab.position.set(0, 1.28, -0.65);
+    cab.castShadow = true;
+    g.add(cab);
+    const roof = new THREE.Mesh(roundedCubeGeo, ironMat);
+    roof.scale.set(1.48, 0.20, 2.15);
+    roof.position.set(0, 2.06, -0.65);
+    g.add(roof);
+    // Warm tiny brass carriage lantern
+    const lamp = new THREE.Mesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb344, emissiveIntensity: 2.0, toneMapped: false }));
+    lamp.scale.set(0.22, 0.26, 0.22);
+    lamp.position.set(0.68, 1.62, 0.35);
+    g.add(lamp);
+    const drv = new THREE.Mesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.8 }));
+    drv.scale.set(0.45, 0.75, 0.42);
+    drv.position.set(0, 1.75, 0.52);
+    g.add(drv);
+    const hat = new THREE.Mesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.7 }));
+    hat.scale.set(0.32, 0.42, 0.32);
+    hat.position.set(0, 2.38, 0.52);
+    g.add(hat);
+  } else {
+    const bed = new THREE.Mesh(roundedCubeGeo, woodMat);
+    bed.scale.set(1.65, 0.30, 3.3);
+    bed.position.set(0, 0.92, -0.8);
+    bed.castShadow = true;
+    g.add(bed);
+    // Side stakes
+    for (const sx of [-0.74, 0.74]) {
+      for (const sz of [-1.9, -0.8, 0.3]) {
+        const st = new THREE.Mesh(roundedTinyGeo, woodMat);
+        st.scale.set(0.16, 0.75, 0.16);
+        st.position.set(sx, 1.35, sz);
+        g.add(st);
+      }
+    }
+    if (hasLoad) {
+      // Strapped stack of reddish-brown iron girders!
+      const gMat = new THREE.MeshStandardMaterial({ color: 0x5c3024, roughness: 0.48, metalness: 0.68 });
+      for (const [ox, oy] of [[-0.36, 1.24], [0.36, 1.24], [0, 1.56]]) {
+        const b = new THREE.Mesh(beamGeo, gMat);
+        b.scale.set(0.36, 4.1, 0.36);
+        b.rotation.x = Math.PI / 2;
+        b.position.set(ox, oy, -0.8);
+        b.castShadow = true;
+        g.add(b);
+      }
+    }
+    // Teamster driver
+    const drv = new THREE.Mesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0x455060, roughness: 0.85 }));
+    drv.scale.set(0.45, 0.78, 0.42);
+    drv.position.set(0.28, 1.48, 0.65);
+    g.add(drv);
+    const dh = new THREE.Mesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0xe6c3a1, roughness: 0.85 }));
+    dh.scale.set(0.34, 0.34, 0.34);
+    dh.position.set(0.28, 2.02, 0.65);
+    g.add(dh);
+  }
+
+  // 4 rotating wheels
+  const wheelGeo = new THREE.BoxGeometry(0.18, 0.86, 0.86);
+  for (const sx of [-0.90, 0.90]) {
+    for (const sz of [-1.85, 0.15]) {
+      const w = new THREE.Mesh(wheelGeo, ironMat);
+      w.position.set(sx, 0.56, sz);
+      w.castShadow = true;
+      g.add(w);
+      wheels.push(w);
+    }
+  }
+  // Shafts to horse
+  for (const sx of [-0.46, 0.46]) {
+    const sh = new THREE.Mesh(roundedTinyGeo, woodMat);
+    sh.scale.set(0.12, 0.12, 1.85);
+    sh.position.set(sx, 0.96, 1.4);
+    g.add(sh);
+  }
+  // Cute chunky voxel horse!
+  const body = new THREE.Mesh(roundedCubeGeo, hMat);
+  body.scale.set(0.76, 0.72, 1.55);
+  body.position.set(0, 1.15, 2.22);
+  body.castShadow = true;
+  g.add(body);
+  const neck = new THREE.Mesh(roundedCubeGeo, hMat);
+  neck.scale.set(0.48, 0.85, 0.48);
+  neck.position.set(0, 1.62, 2.90);
+  neck.rotation.x = 0.35;
+  g.add(neck);
+  const head = new THREE.Mesh(roundedCubeGeo, hMat);
+  head.scale.set(0.42, 0.38, 0.72);
+  head.position.set(0, 1.98, 3.16);
+  head.rotation.x = 0.2;
+  g.add(head);
+  for (const [lx, lz, phase] of [[-0.26, 2.75, 0], [0.26, 2.75, Math.PI], [-0.26, 1.65, Math.PI], [0.26, 1.65, 0]]) {
+    const leg = new THREE.Mesh(roundedTinyGeo, hMat);
+    leg.scale.set(0.22, 0.86, 0.22);
+    leg.position.set(lx, 0.48, lz);
+    g.add(leg);
+    horseLegs.push({ mesh: leg, phase, baseZ: lz });
+  }
+  scene.add(g);
+  return { group: g, wheels, horseLegs };
+}
+
+const carts = [
+  { ...createHorseCart(true, false), u0: 0.04, speed: 0.024 },
+  { ...createHorseCart(true, false), u0: 0.32, speed: 0.024 },
+  { ...createHorseCart(true, false), u0: 0.61, speed: 0.024 },
+  { ...createHorseCart(false, false), u0: 0.84, speed: 0.024 },
+];
+
+// Carriages crossing Pont d'Iena + rolling along boulevards!
+const carriages = [
+  { ...createHorseCart(false, true), type: 'bridge', dir: 1, laneX: 1.55, z0: 14.5, speed: 2.35 },
+  { ...createHorseCart(false, true), type: 'bridge', dir: -1, laneX: -1.55, z0: 36.2, speed: 2.15 },
+  { ...createHorseCart(false, true), type: 'road', p0: [-30.0, -27.2], p1: [30.0, -27.2], u0: 0.20, speed: 0.05 },
+  { ...createHorseCart(false, true), type: 'road', p0: [30.2, 12.5], p1: [30.2, -26.0], u0: 0.35, speed: 0.06 },
+  { ...createHorseCart(false, true), type: 'road', p0: [-30.2, -24.0], p1: [-30.2, 13.0], u0: 0.55, speed: 0.055 },
+];
+
+// 3. Flocks of Pigeons circling the tower (38 tiny voxel birds!)
+const PIGEON_COUNT = 38;
+const pigeonMeta = [];
+const pigeonBodyIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0x8e959c, roughness: 0.78 }), PIGEON_COUNT);
+const pigeonWingLIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0xaab0b6, roughness: 0.78 }), PIGEON_COUNT);
+const pigeonWingRIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: 0xaab0b6, roughness: 0.78 }), PIGEON_COUNT);
+scene.add(pigeonBodyIM, pigeonWingLIM, pigeonWingRIM);
+for (let i = 0; i < PIGEON_COUNT; i++) {
+  const band = i % 3;
+  pigeonMeta.push({
+    rx: band === 0 ? rand(13, 21) : (band === 1 ? rand(10, 17) : rand(6, 13)),
+    rz: band === 0 ? rand(11, 18) : (band === 1 ? rand(9, 15) : rand(6, 11)),
+    baseY: band === 0 ? rand(23, 30) : (band === 1 ? rand(41, 49) : rand(57, 68)),
+    omega: (band === 1 ? -1 : 1) * rand(0.32, 0.54),
+    phase: rand(0, Math.PI * 2),
+    flapFreq: rand(12, 16),
+    bobAmp: rand(0.6, 1.8),
+  });
+}
+
+// =============================================================================
+// STEP 9: HUNDREDS OF TINY VOXEL PEOPLE (~3 VOXELS TALL, ARTICULATED!)
+// =============================================================================
+// Every person is ~2.7-3.3 voxels tall: torso/dress + head + legs + arm/hammer + hat/top-hat + parasol!
+const people = []; // array of descriptors
+
+// Helper to spawn people cleanly
+function addPerson(cfg) { people.push(cfg); }
+
+const workerPantsPal = [0x3b414a, 0x4b4238, 0x2f3742, 0x52483c];
+const workerShirtPal = [0xe4dac5, 0x627386, 0x8d5b3e, 0xd8cbb2, 0x4f6170];
+const gentsCoatPal = [0x242830, 0x2f343c, 0x3b2d26, 0x1e2530, 0x48443d];
+const ladyDressPal = [0x8b2e3d, 0x466380, 0xcab899, 0x5c7a56, 0x7d587c, 0xb86d57, 0x3e4d5f, 0x9b8648];
+const parasolPal = [0xf2eadb, 0xe89c8a, 0x8ab8d0, 0x9ec49d, 0xf0c97a, 0xc79dc7, 0xde6a64];
+const skinPal = [0xe8c39f, 0xdeb48c, 0xd4a47c];
+
+// Active riveting stations (hammer-swinging workers + HDR glowing orange spark bursts!)
+const sparkStations = [
+  // Ground pedestal / scaffolding workers
+  [TOWER_X - 7.8, 13.4, TOWER_Z + 8.6],
+  [TOWER_X + 7.2, 17.3, TOWER_Z + 7.8],
+  // 1st platform rim workers
+  [TOWER_X - 6.8, 22.0, TOWER_Z + 9.6],
+  [TOWER_X + 5.6, 22.0, TOWER_Z + 9.6],
+  [TOWER_X + 9.6, 22.0, TOWER_Z - 3.5],
+  // 2nd level half-built corners (SUPER visible dramatic sparks!)
+  [TOWER_X + 5.8, 41.8, TOWER_Z + 4.4],
+  [TOWER_X + 5.9, 41.8, TOWER_Z - 3.2],
+  [TOWER_X - 2.6, 41.8, TOWER_Z + 6.0],
+  // Upper skeleton catwalks!
+  [TOWER_X + 2.4, 54.4, TOWER_Z + 2.4],
+  [TOWER_X - 1.4, 58.9, TOWER_Z + 1.8],
+];
+
+for (let i = 0; i < sparkStations.length; i++) {
+  const [rx, ry, rz] = sparkStations[i];
+  const freq = rand(2.3, 3.2);
+  const phase = rand(0, Math.PI * 2);
+  // Riveter hammering
+  addPerson({
+    kind: 'riveter', x: rx - 0.85, y: ry - 0.25, z: rz + 0.1,
+    yaw: Math.PI * 0.5, torso: pick(workerShirtPal), pants: pick(workerPantsPal),
+    skin: pick(skinPal), hat: 0x3a322c, hatType: 'cap', hammerFreq: freq, phase,
+  });
+  // Holder / dolly worker facing him
+  addPerson({
+    kind: 'worker_idle', x: rx + 0.9, y: ry - 0.25, z: rz - 0.15,
+    yaw: -Math.PI * 0.5, torso: pick(workerShirtPal), pants: pick(workerPantsPal),
+    skin: pick(skinPal), hat: 0x453b32, hatType: 'cap', phase: phase + 1.1,
+  });
+  sparkStations[i] = { pos: new THREE.Vector3(rx, ry + 0.72, rz), freq, phase };
+}
+
+// Beam walkers striding along open horizontal girders & finished platform decks!
+const beamWalkTracks = [
+  { a: [TOWER_X - 8.5, 21.6, TOWER_Z + 9.2], b: [TOWER_X + 8.5, 21.6, TOWER_Z + 9.2], speed: 0.11 },
+  { a: [TOWER_X - 8.2, 21.6, TOWER_Z - 9.2], b: [TOWER_X + 8.2, 21.6, TOWER_Z - 9.2], speed: 0.10 },
+  { a: [TOWER_X + 9.2, 21.6, TOWER_Z - 7.8], b: [TOWER_X + 9.2, 21.6, TOWER_Z + 7.8], speed: 0.12 },
+  { a: [TOWER_X - 9.2, 21.6, TOWER_Z - 7.8], b: [TOWER_X - 9.2, 21.6, TOWER_Z + 7.8], speed: 0.09 },
+  { a: [TOWER_X - 5.2, 41.6, TOWER_Z + 5.6], b: [TOWER_X + 5.2, 41.6, TOWER_Z + 5.6], speed: 0.13 },
+  { a: [TOWER_X + 5.2, 41.6, TOWER_Z - 5.2], b: [TOWER_X + 5.2, 41.6, TOWER_Z + 4.8], speed: 0.12 },
+  { a: [TOWER_X - 5.2, 41.6, TOWER_Z - 4.8], b: [TOWER_X - 5.2, 41.6, TOWER_Z + 4.8], speed: 0.11 },
+  { a: [TOWER_X - 2.6, 54.3, TOWER_Z + 2.4], b: [TOWER_X + 2.6, 54.3, TOWER_Z + 2.4], speed: 0.15 },
+  { a: [TOWER_X - 1.8, 58.8, TOWER_Z + 1.2], b: [TOWER_X + 1.8, 58.8, TOWER_Z + 1.2], speed: 0.14 },
+  { a: [TOWER_X - 7.8, 8.9, TOWER_Z + 8.6], b: [TOWER_X - 5.6, 8.9, TOWER_Z + 6.4], speed: 0.16 },
+  { a: [TOWER_X + 5.8, 13.1, TOWER_Z + 6.4], b: [TOWER_X + 8.0, 13.1, TOWER_Z + 8.2], speed: 0.16 },
+  { a: [TOWER_X - 7.5, 4.5, TOWER_Z + 7.2], b: [TOWER_X - 7.5, 4.5, TOWER_Z + 9.4], speed: 0.14 },
+];
+for (const bt of beamWalkTracks) {
+  for (let k = 0; k < 2; k++) {
+    addPerson({
+      kind: 'walker',
+      a: bt.a, b: bt.b, speed: bt.speed * rand(0.85, 1.15), phase: rand(0, 1),
+      torso: pick(workerShirtPal), pants: pick(workerPantsPal),
+      skin: pick(skinPal), hat: 0x3b322b, hatType: 'cap',
+    });
+  }
+}
+
+// Extra tower crew standing on 1st platform, scaffolding, and pier bases (~38 workers!)
+for (let i = 0; i < 38; i++) {
+  const onP1 = i < 20;
+  const x = onP1 ? TOWER_X + (rng() < 0.5 ? rand(-9.2, 9.2) : (rng() < 0.5 ? -8.5 : 8.5)) : TOWER_X + rand(-14, 14);
+  const z = onP1 ? TOWER_Z + (Math.abs(x - TOWER_X) > 6 ? rand(-8.8, 8.8) : (rng() < 0.5 ? 8.0 : -8.0)) : TOWER_Z + rand(-14, 14);
+  const y = onP1 ? 21.65 : 0.4;
+  addPerson({
+    kind: 'worker_idle', x, y, z, yaw: rand(0, Math.PI * 2),
+    torso: pick(workerShirtPal), pants: pick(workerPantsPal),
+    skin: pick(skinPal), hat: 0x3c332d, hatType: 'cap', phase: rand(0, Math.PI * 2),
+  });
+}
+
+// Yard laborers moving across Champ de Mars (~50 workers!)
+for (let i = 0; i < 50; i++) {
+  const walking = i < 34;
+  const x = rand(-25, 25), z = rand(-22, 13.5);
+  if (Math.abs(x - TOWER_X) < 10 && Math.abs(z - TOWER_Z) < 10) continue;
+  if (walking) {
+    const x2 = clamp(x + rand(-10, 10), -25, 25);
+    const z2 = clamp(z + rand(-8, 8), -22, 13.5);
+    addPerson({
+      kind: 'walker', a: [x, 0.48, z], b: [x2, 0.48, z2], speed: rand(0.05, 0.11), phase: rand(0, 1),
+      torso: pick(workerShirtPal), pants: pick(workerPantsPal), skin: pick(skinPal),
+      hat: 0x3b322b, hatType: 'cap',
+    });
+  } else {
+    addPerson({
+      kind: 'worker_idle', x, y: 0.48, z, yaw: rand(0, Math.PI * 2),
+      torso: pick(workerShirtPal), pants: pick(workerPantsPal), skin: pick(skinPal),
+      hat: 0x3b322b, hatType: 'cap', phase: rand(0, Math.PI * 2),
+    });
+  }
+}
+
+// Gentle fluttering French Tricolore banner (1888) atop the 1st platform SE mast!
+const flagSegs = [
+  { color: 0x204088, ox: 0.35 },
+  { color: 0xf4eee0, ox: 0.92 },
+  { color: 0xbc2a2d, ox: 1.49 },
+].map((fs) => {
+  const m = new THREE.Mesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ color: fs.color, roughness: 0.78 }));
+  m.scale.set(0.60, 0.92, 0.10);
+  scene.add(m);
+  return { mesh: m, ox: fs.ox };
+});
+
+// 1880s Parisian Crowds of Onlookers! Top hats, bustled dresses, colorful parasols (~220 people!)
+function isBlockedByObstacle(x, z) {
+  for (const t of treeSpots) {
+    if (Math.hypot(x - t.x, z - t.z) < 1.85) return true;
+  }
+  // Keep clear of quay unloading crane & girder stack near x = -15.6
+  if (Math.abs(x + 15.6) < 4.5 && z > 12.6 && z < 19.2) return true;
+  // Keep clear of timber fence line at z = 14.5
+  if (Math.abs(z - 14.5) < 1.0 && Math.abs(x) > 4.6) return true;
+  // Keep clear of Morris column & café kiosk on front bank
+  if (Math.hypot(x - 22, z - 38.2) < 1.6) return true;
+  if (Math.abs(x + 38) < 3.2 && Math.abs(z - 39.2) < 2.6) return true;
+  return false;
+}
+function spawnOnlooker(x, y, z, walking = false, wx = x, wz = z, faceTower = true, allowOnBridge = false) {
+  if (!allowOnBridge && isBlockedByObstacle(x, z)) return null;
+  if (walking && !allowOnBridge && isBlockedByObstacle(wx, wz)) { wx = x; wz = z; walking = false; }
+  const isLady = rng() < 0.50;
+  const hasParasol = isLady && rng() < 0.65;
+  const yaw = faceTower ? Math.atan2(TOWER_X - x, TOWER_Z - z) + rand(-0.45, 0.45) : rand(0, Math.PI * 2);
+  const p = {
+    kind: walking ? 'walker' : 'onlooker',
+    x, y, z, yaw,
+    a: [x, y, z], b: [wx, y, wz],
+    speed: rand(0.05, 0.09), phase: rand(0, Math.PI * 2),
+    isLady,
+    torso: isLady ? pick(ladyDressPal) : pick(gentsCoatPal),
+    pants: isLady ? pick(ladyDressPal) : pick([0x1c1f24, 0x2b2e33, 0x332d28]),
+    skin: pick(skinPal),
+    hat: isLady ? pick([0xd9c7a8, 0x8a3a45, 0x455a70, 0x3b322d]) : pick([0x141518, 0x24262b, 0x332c27]),
+    hatType: isLady ? 'bonnet' : (rng() < 0.72 ? 'tophat' : 'bowler'),
+    parasol: hasParasol ? pick(parasolPal) : null,
+    isBridge: allowOnBridge,
+  };
+  addPerson(p);
+  return p;
+}
+
+// Front bank Trocadero promenade crowds (watching across the Seine!)
+for (let i = 0; i < 105; i++) {
+  const x = rand(-40, 40);
+  const sc = seineCenterZ(x), hw = seineHalfW(x);
+  const z = sc + hw + rand(2.1, 6.2);
+  if (!isInsideIsland(x, z)) continue;
+  const walking = rng() < 0.42;
+  spawnOnlooker(x, 0.48, z, walking, clamp(x + rand(-8, 8), -38, 38), z + rand(-0.6, 0.6), !walking);
+}
+// North bank quayside spectators behind the Champ de Mars fence!
+for (let i = 0; i < 50; i++) {
+  const x = (rng() < 0.5 ? rand(-26.5, -5.8) : rand(5.8, 26.5));
+  const sc = seineCenterZ(x), hw = seineHalfW(x);
+  const z = sc - hw - rand(2.0, 2.9);
+  spawnOnlooker(x, 0.48, z, rng() < 0.35, clamp(x + rand(-6, 6), -25.5, 25.5), z, true);
+}
+// Pont d'Iena bridge pedestrians!
+for (let i = 0; i < 24; i++) {
+  const side = i % 2 === 0 ? -3.02 : 3.02;
+  const z = rand(BRIDGE_Z0 + 1.5, BRIDGE_Z1 - 1.5);
+  spawnOnlooker(side, bridgeDeckY(z) + 0.55, z, rng() < 0.5, side, rand(BRIDGE_Z0 + 2, BRIDGE_Z1 - 2), true, true);
+}
+// West, East, and Back boulevard strolling onlookers
+for (let i = 0; i < 55; i++) {
+  let x, z, wx, wz;
+  if (i < 18) { x = rand(-32.2, -28.2); z = rand(-22, 12); wx = x; wz = clamp(z + rand(-7, 7), -22, 12); }
+  else if (i < 36) { x = rand(28.2, 32.2); z = rand(-22, 12); wx = x; wz = clamp(z + rand(-7, 7), -22, 12); }
+  else { x = rand(-26, 26); z = rand(-28.8, -25.2); wx = clamp(x + rand(-9, 9), -26, 26); wz = z; }
+  spawnOnlooker(x, 0.48, z, true, wx, wz, false);
+}
+
+// Allocate InstancedMeshes for all people (~6 draw calls total for ~330 people!)
+const NP = people.length;
+const pTorsoIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.85 }), NP);
+const pHeadIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.82 }), NP);
+const pLegLIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.88 }), NP);
+const pLegRIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.88 }), NP);
+const pHatIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.72 }), NP);
+const pHatBrimIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.76 }), NP);
+const pBodiceIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.84 }), NP);
+const pArmIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshStandardMaterial({ roughness: 0.82 }), NP);
+const pHammerIM = new THREE.InstancedMesh(beamGeo, new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.5, metalness: 0.65 }), NP);
+const parasolPeople = people.filter((p) => p.parasol);
+const pParasolIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.96, 0.42, 8), new THREE.MeshStandardMaterial({ roughness: 0.70 }), parasolPeople.length);
+const pParasolStickIM = new THREE.InstancedMesh(beamGeo, new THREE.MeshStandardMaterial({ color: 0x4b3523, roughness: 0.8 }), parasolPeople.length);
+
+for (const im of [pTorsoIM, pHeadIM, pLegLIM, pLegRIM, pHatIM, pHatBrimIM, pBodiceIM, pArmIM, pParasolIM]) {
+  im.castShadow = true;
+  im.receiveShadow = true;
+  scene.add(im);
+}
+scene.add(pHammerIM, pParasolStickIM);
+
+// Bake static per-person colors once!
+{
+  const c = new THREE.Color();
+  for (let i = 0; i < NP; i++) {
+    const p = people[i];
+    pTorsoIM.setColorAt(i, c.setHex(p.torso));
+    pBodiceIM.setColorAt(i, c.setHex(p.torso).offsetHSL(0, 0, p.isLady ? 0.06 : 0));
+    pHeadIM.setColorAt(i, c.setHex(p.skin));
+    pLegLIM.setColorAt(i, c.setHex(p.pants));
+    pLegRIM.setColorAt(i, c.setHex(p.pants));
+    pHatIM.setColorAt(i, c.setHex(p.hat));
+    pHatBrimIM.setColorAt(i, c.setHex(p.hat));
+    pArmIM.setColorAt(i, c.setHex(p.torso));
+  }
+  for (let i = 0; i < parasolPeople.length; i++) {
+    pParasolIM.setColorAt(i, c.setHex(parasolPeople[i].parasol));
+  }
+  for (const im of [pTorsoIM, pHeadIM, pLegLIM, pLegRIM, pHatIM, pHatBrimIM, pBodiceIM, pArmIM, pParasolIM]) {
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  }
+}
+
+// =============================================================================
+// STEP 10: SPARKS (HDR BLOOM!), STEAM/SMOKE PUFFS, WATERFALL & SATELLITE ROCKS
+// =============================================================================
+// Glowing orange rivet sparks (14 micro-sparks per station = 140 bright HDR sparks!)
+const SPARKS_PER_STATION = 14;
+const TOTAL_SPARKS = sparkStations.length * SPARKS_PER_STATION;
+const sparkMeta = [];
+for (let si = 0; si < sparkStations.length; si++) {
+  for (let k = 0; k < SPARKS_PER_STATION; k++) {
+    const az = rand(0, Math.PI * 2);
+    const spd = rand(1.8, 5.2);
+    sparkMeta.push({
+      si,
+      vx: Math.cos(az) * spd,
+      vy: rand(1.6, 5.4),
+      vz: Math.sin(az) * spd,
+      life: rand(0.45, 0.92),
+      offset: rand(0, 1.0),
+    });
+  }
+}
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+const sparkIM = new THREE.InstancedMesh(roundedTinyGeo, sparkMat, TOTAL_SPARKS);
+{
+  const c = new THREE.Color();
+  for (let i = 0; i < TOTAL_SPARKS; i++) {
+    // Super-bright HDR vivid orange-amber so UnrealBloomPass makes sparks gleam unmistakably!
+    const t = i / TOTAL_SPARKS;
+    c.setRGB(4.6 + rand(-0.3, 1.1), 1.35 + rand(-0.25, 0.75), 0.14 + (t % 0.2) * 1.1);
+    sparkIM.setColorAt(i, c);
+  }
+  sparkIM.instanceColor.needsUpdate = true;
+}
+scene.add(sparkIM);
+
+// Steam & smoke voxel puffs (deterministic cyclic rise, expand, drift downwind +X!)
+const puffDefs = [];
+const pushPuffSource = (originFn, count, life, rise, driftX, driftZ, scale0, scale1, col, startAlpha = 1) => {
+  for (let i = 0; i < count; i++) {
+    puffDefs.push({ originFn, phase: i / count, life, rise, driftX, driftZ, scale0, scale1, col, jitter: [rand(-0.35, 0.35), rand(-0.2, 0.2), rand(-0.35, 0.35)] });
+  }
+};
+// Tall steam engine brick chimney (denser fluffy rising plume!)
+pushPuffSource(() => chimneySmokeSources[chimneySmokeSources.length - 1], 24, 5.2, 14.8, 9.2, -2.2, 0.78, 3.15, 0xddd4c8);
+// East portable winch engine (crisp white steam jets!)
+pushPuffSource(() => eastSteamPos, 15, 3.2, 7.6, 4.0, -1.2, 0.48, 1.72, 0xf2ece5);
+// Forge & Haussmann chimney wisps
+for (let ci = 0; ci < chimneySmokeSources.length - 1; ci++) {
+  const src = chimneySmokeSources[ci];
+  pushPuffSource(() => src, 9, 4.8, 7.5, 5.4, -1.4, 0.46, 1.55, 0xe4ddd4);
+}
+// Riverboat funnel smoke! (computed dynamically against riverboat current pos at t!)
+let boatFunnelWorld = new THREE.Vector3(0, 1, seineCenterZ(0));
+pushPuffSource(() => boatFunnelWorld, 18, 3.6, 5.8, -4.6, -0.8, 0.50, 1.88, 0xe8e1d7);
+// Tiny steam puffs near 4 riveting stations!
+for (const idx of [0, 3, 5, 8]) {
+  const sp = sparkStations[idx].pos;
+  pushPuffSource(() => sp, 6, 2.2, 3.8, 2.0, -0.6, 0.34, 0.98, 0xf5efe6);
+}
+
+const puffIM = new THREE.InstancedMesh(puffGeo, new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0.0, transparent: true, opacity: 0.84 }), puffDefs.length);
+{
+  const c = new THREE.Color();
+  for (let i = 0; i < puffDefs.length; i++) puffIM.setColorAt(i, c.setHex(puffDefs[i].col));
+  puffIM.instanceColor.needsUpdate = true;
+}
+scene.add(puffIM);
+
+// Subtle falling water droplets spilling off the East Seine edge!
+const DROP_COUNT = 26;
+const dropMeta = [];
+const dropIM = new THREE.InstancedMesh(roundedTinyGeo, new THREE.MeshBasicMaterial({ color: 0xaed4e0, transparent: true, opacity: 0.72 }), DROP_COUNT);
+scene.add(dropIM);
+const eastSeineZ = seineCenterZ(56.0);
+for (let i = 0; i < DROP_COUNT; i++) {
+  dropMeta.push({ z: eastSeineZ + rand(-7.6, 7.6), life: rand(1.1, 1.9), phase: rand(0, 1), vx: rand(0.6, 1.4), s: rand(0.28, 0.56) });
+}
+
+// 7 Floating Satellite Rock Islets hanging visibly beneath & flanking the main island!
+const satellites = [
+  { x: -34, y: -22, z: 18, s: [4.6, 3.4, 3.8], p: 0.2 },
+  { x: 30, y: -23, z: 22, s: [4.2, 3.2, 3.4], p: 1.5 },
+  { x: -6, y: -27.5, z: 28, s: [3.6, 3.0, 3.2], p: 2.7 },
+  { x: 16, y: -27.0, z: 16, s: [3.2, 2.5, 2.8], p: 3.9 },
+  { x: -46, y: -15, z: 32, s: [2.8, 2.4, 2.6], p: 5.0 },
+  { x: 46, y: -17, z: 24, s: [3.0, 2.6, 2.5], p: 0.8 },
+  { x: -20, y: -25.5, z: 30, s: [2.6, 2.2, 2.4], p: 4.3 },
+];
+const satMeshes = [];
+for (const s of satellites) {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(roundedCubeGeo, new THREE.MeshStandardMaterial({ color: 0x8f7a62, roughness: 0.92 }));
+  top.scale.set(s.s[0], s.s[1] * 0.55, s.s[2]);
+  top.position.y = s.s[1] * 0.25;
+  const bot = new THREE.Mesh(roundedCubeGeo, new THREE.MeshStandardMaterial({ color: 0x5c5552, roughness: 0.94 }));
+  bot.scale.set(s.s[0] * 0.65, s.s[1] * 0.55, s.s[2] * 0.65);
+  bot.position.y = -s.s[1] * 0.25;
+  g.add(top, bot);
+  g.position.set(s.x, s.y, s.z);
+  scene.add(g);
+  satMeshes.push({ g, baseY: s.y, phase: s.p });
+}
+
+  // 6 Soft Warm Sunlit Voxel Cloud Clusters drifting slowly behind/around the island!
+  // (using puffGeo for cleaner soft beveled voxel clouds!)
+const clouds = [];
+const cloudDefs = [
+  { x: -96, y: 54, z: -98, s: 1.45, speed: 0.9 },
+  { x: -64, y: 74, z: -120, s: 1.65, speed: 0.72 },
+  { x: 64, y: 66, z: -102, s: 1.55, speed: 0.85 },
+  { x: 112, y: 44, z: -72, s: 1.3, speed: 1.05 },
+  { x: -116, y: 32, z: -48, s: 1.25, speed: 0.95 },
+  { x: 48, y: 86, z: -132, s: 1.5, speed: 0.65 },
+];
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfbe8d4, roughness: 0.94, emissive: 0xd99f72, emissiveIntensity: 0.14 });
+for (const cd of cloudDefs) {
+  const cg = new THREE.Group();
+  const puffs = [[0, 0, 0, 14, 4.5, 8], [-6, -0.8, 1.5, 9, 3.6, 6.5], [6.5, -0.6, -1.0, 10, 3.8, 6.5], [1.5, 2.5, 0.5, 8.5, 3.6, 6]];
+  for (const [ox, oy, oz, sx, sy, sz] of puffs) {
+    const m = new THREE.Mesh(puffGeo, cloudMat);
+    m.scale.set(sx * cd.s, sy * cd.s, sz * cd.s);
+    m.position.set(ox * cd.s, oy * cd.s, oz * cd.s);
+    cg.add(m);
+  }
+  scene.add(cg);
+  clouds.push({ g: cg, ...cd });
+}
+
+// =============================================================================
+// DETERMINISTIC POSE & RENDER FUNCTION: window.renderAt(t)
+// =============================================================================
+const _dummy = new THREE.Object3D();
+const _pA = new THREE.Vector3();
+const _pB = new THREE.Vector3();
+const _pPos = new THREE.Vector3();
+const _zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+
+function poseSceneAt(t) {
+  // Clamp / wrap cleanly for continuous motion at t=0..14
+  waterUniforms.uTime.value = t;
+
+  // Practical warm light flicker
+  fireboxLight.intensity = 17.5 + Math.sin(t * 14.0) * 2.5 + Math.cos(t * 23.0) * 1.4;
+  forgeLight.intensity = 15.0 + Math.sin(t * 11.5 + 1.1) * 2.2;
+
+  // Steam engine flywheel & piston + portable winch drum + quay unloading crane
+  flywheelGroup.rotation.z = -t * 3.1;
+  pistonRodGroup.position.x = steamEnginePos.x - 0.55 + Math.sin(t * 3.1) * 0.42;
+  winchDrumGroup.rotation.z = t * 2.6;
+  quayCraneJib.rotation.y = 0.25 + Math.sin(t * 0.55 + 0.4) * 0.22;
+
+  // 4 Creeper cranes slewing + hoisting girders on twin pendulum chains!
+  for (const cr of cranes) {
+    const yaw = cr.baseYaw + Math.sin(t * cr.yawFreq + cr.phase) * cr.yawAmp;
+    cr.jibPivot.rotation.y = yaw;
+    const chLen = cr.chainBase + Math.sin(t * cr.hoistFreq + cr.phase * 1.7) * cr.chainAmp;
+    const swayZ = Math.sin(t * 1.35 + cr.phase) * cr.swingAmp;
+    const swayX = Math.cos(t * 1.12 + cr.phase * 0.8) * (cr.swingAmp * 0.65);
+    cr.loadPivot.rotation.set(swayX, Math.sin(t * 0.6 + cr.phase) * 0.16, swayZ);
+    const halfSpan = cr.girderLen * 0.30;
+    cr.chainL.scale.set(0.085, chLen, 0.085);
+    cr.chainL.position.set(-halfSpan, -chLen * 0.5, 0);
+    cr.chainR.scale.set(0.085, chLen, 0.085);
+    cr.chainR.position.set(halfSpan, -chLen * 0.5, 0);
+    cr.loadGroup.position.set(0, -chLen, 0);
+  }
+
+  // Riverboat sailing smoothly along the Seine right under Pont d'Iena's center arch!
+  const bx = lerp(-28.5, 28.5, t / DURATION);
+  const bz = seineCenterZ(bx) + 1.05; // hugs center-south channel, clears moored barge cleanly!
+  const bYaw = -Math.atan(seineSlope(bx));
+  riverboat.position.set(bx, WATER_Y + Math.sin(t * 2.2) * 0.04, bz);
+  riverboat.rotation.set(Math.sin(t * 1.7) * 0.015, bYaw, Math.cos(t * 2.4) * 0.012);
+  boatWakeUniform.value.set(bx, WATER_Y, bz);
+  boatFunnelWorld.copy(boatFunnelTipLocal).applyAxisAngle(_up, bYaw).add(riverboat.position);
+
+  // Horse-drawn iron carts trotting around the Champ de Mars dirt loop!
+  for (const ct of carts) {
+    const u = (ct.u0 + t * ct.speed) % 1.0;
+    const pos = cartCurve.getPointAt(u);
+    const tan = cartCurve.getTangentAt(u);
+    ct.group.position.set(pos.x, 0.02, pos.z);
+    ct.group.rotation.set(0, Math.atan2(tan.x, tan.z), 0);
+    const dist = u * 160;
+    for (const w of ct.wheels) w.rotation.x = t * 5.2 + dist * 0.2;
+    for (const hl of ct.horseLegs) {
+      hl.mesh.rotation.x = Math.sin(t * 9.0 + hl.phase) * 0.48;
+      hl.mesh.position.z = hl.baseZ + Math.sin(t * 9.0 + hl.phase) * 0.14;
+    }
+  }
+
+  // Carriages crossing Pont d'Iena & boulevards
+  for (const cg of carriages) {
+    if (cg.type === 'bridge') {
+      const span = BRIDGE_Z1 - BRIDGE_Z0;
+      const travel = ((cg.z0 - BRIDGE_Z0) + cg.dir * cg.speed * t + span * 10) % span;
+      const z = BRIDGE_Z0 + travel;
+      const y = bridgeDeckY(z) + 0.34;
+      const slope = bridgeDeckSlopeZ(z) * cg.dir;
+      cg.group.position.set(cg.laneX, y, z);
+      cg.group.rotation.set(-Math.atan(slope), cg.dir > 0 ? 0 : Math.PI, 0);
+    } else {
+      const u = (cg.u0 + t * cg.speed) % 1.0;
+      const x = lerp(cg.p0[0], cg.p1[0], u);
+      const z = lerp(cg.p0[1], cg.p1[1], u);
+      cg.group.position.set(x, 0.02, z);
+      cg.group.rotation.set(0, Math.atan2(cg.p1[0] - cg.p0[0], cg.p1[1] - cg.p0[1]), 0);
+    }
+    for (const w of cg.wheels) w.rotation.x = t * 6.0;
+    for (const hl of cg.horseLegs) {
+      hl.mesh.rotation.x = Math.sin(t * 10.5 + hl.phase) * 0.50;
+      hl.mesh.position.z = hl.baseZ + Math.sin(t * 10.5 + hl.phase) * 0.14;
+    }
+  }
+
+  // Pigeons circling the tower with flapping wings & banked turns!
+  for (let i = 0; i < PIGEON_COUNT; i++) {
+    const m = pigeonMeta[i];
+    const ang = m.phase + t * m.omega;
+    const px = TOWER_X + Math.cos(ang) * m.rx;
+    const pz = TOWER_Z + Math.sin(ang) * m.rz;
+    const py = m.baseY + Math.sin(ang * 2.0 + m.phase) * m.bobAmp;
+    const vx = -Math.sin(ang) * m.rx * m.omega;
+    const vz = Math.cos(ang) * m.rz * m.omega;
+    const yaw = Math.atan2(vx, vz);
+    const bank = m.omega > 0 ? -0.30 : 0.30;
+    const flap = Math.sin(t * m.flapFreq + m.phase * 3.0) * 0.65;
+
+    _dummy.position.set(px, py, pz);
+    _dummy.rotation.set(0, yaw, bank);
+    _dummy.scale.set(0.24, 0.22, 0.56);
+    _dummy.updateMatrix();
+    pigeonBodyIM.setMatrixAt(i, _dummy.matrix);
+
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    for (const [side, im] of [[-1, pigeonWingLIM], [1, pigeonWingRIM]]) {
+      const wx = side * 0.28;
+      _dummy.position.set(px + wx * cosY, py + Math.sin(flap) * 0.16, pz - wx * sinY);
+      _dummy.rotation.set(0, yaw, bank + side * flap);
+      _dummy.scale.set(0.54, 0.08, 0.28);
+      _dummy.updateMatrix();
+      im.setMatrixAt(i, _dummy.matrix);
+    }
+  }
+  pigeonBodyIM.instanceMatrix.needsUpdate = true;
+  pigeonWingLIM.instanceMatrix.needsUpdate = true;
+  pigeonWingRIM.instanceMatrix.needsUpdate = true;
+
+  // All ~330 tiny voxel people (~3 voxels tall!)
+  let pi = 0;
+  for (let i = 0; i < NP; i++) {
+    const p = people[i];
+    let x = p.x, y = p.y, z = p.z, yaw = p.yaw;
+    let stride = 0, bob = 0, hammerAng = 0;
+
+    if (p.kind === 'walker') {
+      // Triangle ping-pong walk loop so walkers never pop!
+      const raw = (p.phase + t * p.speed) % 2.0;
+      const forward = raw <= 1.0;
+      const u = forward ? raw : 2.0 - raw;
+      x = lerp(p.a[0], p.b[0], u);
+      y = lerp(p.a[1], p.b[1], u);
+      z = lerp(p.a[2], p.b[2], u);
+      if (p.isBridge) y = bridgeDeckY(z) + 0.55;
+      const dx = (p.b[0] - p.a[0]) * (forward ? 1 : -1);
+      const dz = (p.b[2] - p.a[2]) * (forward ? 1 : -1);
+      yaw = Math.atan2(dx, dz);
+      const walkFreq = 8.5 + (i % 3) * 0.7;
+      stride = Math.sin(t * walkFreq + p.phase * 5.0) * 0.42;
+      bob = Math.abs(Math.sin(t * walkFreq + p.phase * 5.0)) * 0.09;
+    } else if (p.kind === 'riveter') {
+      const cyc = (t * p.hammerFreq + p.phase) % (Math.PI * 2);
+      // Fast snap down onto rivet!
+      hammerAng = cyc < 4.5 ? lerp(-0.5, 1.35, cyc / 4.5) : lerp(1.35, -0.5, (cyc - 4.5) / (Math.PI * 2 - 4.5));
+      bob = Math.sin(cyc) * 0.05;
+    } else {
+      bob = Math.sin(t * 2.2 + p.phase) * 0.04;
+      yaw += Math.sin(t * 0.7 + p.phase) * 0.14;
+    }
+
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const localToWorld = (lx, ly, lz) => [x + lx * cosY + lz * sinY, y + ly, z - lx * sinY + lz * cosY];
+
+    // Torso / flared bustled skirt + tapered upper bodice for 1880s ladies!
+    if (p.isLady) {
+      _dummy.position.set(x, y + 0.68 + bob, z);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.scale.set(0.84, 1.16, 0.94); // wide bustled skirt
+      _dummy.updateMatrix();
+      pTorsoIM.setMatrixAt(i, _dummy.matrix);
+
+      _dummy.position.set(x, y + 1.48 + bob, z);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.scale.set(0.56, 0.62, 0.44); // slimmer upper bodice!
+      _dummy.updateMatrix();
+      pBodiceIM.setMatrixAt(i, _dummy.matrix);
+    } else {
+      _dummy.position.set(x, y + 1.18 + bob, z);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.scale.set(0.68, 1.02, 0.46);
+      _dummy.updateMatrix();
+      pTorsoIM.setMatrixAt(i, _dummy.matrix);
+      pBodiceIM.setMatrixAt(i, _zeroMat);
+    }
+
+    // Legs
+    const legH = p.isLady ? 0.24 : 0.74;
+    const legY = p.isLady ? 0.14 : 0.37;
+    const [llx, lly, llz] = localToWorld(-0.18, legY, stride * 0.28);
+    _dummy.position.set(llx, lly, llz);
+    _dummy.rotation.set(stride, yaw, 0);
+    _dummy.scale.set(0.24, legH, 0.24);
+    _dummy.updateMatrix();
+    pLegLIM.setMatrixAt(i, _dummy.matrix);
+
+    const [rlx, rly, rlz] = localToWorld(0.18, legY, -stride * 0.28);
+    _dummy.position.set(rlx, rly, rlz);
+    _dummy.rotation.set(-stride, yaw, 0);
+    _dummy.scale.set(0.24, legH, 0.24);
+    _dummy.updateMatrix();
+    pLegRIM.setMatrixAt(i, _dummy.matrix);
+
+    // Head
+    _dummy.position.set(x, y + 1.98 + bob, z);
+    _dummy.rotation.set(0, yaw, 0);
+    _dummy.scale.set(0.46, 0.46, 0.46);
+    _dummy.updateMatrix();
+    pHeadIM.setMatrixAt(i, _dummy.matrix);
+
+    // Hat (tall black top hat WITH brim, bowler, bonnet, or worker cap!)
+    if (p.hatType === 'tophat') {
+      _dummy.position.set(x, y + 2.52 + bob, z);
+      _dummy.scale.set(0.42, 0.56, 0.42);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.updateMatrix();
+      pHatIM.setMatrixAt(i, _dummy.matrix);
+      _dummy.position.set(x, y + 2.24 + bob, z);
+      _dummy.scale.set(0.68, 0.10, 0.68);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.updateMatrix();
+      pHatBrimIM.setMatrixAt(i, _dummy.matrix);
+    } else if (p.hatType === 'bowler') {
+      _dummy.position.set(x, y + 2.30 + bob, z);
+      _dummy.scale.set(0.50, 0.24, 0.50);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.updateMatrix();
+      pHatIM.setMatrixAt(i, _dummy.matrix);
+      _dummy.position.set(x, y + 2.21 + bob, z);
+      _dummy.scale.set(0.64, 0.08, 0.64);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.updateMatrix();
+      pHatBrimIM.setMatrixAt(i, _dummy.matrix);
+    } else if (p.hatType === 'bonnet') {
+      _dummy.position.set(x, y + 2.28 + bob, z);
+      _dummy.scale.set(0.62, 0.22, 0.58);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.updateMatrix();
+      pHatIM.setMatrixAt(i, _dummy.matrix);
+      pHatBrimIM.setMatrixAt(i, _zeroMat);
+    } else {
+      _dummy.position.set(x, y + 2.26 + bob, z);
+      _dummy.scale.set(0.50, 0.20, 0.56);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.updateMatrix();
+      pHatIM.setMatrixAt(i, _dummy.matrix);
+      pHatBrimIM.setMatrixAt(i, _zeroMat);
+    }
+
+    // Right arm (hammer swinging for riveters, subtle balance sway otherwise!)
+    const [ax, ay, az] = localToWorld(p.isLady ? 0.36 : 0.46, 1.38 + bob, p.kind === 'riveter' ? 0.25 : 0);
+    _dummy.position.set(ax, ay, az);
+    _dummy.rotation.set(p.kind === 'riveter' ? hammerAng : -stride * 0.8, yaw, 0);
+    _dummy.scale.set(0.18, 0.62, 0.18);
+    _dummy.updateMatrix();
+    pArmIM.setMatrixAt(i, _dummy.matrix);
+
+    // Hammer only for riveters
+    if (p.kind === 'riveter') {
+      const [hx, hy, hz] = localToWorld(0.46, 1.32 + bob + Math.cos(hammerAng) * 0.45, 0.25 + Math.sin(hammerAng) * 0.45);
+      _dummy.position.set(hx, hy, hz);
+      _dummy.rotation.set(hammerAng + 0.5, yaw, 0);
+      _dummy.scale.set(0.18, 0.72, 0.18);
+      _dummy.updateMatrix();
+      pHammerIM.setMatrixAt(i, _dummy.matrix);
+    } else {
+      pHammerIM.setMatrixAt(i, _zeroMat);
+    }
+
+    // Colorful 1880s Parasols with stick joined exactly along tilted canopy axis!
+    if (p.parasol) {
+      const tiltZ = -(0.22 + Math.sin(t * 1.4 + p.phase) * 0.06);
+      const stickLen = 1.45;
+      const [handX, handY, handZ] = localToWorld(0.32, 1.45 + bob, 0.10);
+      // Vector along tilted parasol axis in local frame: rotated (0, 1, 0) by Z=tiltZ
+      const axX = -Math.sin(tiltZ), axY = Math.cos(tiltZ);
+      const [tipX, tipY, tipZ] = localToWorld(0.32 + axX * stickLen, 1.45 + bob + axY * stickLen, 0.10);
+      const [midX, midY, midZ] = localToWorld(0.32 + axX * stickLen * 0.5, 1.45 + bob + axY * stickLen * 0.5, 0.10);
+
+      _dummy.position.set(tipX, tipY, tipZ);
+      _dummy.rotation.set(0, yaw, tiltZ);
+      _dummy.scale.set(1.0, 1.0, 1.0);
+      _dummy.updateMatrix();
+      pParasolIM.setMatrixAt(pi, _dummy.matrix);
+
+      _dummy.position.set(midX, midY, midZ);
+      _dummy.rotation.set(0, yaw, tiltZ);
+      _dummy.scale.set(0.08, stickLen, 0.08);
+      _dummy.updateMatrix();
+      pParasolStickIM.setMatrixAt(pi, _dummy.matrix);
+      pi++;
+    }
+  }
+  for (const im of [pTorsoIM, pHeadIM, pLegLIM, pLegRIM, pHatIM, pHatBrimIM, pBodiceIM, pArmIM, pHammerIM, pParasolIM, pParasolStickIM]) {
+    im.instanceMatrix.needsUpdate = true;
+  }
+
+  // Fluttering French Tricolore banner atop 1st platform SE flagpole!
+  for (let fi = 0; fi < flagSegs.length; fi++) {
+    const fs = flagSegs[fi];
+    const wave = Math.sin(t * 5.8 - fi * 1.15) * (0.08 + fi * 0.09);
+    fs.mesh.position.set(TOWER_X + 9.4 + fs.ox, 26.05 + wave * 0.25, TOWER_Z + 9.4 + wave);
+    fs.mesh.rotation.y = Math.sin(t * 5.8 - fi * 1.15) * 0.22;
+  }
+
+  // HDR glowing orange rivet sparks arcing under gravity!
+  for (let i = 0; i < TOTAL_SPARKS; i++) {
+    const sm = sparkMeta[i];
+    const st = sparkStations[sm.si];
+    const age = ((t + sm.offset * sm.life + st.phase * 0.15) % sm.life);
+    const u = age / sm.life;
+    const x = st.pos.x + sm.vx * age;
+    const y = st.pos.y + sm.vy * age - 4.9 * age * age;
+    const z = st.pos.z + sm.vz * age;
+    const s = lerp(0.28, 0.04, u * u);
+    _dummy.position.set(x, y, z);
+    _dummy.rotation.set(age * 8, age * 6, 0);
+    _dummy.scale.set(s, s * 1.4, s);
+    _dummy.updateMatrix();
+    sparkIM.setMatrixAt(i, _dummy.matrix);
+  }
+  sparkIM.instanceMatrix.needsUpdate = true;
+
+  // Deterministic rising, expanding, wind-drifting steam & smoke voxel puffs!
+  for (let i = 0; i < puffDefs.length; i++) {
+    const pf = puffDefs[i];
+    const orig = pf.originFn();
+    const u = (pf.phase + t / pf.life) % 1.0;
+    const env = Math.sin(u * Math.PI); // soft appear & shrink out cleanly
+    const s = lerp(pf.scale0, pf.scale1, Math.pow(u, 0.72)) * (0.35 + env * 0.75);
+    const px = orig.x + pf.jitter[0] + pf.driftX * u * u + Math.sin(t * 1.4 + i) * 0.25 * u;
+    const py = orig.y + pf.jitter[1] + pf.rise * u;
+    const pz = orig.z + pf.jitter[2] + pf.driftZ * u * u;
+    // Prevent riverboat funnel smoke puffs from clipping right through Pont d'Iena stone deck!
+    if (Math.abs(px) < 4.4 && pz > BRIDGE_Z0 && pz < BRIDGE_Z1 && py > 0.2 && py < bridgeDeckY(pz) + 1.35) {
+      puffIM.setMatrixAt(i, _zeroMat);
+      continue;
+    }
+    _dummy.position.set(px, py, pz);
+    _dummy.rotation.set(u * 0.4 + i * 0.3, u * 0.35, i * 0.25);
+    _dummy.scale.set(s, s * 0.90, s);
+    _dummy.updateMatrix();
+    puffIM.setMatrixAt(i, _dummy.matrix);
+  }
+  puffIM.instanceMatrix.needsUpdate = true;
+
+  // Falling water droplets spilling off the East Seine edge!
+  for (let i = 0; i < DROP_COUNT; i++) {
+    const d = dropMeta[i];
+    const u = (d.phase + t / d.life) % 1.0;
+    const age = u * d.life;
+    const x = 56.15 + d.vx * age;
+    const y = WATER_Y - 0.15 - 6.8 * age * age;
+    const s = d.s * (1.0 - u * 0.6);
+    _dummy.position.set(x, y, d.z);
+    _dummy.rotation.set(0, 0, 0);
+    _dummy.scale.set(s * 0.7, s * 1.65, s * 0.7);
+    _dummy.updateMatrix();
+    dropIM.setMatrixAt(i, _dummy.matrix);
+  }
+  dropIM.instanceMatrix.needsUpdate = true;
+
+  // Subtle floating satellite rock islets gently bobbing under the island
+  for (const sm of satMeshes) {
+    sm.g.position.y = sm.baseY + Math.sin(t * 0.85 + sm.phase) * 0.55;
+    sm.g.rotation.y = Math.sin(t * 0.22 + sm.phase) * 0.08;
+  }
+
+  // Slow sunlit voxel clouds drifting behind the diorama
+  for (const cd of clouds) {
+    cd.g.position.set(cd.x + t * cd.speed, cd.y + Math.sin(t * 0.35 + cd.x) * 0.5, cd.z);
+  }
+}
+
+// =============================================================================
+// CINEMATIC CAMERA (~25 deg orbit + gentle push-in toward the Eiffel Tower!)
+// =============================================================================
+function setCinematicCamera(t) {
+  const u = clamp(t / DURATION, 0, 1);
+  // Mostly linear blend so movement is unmistakable right on frame 1!
+  const ease = lerp(u, u * u * (3 - 2 * u), 0.22);
+  const azDeg = lerp(25.5, 0.5, ease); // ~25° graceful orbit across the front!
+  const az = THREE.MathUtils.degToRad(azDeg);
+  const elDeg = lerp(18.5, 16.5, ease);
+  const el = THREE.MathUtils.degToRad(elDeg);
+  const dist = lerp(216.0, 186.0, ease); // keeps FULL tower crown + underside rocks & islets framed all 14s!
+
+  const tgtX = lerp(0.0, 0.0, ease);
+  const tgtY = lerp(19.0, 21.5, ease);
+  const tgtZ = lerp(0.0, -3.5, ease);
+
+  camera.position.set(
+    tgtX + Math.sin(az) * Math.cos(el) * dist,
+    tgtY + Math.sin(el) * dist,
+    tgtZ + Math.cos(az) * Math.cos(el) * dist
+  );
+  camera.lookAt(tgtX, tgtY, tgtZ);
+  controls.target.set(tgtX, tgtY, tgtZ);
+  skyMesh.position.copy(camera.position);
+}
+
+// =============================================================================
+// PUBLIC DETERMINISTIC API + LIVE PLAYBACK LOOP
+// =============================================================================
+let captureMode = false;
+
+window.renderAt = function renderAt(t) {
+  captureMode = true;
+  poseSceneAt(t);
+  setCinematicCamera(t);
+  composer.render();
+};
+
+// Optional inspection helper strictly for QA verification (never used in playback/renderAt)
+window.__inspectAt = function inspectAt(t, pos, target) {
+  captureMode = true;
+  poseSceneAt(t);
+  camera.position.set(pos[0], pos[1], pos[2]);
+  camera.lookAt(target[0], target[1], target[2]);
+  skyMesh.position.copy(camera.position);
+  composer.render();
+};
+
+window.__resizeRender = function resizeRender(w, h) {
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  composer.setSize(w, h);
+  bloomPass.resolution.set(w, h);
+};
+
+window.addEventListener('resize', () => {
+  if (captureMode) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  window.__resizeRender(w, h);
+});
+
+// Initial frame at t = 0
+poseSceneAt(0);
+setCinematicCamera(0);
+composer.render();
+window.__PARIS_READY = true;
+
+// Smooth live playback when opened normally in a browser
+const startWall = performance.now();
+function animate() {
+  if (captureMode) return;
+  requestAnimationFrame(animate);
+  const t = ((performance.now() - startWall) * 0.001) % DURATION;
+  poseSceneAt(t);
+  if (!userInteracted) {
+    setCinematicCamera(t);
+  } else {
+    controls.update();
+  }
+  composer.render();
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

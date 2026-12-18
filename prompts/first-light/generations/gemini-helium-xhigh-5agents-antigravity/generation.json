@@ -1,0 +1,59 @@
+{
+  "label": "Gemini Helium (xhigh, 5 agents, Antigravity)",
+  "harness": "Antigravity (T3 Code), 5 delegated agents sharing one folder",
+  "model_requested": "gemini-helium (thought_level xhigh), 5 cooperating agents",
+  "model_reported": "gemini-helium-xhigh",
+  "provider": "Google Antigravity",
+  "reasoning_effort": "xhigh",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Direct3D 11)",
+  "three_js": "0.180.0",
+  "date": "2026-12-18",
+  "agent_count": 5,
+  "agents": [
+    "Starship (src/world/ship/)",
+    "Shipyard & Planet (src/world/yard/)",
+    "Film & VFX (src/film/)",
+    "Sound & Score (src/audio/)",
+    "Producer & QA (harness, GPU pipe-to-ffmpeg renderer, integration, verification)"
+  ],
+  "build_time_minutes": 21.5,
+  "build_time_seconds": 1291,
+  "timeline_local": {
+    "prompt_sent": "2026-12-18T10:55:50-06:00",
+    "yard_done": "2026-12-18T11:05:09-06:00",
+    "ship_done": "2026-12-18T11:06:13-06:00",
+    "film_done": "2026-12-18T11:07:11-06:00",
+    "audio_done": "2026-12-18T11:10:09-06:00",
+    "mp4_finished": "2026-12-18T11:16:17-06:00",
+    "final_reply": "2026-12-18T11:17:21-06:00"
+  },
+  "tokens": {
+    "input": 1373236,
+    "cache_read_input": 29305830,
+    "output": 534284,
+    "total": 31213350
+  },
+  "model_steps": 252,
+  "follow_up_messages": [
+    "Re-triggered Sound & Score once status/film.done landed to export final cues and render final cue-synced out/soundtrack.wav."
+  ],
+  "video": {
+    "file": "first_light_share.mp4",
+    "master_size_bytes": 178461073,
+    "share_size_bytes": 51236344,
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 2400,
+    "duration_seconds": 40.0,
+    "codec": "H.264 High, yuv420p, faststart",
+    "audio": "AAC LC, 48000 Hz, stereo, -14.0 LUFS, -1.4 dBTP (master)",
+    "peak_flashes_per_second": 0
+  },
+  "notes": "5-agent Gemini Helium (xhigh) recreation of FIRST LIGHT in one shared folder using a 5-role split of CONTRACT.md (Starship, Shipyard & Planet, Film & VFX, Sound & Score, Producer & QA). Zero downloaded models, textures, images, or audio. Master CRF 17 MP4 was 170.2 MiB; transcoded to first_light_share.mp4 (CRF 22, 10 Mbps cap, faststart) to fit GitHub's 100 MB limit.",
+  "not_in_repo": [
+    "node_modules",
+    "out/first_light.mp4 (170 MiB master)",
+    "out/soundtrack.wav"
+  ]
+}

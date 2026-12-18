@@ -11,6 +11,14 @@ Each generation delivers:
 
 Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty output folder.
 
+## December 18, 2026 generation
+
+| Generation | First still | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [Gemini Helium (xhigh)](generations/gemini-helium-xhigh-antigravity/) | <img src="generations/gemini-helium-xhigh-antigravity/stills/mp4_00_0s.png" width="260" alt="Gemini Helium xhigh Paris 1888, first still"> | Antigravity (T3 Code) | xhigh | 11m 25s | [video](generations/gemini-helium-xhigh-antigravity/paris.mp4) · [html](generations/gemini-helium-xhigh-antigravity/paris.html) · [notes](generations/gemini-helium-xhigh-antigravity/NOTES.md) |
+
+Gemini Helium (`gemini-helium-xhigh`) ran at `xhigh` effort through Antigravity (T3 Code) on release day (December 18, 2026), launched concurrently with Tokyo and Blockworld HDR Infinite on an NVIDIA GeForce RTX 5090. It built the 3,315-line HTML file (`three@0.187.0`) and rendered the 2× supersampled 1280×720 MP4 (CRF 16, `6.10 MiB`) in **11m 25s** over 31 model steps (`341,097` uncached input, `3,554,452` cache reads, `132,286` output = `4.03M` total tokens) with no follow-up messages.
+
 ## December 14, 2026 generation
 
 | Generation | First still | Harness | Effort | Build time | Files |

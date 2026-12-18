@@ -1,0 +1,50 @@
+{
+  "label": "Gemini Helium (xhigh, Antigravity)",
+  "harness": "Antigravity (T3 Code), as a delegated agent",
+  "model_requested": "gemini-helium (thought_level xhigh)",
+  "model_reported": "gemini-helium-xhigh",
+  "provider": "Google Antigravity",
+  "reasoning_effort": "xhigh",
+  "gpu": "NVIDIA GeForce RTX 5090 (ANGLE Direct3D 11)",
+  "three_js": "0.174.0",
+  "render_command": "npm install; node render.mjs",
+  "date": "2026-12-18",
+  "build_time_minutes": 12.0,
+  "build_time_seconds": 718,
+  "timeline_local": {
+    "prompt_sent": "2026-12-18T09:46:22-06:00",
+    "final_reply": "2026-12-18T09:58:20-06:00"
+  },
+  "tokens": {
+    "input": 214941,
+    "cache_read_input": 4152586,
+    "output": 185101,
+    "total": 4552628
+  },
+  "model_steps": 25,
+  "concurrent_runs": [
+    "paris (Gemini Helium xhigh)",
+    "blockworld-hdr-infinite (Gemini Helium xhigh)"
+  ],
+  "follow_up_messages": [],
+  "video": {
+    "file": "tokyo.mp4",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "duration_seconds": 12.0,
+    "codec": "H.264 High, yuv420p, faststart",
+    "crf": 16,
+    "audio": null,
+    "size_bytes": 12942579
+  },
+  "scene_stats": {
+    "html_lines": 2743,
+    "html_bytes": 131415
+  },
+  "notes": "Prompt sent word for word with {{FOLDER}} filled in, launched automatically as a fresh T3 Code delegated task on Gemini Helium (xhigh) when the model went live. Ran concurrently alongside Paris and Blockworld HDR Infinite on an NVIDIA GeForce RTX 5090.",
+  "not_in_repo": [
+    "node_modules"
+  ]
+}

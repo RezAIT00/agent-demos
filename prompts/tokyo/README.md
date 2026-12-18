@@ -11,6 +11,14 @@ Each generation delivers:
 
 Before sending the prompt, `{{FOLDER}}` is replaced with the path of an empty output folder.
 
+## December 18, 2026 generation
+
+| Generation | First still | Harness | Effort | Build time | Files |
+|---|---|---|---|---|---|
+| [Gemini Helium (xhigh)](generations/gemini-helium-xhigh-antigravity/) | <img src="generations/gemini-helium-xhigh-antigravity/stills/tokyo_00s.png" width="220" alt="Gemini Helium xhigh Tokyo, first still"> | Antigravity (T3 Code) | xhigh | 11m 58s | [video](generations/gemini-helium-xhigh-antigravity/tokyo.mp4) · [html](generations/gemini-helium-xhigh-antigravity/tokyo.html) · [notes](generations/gemini-helium-xhigh-antigravity/NOTES.md) |
+
+Gemini Helium (`gemini-helium-xhigh`) ran at `xhigh` effort through Antigravity (T3 Code) on December 18, 2026, concurrently with Paris 1888 and Blockworld HDR Infinite on an NVIDIA GeForce RTX 5090. It built the 2,743-line single-file diorama (`three@0.174.0`) and rendered the seamlessly looping 1080×1080 MP4 (CRF 16, `12.34 MiB`) in **11m 58s** over 25 model steps (`214,941` uncached input, `4,152,586` cache reads, `185,101` output = `4.55M` total tokens) with no follow-up messages.
+
 ## Side by side
 
 [`comparison.mp4`](comparison.mp4) plays all four local `Qwen4-35B-A3B` reasoning-effort runs in a 2×2 grid (1200×1200, 30 fps, 12 s): `xhigh` and `high` on top, `low` and `off` below. This is its frame at 6 s:
