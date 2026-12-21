@@ -1,0 +1,29 @@
+html,body{margin:0;height:100%;background:#e8472c;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{display:grid;place-items:center;transition:background-color .2s linear}
+canvas{display:block;touch-action:none;user-select:none;cursor:grab;outline:none}
+body.live canvas{opacity:0;transition:opacity .7s ease}
+body.live.on canvas{opacity:1}
+body.held canvas{cursor:grabbing}
+body.turn canvas{cursor:move}
+body.idle canvas{cursor:none}
+body.render{display:block;overflow:auto}
+body.render #ui,body.render #load{display:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#c4185f,#ff6a1a);transition:opacity .7s ease;pointer-events:none}
+.on #load{opacity:0}
+#load svg{width:min(34vmin,240px)}
+#load path{fill:none;stroke:#ffd23a;stroke-width:4.500;stroke-linecap:round;stroke-dasharray:100 100;animation:wind 2.600s cubic-bezier(.5,.05,.4,1) infinite,dye 7.800s linear infinite}
+@keyframes wind{0%{stroke-dashoffset:100}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
+@keyframes dye{0%,100%{stroke:#ffd23a}25%{stroke:#19e0d0}50%{stroke:#7cff4a}75%{stroke:#8a5cff}}
+#ui{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px;background:rgba(38,6,58,.42);backdrop-filter:blur(14px) saturate(1.500);-webkit-backdrop-filter:blur(14px) saturate(1.500);transition:opacity .35s ease}
+#ui[hidden]{display:none}
+.idle #ui{opacity:0;pointer-events:none}
+#ui button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer;display:grid;place-items:center;transition:background .15s ease,transform .15s ease}
+#ui button:hover{background:rgba(255,255,255,.16)}
+#ui button:active{transform:scale(.92)}
+#ui button:focus-visible{outline:2px solid #ffd23a;outline-offset:-2px}
+#ui svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}
+#ui .b,#ui .alt .a{display:none}
+#ui .alt .b{display:inline}
+#b-home{opacity:.35;pointer-events:none}
+.away #b-home{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){#load path{animation-duration:6s,12s}}

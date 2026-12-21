@@ -1,0 +1,7 @@
+import { chromium } from 'playwright-core'; import http from 'http'; import fs from 'fs'; import path from 'path';
+const root = path.resolve('../..'); const port = 41000 + Math.floor(Math.random() * 8000); const [,,A='15.9999',B='0',out='../shots/seam.png']=process.argv;
+const srv = http.createServer((q, r) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(port, '127.0.0.1');
+const b = await chromium.launchPersistentContext(path.resolve('./profile_shot'), { executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, viewport: { width: 1080, height: 1350 }, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] });
+const p = await b.newPage(); await p.goto(`http://127.0.0.1:${port}/tokyo-fireworks.html?render=1&ss=2`); await p.waitForFunction('window.ready===true', null, { timeout: 90000 });
+for (const [t,f] of [[+A,'../shots/sA.png'],[+B,'../shots/sB.png']]) { const u = await p.evaluate(t => { renderAt(t); return document.getElementById('c').toDataURL('image/png'); }, t); fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); }
+await b.close(); srv.close(); process.exit(0);

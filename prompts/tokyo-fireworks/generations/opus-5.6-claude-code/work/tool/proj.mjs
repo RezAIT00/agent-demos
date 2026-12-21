@@ -1,0 +1,3 @@
+import * as THREE from 'three'; const TAU=Math.PI*2; const cam=new THREE.PerspectiveCamera(31,.8,60,2600);
+const pose=t=>{const k=(1-Math.cos(TAU*t/16))/2,az=(8-40*k)*Math.PI/180,el=(23.5+4.2*k+.35*Math.sin(TAU*t/16))*Math.PI/180,D=652-44*k,tx=2+4*k,ty=55-5.5*k,tz=2;cam.position.set(tx+Math.sin(az)*Math.cos(el)*D,ty+Math.sin(el)*D,tz+Math.cos(az)*Math.cos(el)*D);cam.lookAt(tx,ty,tz);cam.updateMatrixWorld(true);};
+const P=JSON.parse(process.argv[2]); for(const p of P){ let s=[]; for(const t of [0,3,5,8,11,14]){pose(t);const v=new THREE.Vector3(...p).project(cam);s.push(`${((v.x*.5+.5)*1080).toFixed(0)},${((.5-v.y*.5)*1350).toFixed(0)}`);} console.log(p.join(','),'->',s.join('  ')); }

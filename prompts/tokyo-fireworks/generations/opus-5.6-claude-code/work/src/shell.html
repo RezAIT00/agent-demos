@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tokyo fireworks night</title>
+<style>
+html,body{margin:0;height:100%;background:#150c34;overflow:hidden}
+#c{display:block;width:100%;height:100%;touch-action:none;outline:none}
+body.render #c{width:1080px;height:1350px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 100%,#7a2450 0%,#2b1458 42%,#0d1240 100%);transition:opacity .9s;pointer-events:none}
+#load i{width:12px;height:12px;background:#ffc46a;box-shadow:0 0 24px 6px #ff9a3c88;animation:b 1.1s ease-in-out infinite}
+@keyframes b{50%{transform:scale(1.9) rotate(90deg);background:#ff5a7a}}
+#ui{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:8px}
+#ui button{all:unset;box-sizing:border-box;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#140d3a80;color:#ffe2b4;cursor:pointer;backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}
+#ui button:hover{background:#2a1c6ab0}#ui button:focus-visible{outline:2px solid #ffc46a;outline-offset:2px}
+#ui button[hidden]{display:none}
+#ui svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.render #ui,body.render #load{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Tokyo on fireworks night, a voxel island in the sky"></canvas>
+<div id="load"><i></i></div>
+<div id="ui">
+<button id="bs" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5m0-5l-5 5" style="display:none"/></svg></button>
+<button id="br" aria-label="Return to the film camera" title="Return to the film camera"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4v4h4"/></svg></button>
+</div>
+<script type="text/plain" id="snd">
+/*__SOUND__*/
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+/*__CODE__*/
+</script>
+</body>
+</html>

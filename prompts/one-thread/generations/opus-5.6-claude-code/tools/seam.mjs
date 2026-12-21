@@ -1,0 +1,2 @@
+import { open, shot } from './shoot.mjs'; import { execFileSync } from 'node:child_process'; const x = await open(); const o = { samples: 96 }, d = process.argv[2];
+await shot(x.pg, 0, o, d + '/k0.png'); await shot(x.pg, 30, o, d + '/k30.png'); await shot(x.pg, 30 - 1 / 60, o, d + '/k29.png'); await shot(x.pg, 1 / 60, o, d + '/k1.png'); await shot(x.pg, 2 / 60, o, d + '/k2.png'); await shot(x.pg, 0, o, d + '/k0b.png'); await x.close();
