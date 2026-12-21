@@ -1,0 +1,40 @@
+// Procedural tree templates (block lists). OWNER: agent A. Deterministic per seed. d = [dx,dy,dz,id,...], dy 1 = first block above ground.
+import { B } from './blocks.js';
+const cache = new Map();
+const rng = s => { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+class T { constructor(r) { this.m = new Map(); this.r = r; }
+  put(x, y, z, id, force) { x = Math.round(x); y = Math.round(y); z = Math.round(z); const k = (x + 64) | (z + 64) << 8 | (y + 16) << 16, o = this.m.get(k); if (o === undefined || (force && o >= B.oak_leaves)) this.m.set(k, id); }
+  line(a, b, id, th = 0) { const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2])) * 1.6) + 1; let px = null; for (let i = 0; i <= n; i++) { const t = i / n, x = Math.round(a[0] + (b[0] - a[0]) * t), y = Math.round(a[1] + (b[1] - a[1]) * t), z = Math.round(a[2] + (b[2] - a[2]) * t); this.put(x, y, z, id, 1); if (px && (x !== px[0]) + (y !== px[1]) + (z !== px[2]) > 1) this.put(x, px[1], z, id, 1); if (th) this.put(x, y - 1, z, id, 1); px = [x, y, z]; } }
+  // irregular leaf cloud: ellipsoid with lumps, thinner to the rim
+  blob(cx, cy, cz, rx, ry, id, dens = 1) { const r = this.r, R = Math.ceil(rx) + 1, ph = r() * 9, ph2 = r() * 9; for (let y = -Math.ceil(ry); y <= Math.ceil(ry); y++) for (let z = -R; z <= R; z++) for (let x = -R; x <= R; x++) { const q = Math.sqrt((x * x + z * z) / (rx * rx) + (y * y) / (ry * ry) * (y < 0 ? 1.7 : 1)); const l = .16 * Math.sin(x * 1.7 + ph) + .16 * Math.sin(z * 1.9 + ph2 + y) + .10 * Math.sin(y * 2.3 + ph); if (q + l > 1) continue; if (r() > dens * (q > .72 ? .66 : .97)) continue; this.put(cx + x, cy + y, cz + z, id); } }
+  out() { const d = []; let R = 0, top = 0; for (const [k, id] of this.m) { const x = (k & 255) - 64, z = ((k >> 8) & 255) - 64, y = (k >> 16) - 16; d.push(x, y, z, id); R = Math.max(R, Math.abs(x) + 1, Math.abs(z) + 1); top = Math.max(top, y); }
+    // drop floating leaves with no neighbour
+    return { d: Int16Array.from(d), r: Math.min(13, R), top }; } }
+function trunk(t, h, big, id, r, flare = big, lean = 0) { const a = r() * 6.28; const p = y => [Math.cos(a) * lean * (y / h) ** 1.6, y, Math.sin(a) * lean * (y / h) ** 1.6]; const top2 = big ? h * .58 : 0;
+  let px = 0, pz = 0; for (let y = -3; y <= h; y++) { const q = p(Math.max(0, y)); const nx = Math.round(q[0]), nz = Math.round(q[2]); if (nx !== px || nz !== pz) { t.put(px, y, pz, id, 1); if (nx !== px && nz !== pz) t.put(nx, y, pz, id, 1); px = nx; pz = nz; } t.put(q[0], y, q[2], id, 1); // a leaning trunk stays joined face to face
+    if (y <= top2) { t.put(q[0] + 1, y, q[2], id, 1); t.put(q[0], y, q[2] + 1, id, 1); t.put(q[0] + 1, y, q[2] + 1, id, 1); } }
+  if (flare) for (const [x, z] of [[-1, 0], [-1, 1], [2, 0], [2, 1], [0, -1], [1, -1], [0, 2], [1, 2]]) { const g = r(); const e = g < .30 ? 3 : g < .62 ? 1 : g < .8 ? 0 : -1; for (let y = -3; y <= e; y++) t.put(x, y, z, id, 1); if (e > 1 && r() < .6) { const s = [x < 0 ? -2 : x > 1 ? 3 : x, z < 0 ? -2 : z > 1 ? 3 : z]; for (let y = -3; y <= 0 + (r() < .4); y++) t.put(s[0], y, s[1], id, 1); } }
+  return p; }
+function broad(r, o) { const t = new T(r), h = o.h[0] + r() * (o.h[1] - o.h[0]); const p = trunk(t, h, o.big, o.log, r, o.big, o.lean * r()); const n = Math.round(o.n[0] + r() * (o.n[1] - o.n[0])); let az = r() * 6.28; const c0 = o.c0;
+  for (let i = 0; i < n; i++) { const f = i / (n - 1 || 1); az += 2.399 + (r() - .5) * .9; const y = h * (c0 + (1 - c0) * f * .96); const q = p(y); const prof = Math.sin(Math.PI * (.24 + .66 * f)) ; const len = o.R * prof * (.72 + .5 * r()); const el = o.el * (.55 + .9 * f) + (r() - .5) * .35; const e = [q[0] + Math.cos(az) * len, y + Math.sin(el) * len * .8 + (o.droop || 0) * len, q[2] + Math.sin(az) * len];
+    const mid = [(q[0] * .45 + e[0] * .55), (y * .5 + e[1] * .5) - .4, (q[2] * .45 + e[2] * .55)]; if (len > 2.6) { const f2 = o.big ? (r() < .5 ? 1 : .7) : .55; t.line([q[0], y, q[2]], [mix(q[0], mid[0], f2), mix(y, mid[1], f2), mix(q[2], mid[2], f2)], o.log); }
+    const L = o.lr * (.75 + .5 * r()); t.blob(e[0], e[1] + .3, e[2], L * 1.12, L * o.flat, o.leaf, o.dens); if (len > 3.4) { for (let k = 0; k < 2; k++) { const a2 = az + (k ? 1 : -1) * (.5 + .5 * r()), l2 = len * (.42 + .25 * r()); const s = [mid[0] + Math.cos(a2) * l2, mid[1] + .6 + r() * 1.6, mid[2] + Math.sin(a2) * l2]; t.blob(s[0], s[1] + .4, s[2], L * (.7 + .3 * r()), L * o.flat * .8, o.leaf, o.dens); } } }
+  const q = p(h); t.blob(q[0], h + .6, q[2], o.lr * .95, o.lr * o.flat * 1.05, o.leaf, o.dens); return t.out(); }
+const mix = (a, b, t) => a + (b - a) * t;
+function conifer(r, o) { const t = new T(r), h = Math.round(o.h[0] + r() * (o.h[1] - o.h[0])); const big = h > 23; const p = trunk(t, Math.floor(h * .84), big, B.pine_log, r, big, o.lean ? o.lean * r() : 0); const bare = o.bare * (.6 + .8 * r()); const side = o.wind ? r() * 6.28 : 0; let y = Math.max(2, h * bare), az = r() * 6;
+  while (y < h - 1) { const f = (y - h * bare) / (h * (1 - bare)); const R = Math.max(1.1, o.R * Math.pow(1 - f, .82) * (.80 + .44 * r()) + .7); const q = p(y); const nb = Math.max(4, Math.round(R * 2.3 + 1.5)); az += .7;
+    for (let i = 0; i < nb; i++) { const a = az + i / nb * 6.283 + (r() - .5) * .5; let len = R * (.66 + .5 * r()); if (o.wind) len *= .55 + .75 * Math.max(0, Math.cos(a - side)); if (r() < .07) continue; const cx = big && y < h * .58 ? .5 : 0; for (let s = .6; s <= len; s += .55) { const x = q[0] + cx + Math.cos(a) * s, z = q[2] + cx + Math.sin(a) * s, yy = y - s * s * .045 * (o.droop || 1) - .1 * s + (s > len - .9 ? .35 : 0); if (s < len * .42 && R > 3) t.put(x, yy, z, B.pine_log, 0); else t.put(x, yy, z, B.pine_leaves); if (s > .8 && r() < .52) t.put(x + Math.cos(a + 1.57) * .9, yy - (r() < .4 ? 1 : 0), z + Math.sin(a + 1.57) * .9, B.pine_leaves); if (s > .8 && r() < .52) t.put(x - Math.cos(a + 1.57) * .9, yy, z - Math.sin(a + 1.57) * .9, B.pine_leaves); } }
+    t.put(q[0] + 1, y, q[2], B.pine_leaves); t.put(q[0] - 1, y, q[2], B.pine_leaves); t.put(q[0], y, q[2] + 1, B.pine_leaves); t.put(q[0], y, q[2] - 1, B.pine_leaves); y += (R > 2.6 ? 1.9 : 1.35) + r() * .5; }
+  const q = p(h - 1); for (let y2 = Math.floor(h * .8); y2 < h; y2++) { const q2 = p(y2); t.put(q2[0], y2, q2[2], B.pine_leaves); } t.put(q[0], h, q[2], B.pine_leaves); t.put(q[0], h + 1, q[2], B.pine_leaves); if (h > 16) t.put(q[0], h + 2, q[2], B.pine_leaves); return t.out(); }
+export function treeTemplates(seed) { let c = cache.get(seed); if (c) return c; const mk = (n, s, f) => Array.from({ length: n }, (_, i) => f(rng(Math.imul(seed + 17, 7919) + s * 1009 + i * 31), i));
+  const O = B.oak_log, OL = B.oak_leaves; c = {
+    oakBig: mk(14, 1, r => broad(r, { h: [20, 30], big: 1, log: O, leaf: OL, n: [10, 14], c0: .54, R: 7.6, el: .62, lr: 2.9, flat: .62, dens: .92, lean: 1.5 })),
+    oakField: mk(8, 2, r => broad(r, { h: [10, 15], big: 1, log: O, leaf: OL, n: [9, 12], c0: .30, R: 7.4, el: .55, lr: 2.9, flat: .66, dens: .95, lean: 1 })),
+    oakSmall: mk(9, 3, r => broad(r, { h: [6, 11], big: 0, log: O, leaf: OL, n: [5, 8], c0: .36, R: 3.5, el: .7, lr: 1.9, flat: .72, dens: .88, lean: 1.4 })),
+    maple: mk(10, 4, r => broad(r, { h: [12, 19], big: 0, log: O, leaf: B.maple_leaves, n: [8, 12], c0: .44, R: 4.9, el: .85, lr: 2.35, flat: .74, dens: .9, lean: 1.2 })),
+    birch: mk(12, 5, r => broad(r, { h: [12, 20], big: 0, log: B.birch_log, leaf: B.birch_leaves, n: [9, 14], c0: .46, R: 3.0, el: .95, lr: 1.65, flat: .95, dens: .74, lean: 1.5, droop: -.06 })),
+    fir: mk(12, 6, r => conifer(r, { h: [18, 32], R: 4.7, bare: .16, droop: 1 })),
+    firSmall: mk(10, 7, r => conifer(r, { h: [5, 14], R: 2.7, bare: .08, droop: .8 })),
+    firWind: mk(6, 8, r => conifer(r, { h: [6, 12], R: 3.6, bare: .3, droop: .3, wind: 1, lean: 2.5 })),
+    scrub: mk(8, 9, r => broad(r, { h: [3, 5], big: 0, log: O, leaf: OL, n: [4, 6], c0: .4, R: 2.6, el: .5, lr: 1.5, flat: .7, dens: .75, lean: 1 })),
+  }; cache.set(seed, c); return c; }

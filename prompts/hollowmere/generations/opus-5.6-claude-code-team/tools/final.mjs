@@ -1,0 +1,9 @@
+// Final captures through the game's own photo mode: node tools/final.mjs <outdir> <W> <scale> shot[,shot] ['{"shot":{override}}']   (4K = 1920 wide at scale 2)
+// HUD captures: node tools/final.mjs <outdir> hud WxH shot,shot '{...}'   plain page screenshot with the HUD on
+import { openBrowser } from './browser.mjs'; import fs from 'node:fs';
+const [,, out, A, Bv, list, ov = '{}'] = process.argv; const over = JSON.parse(ov), hud = A === 'hud'; const [w, h] = hud ? Bv.split('x').map(Number) : [+A, Math.round(+A * 9 / 16)]; fs.mkdirSync(out, { recursive: true }); const p = await openBrowser({ width: w, height: h }); let bad = 0;
+try { const S = list.split(','); await p.boot('index.html?shot=' + S[0]); await p.eval(`__vx.renderer.setPreset('ultra');1`);
+  for (const s of S) { const t = Date.now(); await p.eval(`__vx.hold=false;__vx.setShot({...(__vx.SHOTS['${s}']||{}),...${JSON.stringify({ hud, ...(over[s] || {}) })},name:'${s}'});1`); await p.waitFor('__vx.shotReady', 40000); const f = `${out}/${(over[s] || {}).file || s}.png`;
+    if (hud) await p.png(f); else { const n = await p.eval(`__vx.renderer.capture({scale:${Bv}}).then(async b=>{const a=new Uint8Array(await b.arrayBuffer());let r='';for(let i=0;i<a.length;i+=32768)r+=String.fromCharCode.apply(null,a.subarray(i,i+32768));window.__png=btoa(r);__vx.hold=false;return __png.length})`); const parts = []; for (let i = 0; i < n; i += 8e6) parts.push(await p.eval(`__png.slice(${i},${i + 8e6})`)); await p.eval('window.__png=null;1'); fs.writeFileSync(f, Buffer.from(parts.join(''), 'base64')); console.log('saved', f, (fs.statSync(f).size / 1e6).toFixed(1) + ' MB'); }
+    console.log(s, ((Date.now() - t) / 1000).toFixed(1) + 's'); } } catch (e) { bad = 1; console.log('FAIL', e.message); }
+console.log('errors', p.errors.length, [...new Set(p.errors)].slice(0, 4)); await p.close(); process.exit(bad);

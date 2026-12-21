@@ -1,0 +1,28 @@
+-- before 15:22:31
+RUNNING     voxL                   running 0s     node test/perfmore.mjs test/out/perfmore
+2820 MHz, 4 %, 2897 MiB, 47.44 W
+    0      18448   C+G      -      -      -      0      -      -    opera.exe      
+    0     125732   C+G      3      0      -      -      -      -    T3 Code (Nightl
+2560x1440 performance runs 114/120/131 fps, median run 120.2 fps, 1% low 51.7 fps, p99 19.3 ms, worst 19.8 ms, over 25 ms: 0 of 688, gpu 7.3/7.7/7.5 ms, cpu 0.32 ms, internal 1282x722
+2560x1440 ultra runs 49/49/62 fps, median run 49.3 fps, 1% low 27.6 fps, p99 36.2 ms, worst 36.8 ms, over 25 ms: 23 of 303, gpu 16.5/19.7/18.2 ms, cpu 0.40 ms, internal 2180x1226
+1920x1080 performance runs 132/135/136 fps, median run 135.1 fps, 1% low 52.5 fps, p99 19.1 ms, worst 19.7 ms, over 25 ms: 0 of 720, gpu 6.5/7.0/5.9 ms, cpu 0.30 ms, internal 1076x604
+1920x1080 ultra runs 63/66/69 fps, median run 65.7 fps, 1% low 51.4 fps, p99 19.5 ms, worst 19.8 ms, over 25 ms: 0 of 378, gpu 15.1/15.4/14.9 ms, cpu 0.38 ms, internal 1828x1028
+console errors 0
+-- runs in time order
+17s 2560x1440 performance: 131 fps, main thread 0.3 ms, card P0, 2805 MHz, 10501 MHz, 97 %, 164.82 W
+20s 2560x1440 ultra: 62 fps, main thread 0.4 ms, card P0, 2805 MHz, 10501 MHz, 100 %, 176.50 W
+23s 1920x1080 performance: 136 fps, main thread 0.3 ms, card P0, 2805 MHz, 10501 MHz, 90 %, 149.58 W
+26s 1920x1080 ultra: 69 fps, main thread 0.4 ms, card P0, 2805 MHz, 10501 MHz, 100 %, 168.65 W
+30s 1920x1080 ultra: 66 fps, main thread 0.4 ms, card P0, 2805 MHz, 10501 MHz, 100 %, 168.30 W
+33s 1920x1080 performance: 132 fps, main thread 0.3 ms, card P0, 2805 MHz, 10501 MHz, 91 %, 157.06 W
+36s 2560x1440 ultra: 49 fps, main thread 0.4 ms, card P0, 2805 MHz, 10501 MHz, 100 %, 174.93 W
+39s 2560x1440 performance: 114 fps, main thread 0.3 ms, card P0, 2805 MHz, 10501 MHz, 98 %, 174.13 W
+42s 2560x1440 performance: 120 fps, main thread 0.3 ms, card P0, 2805 MHz, 10501 MHz, 98 %, 185.83 W
+46s 2560x1440 ultra: 49 fps, main thread 0.4 ms, card P0, 2805 MHz, 10501 MHz, 100 %, 177.58 W
+49s 1920x1080 performance: 135 fps, main thread 0.3 ms, card 
+52s 1920x1080 ultra: 63 fps, main thread 0.4 ms, card P0, 2805 MHz, 10501 MHz, 100 %, 171.51 W
+-- after 15:23:23
+RUNNING     voxL                   running 52s    node test/perfmore.mjs test/out/perfmore
+2805 MHz, 100 %, 5669 MiB, 171.51 W
+    0      18448   C+G      -      -      -      0      -      -    opera.exe      
+    0     123380   C+G     99     14      -      -      -      -    chrome.exe     

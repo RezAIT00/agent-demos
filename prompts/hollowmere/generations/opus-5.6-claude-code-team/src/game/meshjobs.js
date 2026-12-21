@@ -1,0 +1,2 @@
+// One background worker per mesh job. Rejects when workers are unavailable, so callers can build on the main thread. OWNER: agent C.
+export const meshJob = kind => new Promise((ok, no) => { if (typeof Worker === 'undefined') return no(new Error('no workers')); const w = new Worker(new URL('./meshworker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { w.terminate(); e.data.out ? ok(e.data.out) : no(new Error(e.data.err)); }; w.onerror = e => { e.preventDefault?.(); w.terminate(); no(new Error(e.message || 'worker failed')); }; w.postMessage(kind); });

@@ -1,0 +1,18 @@
+// Face words for one 32^3 section. OWNER: agent A. V = padded column voxels (W=34, index x + z*W + y*W*W, interior starts at 1).
+import { B, FLAG } from './blocks.js'; import { FLAGS } from './info.js';
+export const W = 34, W2 = W * W;
+const S = new Uint8Array(256); for (let i = 0; i < 256; i++) { const f = FLAGS[i]; S[i] = f & FLAG.SOLID ? 1 : f & FLAG.LEAF ? 2 : f & FLAG.TRANSLUCENT ? 3 : f & FLAG.SPECIAL ? 4 : 0; }
+let buf = new Uint32Array(1 << 18), fb = new Uint32Array(1 << 16), sp = new Uint32Array(32768), lb = new Uint32Array(1 << 17);
+export function meshSection(V, cy) { let n = 0, m = 0, k = 0, l = 0; const y0 = cy * 32; const N = [1, -1, W2, -W2, W, -W];
+  for (let y = 0; y < 32; y++) { const wy = y0 + y; for (let z = 0; z < 32; z++) { let i = 1 + (z + 1) * W + wy * W2; for (let x = 0; x < 32; x++, i++) { const id = V[i]; if (!id) continue; const s = S[id];
+    if (s === 1) { const w = x | y << 5 | z << 10 | id << 18; if (S[V[i + 1]] !== 1) buf[n++] = w; if (S[V[i - 1]] !== 1) buf[n++] = w | 1 << 15; if (wy === 255 || S[V[i + W2]] !== 1) buf[n++] = w | 2 << 15; if (wy > 0 && S[V[i - W2]] !== 1) buf[n++] = w | 3 << 15; if (S[V[i + W]] !== 1) buf[n++] = w | 4 << 15; if (S[V[i - W]] !== 1) buf[n++] = w | 5 << 15; if ((id <= 3 || id === B.autumn_turf) && wy > 64 && V[i - W2] === 0 && V[i - 2 * W2] === 0) { lb[l * 2] = x | (y ? y - 1 : 0) << 5 | z << 10 | B.oak_leaves << 18; lb[l * 2 + 1] = 32 | 0 << 6 | 32 << 12 | 7 << 18 | 9 << 21; l++; } }
+    else if (s === 3) { const w = x | y << 5 | z << 10 | id << 18; for (let f = 0; f < 6; f++) { if ((f === 2 && wy === 255) || (f === 3 && wy === 0)) continue; const o = V[i + N[f]]; if (o !== id && S[o] !== 1) fb[m++] = w | f << 15; } }
+    else if (s === 4) { sp[k++] = x | y << 5 | z << 10 | id << 18; if (id === B.berry_bush) { lb[l * 2] = x | y << 5 | z << 10 | B.oak_leaves << 18; lb[l * 2 + 1] = 32 | 58 << 6 | 32 << 12 | 5 << 18 | 2 << 21; l++; } }
+    else if (s === 2) { // leaf: word0 pos + id, word1: outward normal (3x6 bits), openness (4 bits), random (8 bits)
+      let open = 0, nx = 0, ny = 0, nz = 0, c = 0; for (let f = 0; f < 6; f++) { const o = (f === 2 && wy === 255) || (f === 3 && wy === 0) ? 0 : S[V[i + N[f]]]; if (o === 0 || o === 4) open++; }
+      for (let dy = -2; dy <= 2; dy++) { const yy = wy + dy; if (yy < 0 || yy > 255) continue; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const o = S[V[i + dx + dz * W + dy * W2]]; if (o === 2) { nx -= dx; ny -= dy * .8; nz -= dz; c++; } } }
+      const L = Math.hypot(nx, ny, nz) || 1; const q = v => Math.max(0, Math.min(63, Math.round((v / L * .5 + .5) * 63))); lb[l * 2] = x | y << 5 | z << 10 | id << 18; const dn = Math.min(15, c / 45 * 15 | 0); lb[l * 2 + 1] = q(nx) | q(ny) << 6 | q(nz) << 12 | open << 18 | dn << 21 | (V[i + 1] || V[i - 1] || V[i + W] || V[i - W] ? 0 : 1 << 29); l++; } // bit 29: nothing beside it (tree tips), never thinned
+  } } }
+  return { opaque: buf.slice(0, n), fluid: fb.slice(0, m), specials: sp.slice(0, k), leaves: lb.slice(0, l * 2) }; }
+// occupancy bricks of a column (interior 32x32): L1 8x64x8 of 4^3, L2 2x16x2 of 16^3
+export function bricks(V) { const a = new Uint8Array(8 * 64 * 8), b = new Uint8Array(2 * 16 * 2); for (let y = 0; y < 256; y++) for (let z = 0; z < 32; z++) { let i = 1 + (z + 1) * W + y * W2; for (let x = 0; x < 32; x++, i++) if (V[i]) { a[(x >> 2) + (y >> 2) * 8 + (z >> 2) * 512] = 1; } } for (let z = 0; z < 8; z++) for (let y = 0; y < 64; y++) for (let x = 0; x < 8; x++) if (a[x + y * 8 + z * 512]) b[(x >> 2) + (y >> 2) * 2 + (z >> 2) * 32] = 1; return { a, b }; }
