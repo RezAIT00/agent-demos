@@ -1,0 +1,39 @@
+{
+  "label": "Claude Opus 5.6 (agent team)",
+  "model_requested": "Opus 5.6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code 2.1.354 via T3 Code, one lead and three delegated agents",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-21",
+  "timeline_local": {
+    "prompt_sent": "2026-12-21T13:35:40",
+    "final_reply": "2026-12-21T15:25:11"
+  },
+  "build_time_minutes": 109,
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "concurrent_runs": [
+    "kitchen black hole (same GPU queue)"
+  ],
+  "follow_up_messages": [
+    "Two scheduling messages from the coordinating thread about sharing the GPU queue; no feedback on the game itself"
+  ],
+  "video": {
+    "file": "hollowmere.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 1404,
+    "duration_seconds": 23.4,
+    "audio": "aac",
+    "size_bytes": 54916079,
+    "note": "Made after the build, in a separate session, from the finished game."
+  },
+  "notes": "The lead was told to use up to three subagents. This copy defaults to the game's 1K textures so that it loads in a browser; the original build uses 2K. The Windows launcher and the 2K textures are not included.",
+  "agent_count": 4,
+  "agents": {
+    "lead": "renderer, traced light, upscaling, integration, testing, pictures",
+    "A": "world, terrain, materials, plants, distant land",
+    "B": "sky, clouds, weather, water, camera effects",
+    "C": "game rules, crafting, animals, hands, sound, menus, saves, photo mode"
+  }
+}

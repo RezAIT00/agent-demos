@@ -1,0 +1,8 @@
+import fs from 'node:fs'; import {execFileSync} from 'node:child_process';
+const H={'user-agent':'asset-fetch/1.0'}; const D='downloads/a/leaf/'; fs.mkdirSync(D,{recursive:true});
+const ids=['PineNeedles001']; for(let i=1;i<=30;i++)ids.push('LeafSet'+String(i).padStart(3,'0')); for(let i=1;i<=8;i++)ids.push('Foliage'+String(i).padStart(3,'0'));
+let i=0; const work=async()=>{while(i<ids.length){const id=ids[i++];const f=D+id+'.zip';try{ if(!fs.existsSync(f)){const r=await fetch(`https://ambientcg.com/get?file=${id}_1K-JPG.zip`,{headers:H});if(!r.ok)throw new Error(r.status);fs.writeFileSync(f,Buffer.from(await r.arrayBuffer()));} fs.mkdirSync(D+id,{recursive:true}); execFileSync('C:/Windows/System32/tar.exe',['-xf',f,'-C',D+id]);}catch(e){console.log('fail',id,e.message);}}};
+await Promise.all(Array.from({length:8},work));
+const M=['fir_tree_01','pine_tree_01','fern_02','grass_medium_01','grass_medium_02','grass_bermuda_01','nettle_plant','shrub_01','shrub_02','shrub_03','shrub_04','island_tree_01','island_tree_02','tree_small_02','celandine_01','dandelion_01','flower_empodium','flower_heliophila','flower_ursinia','periwinkle_plant','weed_plant_02','shrub_sorrel_01','moss_01','fir_sapling','pine_sapling_small','dry_branches_medium_01'];
+const out={}; await Promise.all(M.map(async id=>{const j=await(await fetch('https://api.polyhaven.com/files/'+id,{headers:H})).json(); const o={}; for(const k in j){const x=j[k]['1k']; const u=x?.jpg?.url||x?.png?.url; if(u&&/diff|alpha|opac|mask|nor_gl/i.test(k))o[k]=u;} out[id]=o;}));
+fs.writeFileSync(D+'models.json',JSON.stringify(out,null,1)); for(const k in out)console.log(k,Object.keys(out[k]).join(' ')); console.log('DONE');
