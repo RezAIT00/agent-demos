@@ -3,13 +3,13 @@
 A 40-second 1080×1350 (4:5) 60 fps three.js film and live page, with no text and no cuts. A child on a Manhattan rooftop unzips the sky, and behind it is a coral ocean with a zipper of its own. Behind that come a desert, a neon city in the rain, a jungle and a frozen lake, each one opened by something different. The last zipper turns out to be the child's own jacket, and the film loops back to frame 0. On the live page you can grab any of the zippers and drag it yourself.
 
 - [`prompt.md`](prompt.md) is the brief.
-- [`PROMPTS.md`](generations/opus-5.5-xhigh-3agents-claude-code/PROMPTS.md) has every message the three agents were given, word for word: the lead's task, the two briefs the lead wrote for its helpers, and all 23 follow-ups it sent them.
+- [`PROMPTS.md`](generations/opus-5.6-next/PROMPTS.md) has every message the three agents were given, word for word: the lead's task, the two briefs the lead wrote for its helpers, and all 23 follow-ups it sent them.
 
 **Where the prompt came from.** The repo owner asked a Claude session for ideas that would beat [World Slices XL](../world-slices-xl/). The owner then picked this one: *"do The Zipper and River vs Volcano. Each of these can have a max of 3 opus 5.5 xhigh agents. :)"*. That session wrote `prompt.md`, so the story, the quality bar, the team rules and the delivery checks are its wording, not the owner's. The file is unchanged. It contains `{{FOLDER}}`, and the lead was told to replace that with its output folder.
 
 **How the team worked.**
 - The lead got the brief plus rules for the machine's shared GPU queue (section 1 of `PROMPTS.md`).
-- It wrote [`TEAM.md`](generations/opus-5.5-xhigh-3agents-claude-code/TEAM.md) and a working harness with placeholder worlds.
+- It wrote [`TEAM.md`](generations/opus-5.6-next/TEAM.md) and a working harness with placeholder worlds.
 - It then started two helpers with briefs of its own:
   - **reef** took the coral ocean, the desert and the neon city.
   - **falls** took the jungle, the frozen lake and the whole soundtrack.
@@ -21,7 +21,7 @@ A 40-second 1080×1350 (4:5) 60 fps three.js film and live page, with no text an
 
 | Generation | Still | Harness | Effort | Build time | Files |
 |---|---|---|---|---|---|
-| [Opus 5.5 (xhigh, 3 agents)](generations/opus-5.5-xhigh-3agents-claude-code/) | <img src="generations/opus-5.5-xhigh-3agents-claude-code/thumbnail.png" width="260" alt="Opus 5.5, 3 agents: a child in a yellow puffer jacket unzipping the sky over Manhattan onto a coral ocean"> | Claude Code (T3 Code), 3 agents | xhigh | **15h 36m** | [video](generations/opus-5.5-xhigh-3agents-claude-code/the-zipper_share.mp4) · [live page](generations/opus-5.5-xhigh-3agents-claude-code/the-zipper.html) · [notes](generations/opus-5.5-xhigh-3agents-claude-code/NOTES.md) · [source](generations/opus-5.5-xhigh-3agents-claude-code/src/) · [team notes](generations/opus-5.5-xhigh-3agents-claude-code/TEAM.md) · [prompts](generations/opus-5.5-xhigh-3agents-claude-code/PROMPTS.md) · [contact sheet](generations/opus-5.5-xhigh-3agents-claude-code/contact_sheet.jpg) |
+| [Opus 5.6 (next)](generations/opus-5.6-next/) | <img src="generations/opus-5.6-next/thumbnail.png" width="260" alt="Opus 5.6 (next), 3 agents: a child in a yellow puffer jacket unzipping the sky over Manhattan onto a coral ocean"> | Claude Code (T3 Code), 3 agents | xhigh | **15h 36m** | [video](generations/opus-5.6-next/the-zipper_share.mp4) · [live page](generations/opus-5.6-next/the-zipper.html) · [notes](generations/opus-5.6-next/NOTES.md) · [source](generations/opus-5.6-next/src/) · [team notes](generations/opus-5.6-next/TEAM.md) · [prompts](generations/opus-5.6-next/PROMPTS.md) · [contact sheet](generations/opus-5.6-next/contact_sheet.jpg) |
 
 **Build time** is the time the three agents spent building, from the lead's task to its final reply. It does not count time spent waiting for the GPU, which two other builds were using at the same time.
 
@@ -30,9 +30,9 @@ The three agents used 445.0 million tokens over 1,928 model steps:
 - 15.3 million cache writes
 - 3.65 million output
 
-[`generation.json`](generations/opus-5.5-xhigh-3agents-claude-code/generation.json) has the full record.
+[`generation.json`](generations/opus-5.6-next/generation.json) has the full record.
 
-## Opus 5.5 (xhigh, 3 agents)
+## Opus 5.6 (next)
 
 The film is 40.000 s at 1080×1350 and 60 fps (2,400 frames), with a soundtrack synthesized in code at -14.2 LUFS and -1.3 dBTP. It is one camera move through six worlds, and each world is real geometry nested inside the one before it, so what you see through an opening is the next world itself, with true parallax:
 1. Manhattan at golden hour
@@ -54,11 +54,11 @@ Seven zippers in all have real teeth on a mass-spring cloth solved on the GPU. A
 
 The agents made five critique-and-improve passes over the whole film. A sixth pass checked every promise in the brief on the finished file and page.
 
-<img src="generations/opus-5.5-xhigh-3agents-claude-code/stills/04_octopus.png" width="49%" alt="An octopus hauling a zipper pull across the coral reef"> <img src="generations/opus-5.5-xhigh-3agents-claude-code/stills/06_balloon_and_caravan.png" width="49%" alt="A hot-air balloon lifting the zipper pull over the dunes, with a caravan">
+<img src="generations/opus-5.6-next/stills/04_octopus.png" width="49%" alt="An octopus hauling a zipper pull across the coral reef"> <img src="generations/opus-5.6-next/stills/06_balloon_and_caravan.png" width="49%" alt="A hot-air balloon lifting the zipper pull over the dunes, with a caravan">
 
-<img src="generations/opus-5.5-xhigh-3agents-claude-code/stills/08_neon_train.png" width="49%" alt="An elevated train dragging the zipper through a neon city in the rain"> <img src="generations/opus-5.5-xhigh-3agents-claude-code/stills/09_waterfall_macaw_rainbow.png" width="49%" alt="Macaws carrying the zipper pull past a jungle waterfall and a rainbow">
+<img src="generations/opus-5.6-next/stills/08_neon_train.png" width="49%" alt="An elevated train dragging the zipper through a neon city in the rain"> <img src="generations/opus-5.6-next/stills/09_waterfall_macaw_rainbow.png" width="49%" alt="Macaws carrying the zipper pull past a jungle waterfall and a rainbow">
 
-<img src="generations/opus-5.5-xhigh-3agents-claude-code/stills/11_sled_dogs.png" width="49%" alt="A dog team pulling the zipper across a frozen lake under the aurora"> <img src="generations/opus-5.5-xhigh-3agents-claude-code/stills/14_the_child.png" width="49%" alt="The child at the end of the film">
+<img src="generations/opus-5.6-next/stills/11_sled_dogs.png" width="49%" alt="A dog team pulling the zipper across a frozen lake under the aurora"> <img src="generations/opus-5.6-next/stills/14_the_child.png" width="49%" alt="The child at the end of the film">
 
 **What still falls short**, from the lead's own notes:
 - The child's face is simplified and a little doll-like up close (35.5 to 37 s).

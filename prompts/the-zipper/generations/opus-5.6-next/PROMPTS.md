@@ -1,6 +1,6 @@
 # The Zipper: every message the agents were given
 
-Three Claude Opus 5.5 agents (xhigh effort) made this film: a lead and two helpers it started itself, **reef** and **falls**. A coordinating Claude session (also Opus 5.5) wrote the brief in [`../../prompt.md`](../../prompt.md), sent the lead its task and, near the end, passed on one order from the repo owner. Everything below is copied word for word from the agents' session logs. Times are US Central (UTC−6).
+Three Opus 5.6 (next) agents made this film (requested as `claude-opus-5-5` at xhigh effort): a lead and two helpers it started itself, **reef** and **falls**. A coordinating Claude session wrote the brief in [`../../prompt.md`](../../prompt.md), sent the lead its task and, near the end, passed on one order from the repo owner. Everything below is copied word for word from the agents' session logs. Times are US Central (UTC−6).
 
 Two things T3 Code adds to every message from another agent are handled like this:
 - the first line, `[T3 Code: the agent in T3 thread "…" sent this message, not the user.]`, is left out

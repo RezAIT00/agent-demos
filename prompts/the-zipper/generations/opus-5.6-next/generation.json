@@ -1,5 +1,5 @@
 {
-  "label": "Opus 5.5 (xhigh, 3 agents)",
+  "label": "Opus 5.6 (next)",
   "film_title": "The Zipper",
   "date": "2026-12-19",
   "harness": "Claude Code (via T3 Code): a delegated lead that started two helpers of its own with T3 Code's delegate_task, all three sharing one folder",
@@ -14,7 +14,7 @@
     "reef": "helper A: coral ocean, desert, neon city (src/worlds/w1_ocean.js, w2_desert.js, w3_city.js and their folders, law/ocean.md, desert.md, city.md)",
     "falls": "helper B: jungle, frozen lake and the whole soundtrack (src/worlds/w4_jungle.js, w5_ice.js and their folders, src/sound, audio_report, law/jungle.md, ice.md)",
     "helpers_started_agents": false,
-    "coordinator": "a separate Claude Opus 5.5 session wrote prompt.md and the lead's task, and later passed on one order from the owner; it is not counted as one of the three agents"
+    "coordinator": "a separate Claude session (claude-opus-5-5 requested) wrote prompt.md and the lead's task, and later passed on one order from the owner; it is not counted as one of the three agents"
   },
   "generation_time_minutes": 936.2,
   "time": {
@@ -117,5 +117,5 @@
     ".work/ (2.4 GB of scratch renders, previews and critique stills)",
     "node_modules"
   ],
-  "notes": "The repo owner asked a coordinating Claude session for ideas to beat World Slices XL, then picked this one: \"do The Zipper and River vs Volcano. Each of these can have a max of 3 opus 5.5 xhigh agents. :)\". That session wrote prompt.md (the idea, story, quality bar, team rules and delivery checks are its wording, not the owner's) and gave it to one Opus 5.5 xhigh lead, together with machine rules for the shared GPU queue. The lead wrote TEAM.md and a working harness, then started two Opus 5.5 xhigh helpers with delegate_task; neither helper started agents of its own. About 9 h 36 min into the build, the account the three agents ran on reached its weekly usage limit (00:46 to 20:00 Central on 20 December), and nothing ran for 19 h 14 min. Shortly after it reset, the owner said no agent could use helpers any more: both helpers handed in and stopped, and the lead did the end of pass 4, passes 5 and 6, the final render and every delivery check alone. The film had five critique-and-improve passes (the brief asks for at least four), and a sixth that checked every promise on the finished file and page. Build time in the README excludes both the pause and the GPU queue waiting. The source, tools, TEAM.md, NOTES.md, REQUESTS.md, the two HANDOFF files, law/, stills/, hook/, audio_report/ and contact_sheet.jpg are copied from the agents' folder unchanged; the tools expect the machine's GPU queue at D:/demos/_gpu. The share video and thumbnail were made at publishing time from the delivered master."
+  "notes": "Labeled \"Opus 5.6 (next)\" by the repo owner. The harness requested claude-opus-5-5 for all three agents, and every response reported claude-opus-5-5 as the executed model; this entry does not verify the model, and no routing probe was run for this build. The repo owner asked a coordinating Claude session for ideas to beat World Slices XL, then picked this one: \"do The Zipper and River vs Volcano. Each of these can have a max of 3 opus 5.5 xhigh agents. :)\". That session wrote prompt.md (the idea, story, quality bar, team rules and delivery checks are its wording, not the owner's) and gave it to one lead (claude-opus-5-5, xhigh), together with machine rules for the shared GPU queue. The lead wrote TEAM.md and a working harness, then started two helpers (claude-opus-5-5, xhigh) with delegate_task; neither helper started agents of its own. About 9 h 36 min into the build, the account the three agents ran on reached its weekly usage limit (00:46 to 20:00 Central on 20 December), and nothing ran for 19 h 14 min. Shortly after it reset, the owner said no agent could use helpers any more: both helpers handed in and stopped, and the lead did the end of pass 4, passes 5 and 6, the final render and every delivery check alone. The film had five critique-and-improve passes (the brief asks for at least four), and a sixth that checked every promise on the finished file and page. Build time in the README excludes both the pause and the GPU queue waiting. The source, tools, TEAM.md, NOTES.md, REQUESTS.md, the two HANDOFF files, law/, stills/, hook/, audio_report/ and contact_sheet.jpg are copied from the agents' folder unchanged; the tools expect the machine's GPU queue at D:/demos/_gpu. The share video and thumbnail were made at publishing time from the delivered master."
 }
