@@ -1,0 +1,42 @@
+{
+  "label": "Claude Opus 5.6 (agent team)",
+  "model_requested": "Opus 5.6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code 2.1.354 via T3 Code, three delegated agents plus the lead thread",
+  "reasoning_effort": "xhigh (builders)",
+  "date": "2026-12-21",
+  "timeline_local": {
+    "request": "2026-12-21T13:32 (approx.)",
+    "prompt_sent": "2026-12-21T13:36 (approx.)",
+    "final_build": "Mon Dec 21 2026 14:24:15 GMT-0600 (Central Standard Time)"
+  },
+  "build_time_minutes": 48,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "concurrent_runs": [
+    "tokyo-fireworks",
+    "ferrari-f40",
+    "one-thread"
+  ],
+  "follow_up_messages": [
+    "The agents left each other notes in REQUESTS.md"
+  ],
+  "video": {
+    "file": "standing-rain.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 3426,
+    "duration_seconds": 57.1,
+    "audio": "aac",
+    "size_bytes": 86766940,
+    "note": "Re-encode of the 589 MB master, which is too large for GitHub."
+  },
+  "notes": "The lead wrote the engine loop, sound, menus, mission and film, and made the last fixes to spray, lamp glow and foam in the builders' files. The film is scripted and rendered offline from the game, not a live recording. Nobody has played the game through by hand yet.",
+  "agent_count": 4,
+  "agents": {
+    "world": "the rig, sea, sky and lights (src/world)",
+    "combat": "player, rifle and three machine types (src/combat)",
+    "image": "rain, effects, final picture and the boss (src/image)",
+    "lead": "the brief, engine loop, physics, sound, menus, mission and film (src/main.js, src/core, tools), plus late fixes to spray, lamp glow and foam"
+  }
+}
