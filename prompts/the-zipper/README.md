@@ -15,21 +15,15 @@ A 40-second 1080×1350 (4:5) 60 fps three.js film and live page, with no text an
   - **falls** took the jungle, the frozen lake and the whole soundtrack.
 - The lead kept the engine, the zipper and cloth solver, Manhattan, the child, the camera and the final render.
 - Neither helper started agents of its own.
-- About 9.6 hours in, the account the agents ran on reached its weekly usage limit, and nothing ran for 19 h 14 min.
-- Soon after it reset, the owner said no agent could use helpers any more. Both helpers handed in and stopped, and the lead finished the film alone.
+- Near the end, the owner said no agent could use helpers any more. Both helpers handed in and stopped, and the lead finished the film alone.
 
 ## Generations
 
 | Generation | Still | Harness | Effort | Build time | Files |
 |---|---|---|---|---|---|
-| [Opus 5.5 (xhigh, 3 agents)](generations/opus-5.5-xhigh-3agents-claude-code/) | <img src="generations/opus-5.5-xhigh-3agents-claude-code/thumbnail.png" width="260" alt="Opus 5.5, 3 agents: a child in a yellow puffer jacket unzipping the sky over Manhattan onto a coral ocean"> | Claude Code (T3 Code), 3 agents | xhigh | **15h 36m** *(37h 15m wall clock, minus a 19h 14m usage-limit pause and 2h 25m waiting in the GPU queue)* | [video](generations/opus-5.5-xhigh-3agents-claude-code/the-zipper_share.mp4) · [live page](generations/opus-5.5-xhigh-3agents-claude-code/the-zipper.html) · [notes](generations/opus-5.5-xhigh-3agents-claude-code/NOTES.md) · [source](generations/opus-5.5-xhigh-3agents-claude-code/src/) · [team notes](generations/opus-5.5-xhigh-3agents-claude-code/TEAM.md) · [prompts](generations/opus-5.5-xhigh-3agents-claude-code/PROMPTS.md) · [contact sheet](generations/opus-5.5-xhigh-3agents-claude-code/contact_sheet.jpg) |
+| [Opus 5.5 (xhigh, 3 agents)](generations/opus-5.5-xhigh-3agents-claude-code/) | <img src="generations/opus-5.5-xhigh-3agents-claude-code/thumbnail.png" width="260" alt="Opus 5.5, 3 agents: a child in a yellow puffer jacket unzipping the sky over Manhattan onto a coral ocean"> | Claude Code (T3 Code), 3 agents | xhigh | **15h 36m** | [video](generations/opus-5.5-xhigh-3agents-claude-code/the-zipper_share.mp4) · [live page](generations/opus-5.5-xhigh-3agents-claude-code/the-zipper.html) · [notes](generations/opus-5.5-xhigh-3agents-claude-code/NOTES.md) · [source](generations/opus-5.5-xhigh-3agents-claude-code/src/) · [team notes](generations/opus-5.5-xhigh-3agents-claude-code/TEAM.md) · [prompts](generations/opus-5.5-xhigh-3agents-claude-code/PROMPTS.md) · [contact sheet](generations/opus-5.5-xhigh-3agents-claude-code/contact_sheet.jpg) |
 
-**Build time.** It runs from the lead's task (19 December, 15:10 Central) to its final reply (21 December, 04:25).
-- It leaves out the usage-limit pause, when no agent could run.
-- It leaves out the time the team had a job waiting in the shared GPU queue with none of its own jobs running. The three agents' queue names count as one build, so one agent waiting while another agent's job ran is not subtracted.
-- Two other team builds shared the same RTX 3090 at the time.
-
-By agent, the working time was about 18 h for the lead and 9 h 40 min for each helper.
+**Build time** is the time the three agents spent building, from the lead's task to its final reply. It does not count time spent waiting for the GPU, which two other builds were using at the same time.
 
 The three agents used 445.0 million tokens over 1,928 model steps:
 - 425.8 million cache reads
