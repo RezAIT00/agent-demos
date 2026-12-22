@@ -1,0 +1,3 @@
+import{chromium}from'playwright-core';import fs from'fs';import os from'os';import path from'path';
+const base=path.join(os.homedir(),'AppData/Local/ms-playwright');const exe=fs.readdirSync(base).filter(d=>/^chromium-\d+$/.test(d)).sort().reverse().flatMap(d=>['chrome-win64','chrome-win'].map(s=>path.join(base,d,s,'chrome.exe'))).find(p=>fs.existsSync(p));
+export const launch=()=>chromium.launch({executablePath:exe,headless:true,args:['--headless=new','--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu','--disable-gpu-watchdog','--allow-file-access-from-files','--autoplay-policy=no-user-gesture-required']});

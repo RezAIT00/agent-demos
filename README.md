@@ -112,6 +112,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Hollowmere (Agent Team)](prompts/hollowmere/) | A playable, photoreal first-person block world in plain WebGPU, with light traced through the blocks, CC0-scanned rock, soil and leaves, weather, animals, crafting and survival, built by one lead agent and three helpers it briefed itself; plus a 23-second 1920×1080 60 fps showcase video | 1 |
 | [Tokyo Fireworks](prompts/tokyo-fireworks/) | A voxel diorama of Tokyo on a floating island on the night of the Sumida River fireworks, where every burst really lights the city, river and smoke in its own colour and clicking the sky launches a shell: one three.js HTML file and a 16-second 1080×1350 (4:5) 60 fps looping video | 1 |
 | [One Thread](prompts/one-thread/) | A 30-second 1080×1350 (4:5) 60 fps film and live page with no libraries, in which everything on screen is one unbroken silk thread of 4.2 million points that unravels from a peacock into a tiger, a reef, balloons and a city, and back | 1 |
+| [Never Breaks Stride (Agent Team)](prompts/never-breaks-stride/) | A 90-second 1920×1080 60 fps looping film and live page in raw WebGL2 with no libraries, images, models or sound files, in which one horse gallops without missing a step while its world changes from photoreal beach to pencil, ink wash, comic and anime, leaps off the page in 3D, and runs on as origami, oil paint, pixel art, voxels, neon and particles until it is the real horse again; built by a lead, eight subagents and two standby helpers | 1 |
 
 ## Layout
 
