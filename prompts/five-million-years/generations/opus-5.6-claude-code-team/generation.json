@@ -1,0 +1,51 @@
+{
+  "label": "Claude Opus 5.6 (agent team)",
+  "model_requested": "Opus 5.6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code 2.1.354 via T3 Code, three delegated agents, checked by an orchestrating agent",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-22",
+  "timeline_local": {
+    "prompt_sent": "2026-12-21T16:42-06:00",
+    "final_render_approved": "2026-12-21T21:35-06:00",
+    "final_video_written": "2026-12-22T01:43-06:00"
+  },
+  "build_time_minutes": 541,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "blender": "5.2.1, background mode only",
+  "renderer": "Blender Cycles (OptiX), all scenes built by the agents' Python scripts",
+  "concurrent_runs": [
+    "ferrari-f40",
+    "other renders on the same PC"
+  ],
+  "agent_count": 3,
+  "agents": {
+    "lead": "timeline, camera, sun, sky, clouds, sea, joining, checks, final render and grade",
+    "land": "landscape simulation, terrain, lava flows, waterfalls and the soundtrack",
+    "fire_and_life": "eruption, forest, birds and the next island"
+  },
+  "follow_up_messages": [
+    "Three rounds of notes from the orchestrating agent on the opening frame, the ending and the framing",
+    "Go-ahead for the final render at 60 fps"
+  ],
+  "api_cost_usd": 100.29,
+  "tokens": {
+    "input": 2098,
+    "cache_write_1h": 3799632,
+    "cache_read": 228290796,
+    "output": 1211089,
+    "note": "The three builders only, counted once per reply from their session logs. The orchestrating agent is not included."
+  },
+  "price_basis": "Claude Opus 5.6 list prices: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read",
+  "video": {
+    "file": "five-million-years.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 60,
+    "frames": 1440,
+    "duration_seconds": 24,
+    "audio": "aac, -16.0 LUFS",
+    "size_bytes": 69304795
+  },
+  "notes": "Local paths in the scripts are replaced with the BLENDER and BLENDER_DIR environment variables. Two messages about unrelated programs on the PC are left out of REQUESTS.md. The simulated maps, smoke volumes, rendered frames and one-off test scripts are not in the repo."
+}
