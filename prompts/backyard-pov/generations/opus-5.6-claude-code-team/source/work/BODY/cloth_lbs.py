@@ -1,0 +1,4 @@
+"""Stand-in for the sims: plainly skinned garments (no folds) -> cloth_NAME.npz"""
+import sys, os, numpy as np; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); from body import Body; b = Body(1); J = b.J; mir = np.array([J[("l_" + q[2:]) if q[:2] == "r_" else ("r_" + q[2:]) if q[:2] == "l_" else q] for q in b.names]); p = np.load(H + "/patterns.npz"); X = np.array([-1., 1, 1])
+g = {"jeans": (p["jeans_v"], p["jeans_q"], p["jeans_W"]), "torso": (p["torso_v"], p["torso_q"], p["torso_W"]), "sleeves": (np.concatenate((p["sleeve_v"], p["sleeve_v"] * X)), np.concatenate((p["sleeve_q"], p["sleeve_q"][:, ::-1] + len(p["sleeve_v"]))), np.concatenate((p["sleeve_W"], p["sleeve_W"][:, mir])))}
+for n in sys.argv[1:]: v, q, W = g[n]; np.savez(f"{H}/cloth_{n}.npz", v=v.astype(np.float32), f=q, W=W, key=np.zeros((1, len(v), 3), np.float32), val=np.ones((1800, 1), np.float32)); print("skinned", n)
