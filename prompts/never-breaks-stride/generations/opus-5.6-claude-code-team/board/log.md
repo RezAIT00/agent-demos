@@ -1,0 +1,76 @@
+- 18:27:17 published 40-drawn.js: pipeline test
+- 18:32:46 published 70-director.js: HDR chain, bloom, grade, lens, beach-to-pencil seam, glass hit at 80
+- 18:33:13 published 40-drawn.js: ink v1 (comic/anime still stubs)
+- 18:33:54 published 50-craft.js: origami v1: facet cage fitted to the horse mesh, flip-fold sweep, printed two-tone paper; oil still a stub
+- 18:34:31 published 05-path.js: desk camera: spline crane, dive, orbit, run-up, ends square on the monitor at 64.0; softer lift
+- 18:34:34 published 70-director.js: glass hit moved to 81.05
+- 18:35:57 published 20-beach.js: first real version: sky, water, reflections, coat, splashes, camera
+- 18:36:47 published 10-horse.js: first anatomical horse: SDF mesh, strand hair, IK gallop, leap. FALLS now LH 0, RH .13, LF .345, RF .505
+- 18:37:26 published 20-beach.js: bigger splashes, toe-off kicks, opts.cam, horsereveal chunk
+- 18:37:49 published 40-drawn.js: comic v1
+- 18:37:54 published 50-craft.js: oil v1: skin-bound strokes, world-anchored background strokes, relief lighting, spread, air trails; splash still missing
+- 18:38:15 published 40-drawn.js: ink, comic, anime v1
+- 18:38:23 published 10-horse.js: softer muscles, better hair, hind legs fold in suspension, dark points mask
+- 18:39:15 published 30-paper.js: desk set v1: wood, sketchbook, props to the monitor, puddle, monitor, static+dynamic shadows, screen glow, dof helper
+- 18:39:40 published 20-beach.js: oriented spray, coat sheen, softer glitter
+- 18:39:58 published 61-burst.js: stub split out
+- 18:40:17 published 60-digital.js: pixel world v1: dive through the monitor, chase swing, 16-bit side-scroller; voxel/neon still show pixel
+- 18:40:40 published 50-craft.js: paint splash, paint climbs the horse, cage fits the real skeleton, tone-on-tone print, calmer strokes
+- 18:42:03 published 40-drawn.js: all three tuned on the real horse
+- 18:42:12 published 20-beach.js: hero opening framing, push to hooves then head, real sun disc, glint path, calmer mirror water, coat masks
+- 18:42:31 published 80-audio.js: full score v1: stride-locked, 12 worlds, render()/renderWav()
+- 18:42:42 published 50-craft.js: critic round 1: knife strokes on walls, long runs on the desk, tonal masses, screen light + glowing monitor, forward burst, worn folds only, four prints, eye
+- 18:44:01 published 10-horse.js: hind leg follows reciprocal apparatus, thigh one mass, neck/eye/nostril fixed, longer mane and tail, muscle swell + impact shake
+- 18:44:35 HORSE: neck trench, cheek slot, breast ball, concentric eye are gone in the published 10-horse.js; hair is still two vertices per row (left,right). Next: stifle/flank skin, withers line, tail root.
+- 18:44:44 published 95-player.js: player v1: one clock, scrub, chapters, sound, adaptive size
+- 18:44:46 published 20-beach.js: fine split hair, real eye, softer coat grain
+- 18:45:15 published 50-craft.js: taller splash that travels with the horse, paint reaches the head in 0.9 s, smoother sheets
+- 18:45:39 published 30-paper.js: pencil style, page riffles with curl and shadows, moving camera, leap v1 (flat drawing to solid), hatched drawSketchHorse, scraps + dust, dof
+- 18:46:16 published 70-director.js: horse contours first, darker graphite, less bloom into the sun
+- 18:47:28 published 50-craft.js: PAPER's lens for a seamless 46 s, paper scraps, ragged splash foot, quiet dark strokes behind the horse, lit edges, clean monitor
+- 18:47:36 published 30-paper.js: the leap: body follows a curve out of the page, torn edge, brighter paper, fewer softer bokeh, crumpled paper
+- 18:47:44 published 60-digital.js: neon camera path, sun path
+- 18:48:16 published 63-neon.js: neon world v1: wireframe horse with this film's source code on its skin
+- 18:48:21 published 20-beach.js: cool sky fill against warm rim, softer sun edge, dripping hooves in the leap
+- 18:48:43 published 61-burst.js: burst v1: glass, storm of 190k particles, lands as the real horse
+- 18:48:56 published 70-director.js: lens look carries across 62 and 80; grade applies after tonemap for all
+- 18:49:30 published 05-path.js: closer page follow, low paint hit, run-up low behind the horse, later rise to the monitor
+- 18:50:18 published 20-beach.js: cloud detail, clearer horse mirror, crisper coat
+- 18:50:36 published 40-drawn.js: critic round: steps never straddle a frame, hair as locks, flat 3-tone clouds, graphic smears, 16:9 safe area, real coat marks
+- 18:50:55 published 50-craft.js: golden rump instead of white, shorter trails at the monitor, key cache is pure (bit-exact out of order), valid to 64.5
+- 18:51:08 published 62-voxel.js: 62-voxel v1
+- 18:51:40 published 61-burst.js: 61-burst v1
+- 18:52:12 published 60-digital.js: camera and calmer voxel sky
+- 18:52:12 published 10-horse.js: hind limb proportions and push-off corrected (hip opens, leg trails), sloped croup, real eyelids, flank skin follows thigh
+- 18:53:28 published 50-craft.js: oil horse, trails and splash are hidden correctly by props in front of them
+- 18:53:33 published 30-paper.js: camera keeps the horse large on the page, graphite beach on the pencil page, whiter paper, no paper balls, foreground cleared, bokeh cut
+- 18:53:51 published 20-beach.js: sky shader compiles 2x faster
+- 18:54:44 published 10-horse.js: buttock-to-hock one line, denser mane, nostril and mouth darker
+- 18:55:07 published 80-audio.js: rebalanced mix, harmony fixes, leap landings, hoof sounds within ~1 ms of visible touchdown
+- 18:55:48 published 70-director.js: desk lens from 18.7
+- 18:55:49 published 20-beach.js: camera: hooves, whole horse, head with clean crops; soft start of the sun path
+- 18:56:27 published 30-paper.js: leap: neck, head, legs and tail stay rigid, only the trunk bends out of the page; follows MOTION camera from 40.5
+- 18:56:42 published 10-horse.js: leaps never dig into the ground; final polish
+- 18:57:31 published 60-digital.js: bigger horse after the dive, calmer sky, oil tonemap fixed at 62
+- 18:57:58 published 63-neon.js: brighter larger code, dimmer sun
+- 18:58:23 published 62-voxel.js: hoof waves in the terrain, clean wire cubes, hidden lines
+- 18:58:29 published 30-paper.js: pencil page: hatched clouds and reflection instead of smudges, onion-skin poses moved back
+- 18:58:49 published 40-drawn.js: anime: long flowing mane locks, soft hair light, grass-edged shadow, clean clouds, speed arcs; ink mountains hold under desk light
+- 18:58:52 published 61-burst.js: horse stays readable through the storm, sky panes, soft near glass, less hot
+- 19:00:10 published 30-paper.js: riffle pages render at 60% size (faster), no visible change
+- 19:00:18 published 70-director.js: horse tone hatching at 17.8, soft overlay hides the 62 seam
+- 19:01:01 published 40-drawn.js: anime mane streams back, arcs only on moving hooves; final
+- 19:02:47 published 60-digital.js: 62 s seam: same monitor picture, shared sky shader, softer mountains
+- 19:03:22 published 62-voxel.js: shares the sky program, calmer dither
+- 19:03:53 published 61-burst.js: luminous particle horse, brighter wake, shards leave staggered, irregular crack front
+- 19:06:21 published 60-digital.js: CRT look eases in and out
+- 19:06:45 published 70-director.js: 62 needs no help any more; dissolve removed
+- 19:06:49 published 20-beach.js: camera 7-16.5: horse surges past, low 3/4 rear at 9, side at 11, sun behind the head at 12.5, 3/4 front at 13.3, eases to the side view (0-7 and 16.5+ unchanged)
+- 19:06:53 published 63-neon.js: no glow pop at 75.9
+- 19:06:53 published 10-horse.js: one broad breast: neck flows into it, far shoulder no longer pops out as a separate shell, shoulder dimple filled
+- 19:07:07 published 80-audio.js: live scheduling in windows, starts cleanly from any time
+- 19:07:18 published 62-voxel.js: AO eases out into wire, gentler hoof waves
+- 19:08:34 published 62-voxel.js: 69 s: screen shake carried into the relief, no jump
+- 19:08:43 published 05-path.js: chapter label: leap
+- 19:09:17 published 95-player.js: labels never collide, title off the horse, steadier adaptive size, sharp still when paused
+- 19:25:21 published 30-paper.js: leap: neck leans forward while the horse climbs out of the page

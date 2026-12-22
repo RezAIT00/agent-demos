@@ -1,0 +1,49 @@
+{
+  "label": "Claude Opus 5.6 (agent team)",
+  "film_title": "Never Breaks Stride",
+  "model_requested": "Opus 5.6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code 2.1.354 via T3 Code, one lead thread and ten of its own subagents in one shared folder",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-21",
+  "timeline_local": {
+    "first_message": "2026-12-21T18:18:04-06:00",
+    "go_ahead": "2026-12-21T18:20:16-06:00",
+    "subagents_started": "2026-12-21T18:27:31-06:00",
+    "subagents_finished": "2026-12-21T19:17:00-06:00 (approx.)",
+    "video_finished": "2026-12-21T19:42:29-06:00",
+    "final_reply": "2026-12-21T19:44:56-06:00"
+  },
+  "build_time_minutes": 85,
+  "gpu_queue_wait_minutes": 15,
+  "gpu": "NVIDIA GeForce RTX 3090, shared with other builds",
+  "follow_up_messages": [],
+  "agent_count": 11,
+  "agents": {
+    "lead": "engine, stand-in film, rulebook, build and screenshot tools, last fix to the leap, final checks and render",
+    "HORSE": "anatomy, gallop, mane and tail",
+    "REAL": "the photoreal beach",
+    "PAPER": "desk, sketchbook, pencil style, page flips and the leap off the page",
+    "DRAWN": "ink wash, comic and anime",
+    "CRAFT": "origami, paint splash and oil painting",
+    "DIGITAL": "pixel art, voxels, neon and the particle burst",
+    "MOTION": "camera, transitions, score and player",
+    "CRITIC": "reviews, video renderer and film checks",
+    "HELP1": "standby helper: beach camera from 7 to 16.5 s",
+    "HELP2": "standby helper: the horse's chest"
+  },
+  "renderer": "raw WebGL2, no libraries",
+  "html_bytes": 485848,
+  "video": {
+    "file": "never-breaks-stride.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 5400,
+    "duration_seconds": 90,
+    "audio": "aac, 48 kHz stereo, -14.4 LUFS",
+    "size_bytes": 96759624,
+    "note": "Re-encode of the 629 MB master, which is too large for GitHub."
+  },
+  "notes": "The owner asked for suggestions first, so prompt.md holds the owner's three messages and the plan they agreed to. The subagents' test renders ran outside the PC's GPU queue; only the lead's last renders went through it. Nobody had listened to the score or watched the film at full speed when it was published."
+}
