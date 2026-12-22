@@ -115,6 +115,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Never Breaks Stride (Agent Team)](prompts/never-breaks-stride/) | A 90-second 1920×1080 60 fps looping film and live page in raw WebGL2 with no libraries, images, models or sound files, in which one horse gallops without missing a step while its world changes from photoreal beach to pencil, ink wash, comic and anime, leaps off the page in 3D, and runs on as origami, oil paint, pixel art, voxels, neon and particles until it is the real horse again; built by a lead, eight subagents and two standby helpers | 1 |
 | [Ferrari F40](prompts/ferrari-f40/) | A photorealistic Ferrari F40 built entirely in code, standing on a flooded salt flat that mirrors the sunset: one HTML showroom file and a 24-second 1080×1350 (4:5) 60 fps film | 0 |
 | [Five Million Years (Agent Team)](prompts/five-million-years/) | A 24-second photorealistic 1080×1350 (4:5) 60 fps Blender film, one unbroken aerial shot of a tropical island's whole life: it erupts from the sea, is carved by rain, turns to jungle, grows a coral reef and sinks to an atoll; built by three agents, with real sound recordings | 1 |
+| [Backyard POV (Agent Team)](prompts/backyard-pov/) | A 60-second photorealistic 1080p 30 fps Blender film, one unbroken shot through a man's own eyes: up from his armchair, out into his backyard and back inside; built by 20 agents, with real sound recordings | 1 |
 
 ## Layout
 

@@ -1,0 +1,8 @@
+import bpy, numpy as np, sys, os, zlib
+sys.path.insert(0, "{{FOLDER}}/core"); import ground; dg = bpy.context.evaluated_depsgraph_get(); T, C = [], []
+col = {"boards": (.35, .5, .55), "fence": (.5, .47, .43), "roof": (.4, .4, .4), "water": (.3, .5, .8), "hose": (.2, .6, .25), "leaves": (.6, .35, .1), "leaf": (.6, .35, .1), "cover": (.25, .25, .27), "football": (.8, .8, .75), "glass": (.6, .8, .9)}
+for o in bpy.data.objects:
+    if o.type != "MESH": continue
+    e = o.evaluated_get(dg); m = e.to_mesh(); m.calc_loop_triangles(); v = np.empty(len(m.vertices) * 3); m.vertices.foreach_get("co", v); t = np.empty(len(m.loop_triangles) * 3, int); m.loop_triangles.foreach_get("vertices", t); M = np.array(e.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; t = v[t].reshape(-1, 3, 3); T.append(t); h = zlib.crc32(o.name.encode()); c = next((q for k, q in col.items() if k in o.name), tuple(.35 + .4 * ((h >> s) & 255) / 255 for s in (0, 8, 16))); C.append(np.tile(c, (len(t), 1))); e.to_mesh_clear()
+xs, ys = np.linspace(-8, 8, 90), np.linspace(-1, 17, 100); q = lambda i, j: (xs[i], ys[j], (-.15 if -4 <= xs[i] <= 4 and 0 <= ys[j] <= 3.6 else ground.z(xs[i], ys[j]))); g = [(q(i, j), q(i + 1, j), q(i + 1, j + 1)) for i in range(89) for j in range(99)] + [(q(i, j), q(i + 1, j + 1), q(i, j + 1)) for i in range(89) for j in range(99)]; T.append(np.array(g)); C.append(np.tile((.35, .5, .25), (len(g), 1))); w = np.array([[(-5.6, 0, -.3), (7.4, 0, -.3), (7.4, 0, 2.7)], [(-5.6, 0, -.3), (7.4, 0, 2.7), (-5.6, 0, 2.7)]], float); T.append(w); C.append(np.tile((.6, .62, .65), (2, 1)))
+np.savez("{{FOLDER}}/work/YARD/tris.npz", T=np.concatenate(T).astype(np.float32), C=np.concatenate(C).astype(np.float32)); print("tris", sum(map(len, T)))

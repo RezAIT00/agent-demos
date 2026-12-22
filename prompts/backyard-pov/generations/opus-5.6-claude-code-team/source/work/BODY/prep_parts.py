@@ -1,0 +1,33 @@
+"""Clothes (from cloth_*.npz), body core under them, socks, head and hair shell -> clothes_final.npz, head_final.npz"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import numpy as np, time; from body import Body, W as WM; import rigdef; from hand_common import nrm, edges, smooth
+HERE = os.path.dirname(os.path.abspath(__file__)); p = np.load(HERE + "/patterns.npz"); O = {}; X = np.array([-1., 1, 1], np.float32); t0 = time.time(); names = [n for n in ("jeans", "torso", "sleeves") if os.path.exists(f"{HERE}/cloth_{n}.npz")]
+def fold(d, loops, spec, uvq, quads, aux):
+    """turns an open edge inward. loops: list of lists of vertex rings [edge ring, ring 1 further in, ...]; spec: (parent ring, inward mm, along the edge direction mm)"""
+    v, key, W = d["v"], d["key"], d["W"]; tri = np.concatenate((quads[:, [0, 1, 2]], quads[:, [0, 2, 3]])); N = nrm(v.astype(float), tri).astype(np.float32); V, K, WW, Q, U, A = [v], [key], [W], [quads], [uvq], [aux]; off = len(v); flat = {}
+    for c, u, a in ((quads.ravel(), uvq.reshape(-1, 2), aux.reshape(-1, 2)),):
+        o = np.argsort(c, kind="stable"); ix, s = np.unique(c[o], return_index=True); fu = np.zeros((len(v), 2)); fu[ix] = u[o][s]; fa = np.zeros((len(v), 2)); fa[ix] = a[o][s]
+    for rings, closed in loops:
+        e = v[rings[0]] - v[rings[2]]; e /= np.linalg.norm(e, axis=1, keepdims=True); prev = np.asarray(rings[0]); m = len(prev); vv = 0
+        for r, inn, al in spec: pr = np.asarray(rings[r]); nv = v[pr] - N[pr] * inn / 1000 + (e * al / 1000 if al else 0); V.append(nv); K.append(key[:, pr]); WW.append(W[pr]); ids = np.arange(off, off + m); off += m; a, b = np.arange(m), (np.arange(m) + 1) % m; Q_ = np.stack((prev[a], prev[b], ids[b], ids[a]), 1); Q.append(Q_ if closed > 0 else Q_[:, ::-1]); u = fu[np.asarray(rings[0])] ; du = u[a]; db = u[b].copy(); jump = np.abs(db - du).max(1) > .05; db[jump] = du[jump]; q = np.stack((du, db, db, du), 1); U.append(q if closed > 0 else q[:, ::-1]); av = fa[np.asarray(rings[0])]; q = np.stack((av[a], av[b], av[b], av[a]), 1); A.append(q); prev = ids
+    d["v"], d["key"], d["W"] = np.concatenate(V), np.concatenate(K, 1), np.concatenate(WW); return np.concatenate(Q), np.concatenate(U), np.concatenate(A)
+def orient(q, v, loops_q0):   # winding of the new strips must match the old edge direction
+    return q
+for n in names:
+    d = dict(np.load(f"{HERE}/cloth_{n}.npz")); q = d["f"]
+    if n == "jeans":
+        ids = p["jeans_ids"]; NR = ids.shape[2] - 1; uv = p["jeans_uv"].astype(np.float32) / 1.28; uv[..., 1] += 1; aux = np.zeros_like(uv); ring = lambda s, i: np.concatenate((ids[s, 0, i], ids[s, 1, i, ::-1][1:-1])); loops = [([ring(s, NR - k) for k in range(5)], 1 if s == 0 else -1) for s in (0, 1)]; spec = [(0, 1.2, .5), (0, 2.6, 0), (1, 3.4, 0), (4, 4.2, 0)]
+    elif n == "torso":
+        r = p["torso_rows"]; NC = int((r == 0).sum()); uv = p["torso_uv"].astype(np.float32); vl = uv[..., 1]; aux = np.stack((np.clip((.062 - vl) / .003, 0, 1), vl - .062), -1).astype(np.float32); R = lambda i: np.arange(NC) + i * NC; NR = r.max(); aux[..., 0] = np.maximum(aux[..., 0], np.clip((vl - (vl.max() - .022)) / .003, 0, 1)); loops = [([R(k) for k in range(5)], 1), ([R(NR - k) for k in range(5)], -1)]; spec = [(0, 1.0, .5), (0, 2.2, 0), (2, 2.8, 0)]
+    else:
+        r = p["sleeve_rows"]; NC = int((r == 0).sum()); n1 = len(r); NR = r.max(); uv1 = p["sleeve_uv"].astype(np.float32); vl = uv1[..., 1]; vm = vl.max(); a1 = np.stack((np.clip((vl - (vm - .066)) / .003, 0, 1), vl - (vm - .066)), -1).astype(np.float32); uv = np.concatenate((uv1, uv1[:, ::-1] + np.array([.37, .11], np.float32))); aux = np.concatenate((a1, a1[:, ::-1])); R = lambda i, o: np.arange(NC) + i * NC + o; loops = [([R(NR - k, 0) for k in range(5)], -1), ([R(NR - k, n1) for k in range(5)], 1)]; spec = [(0, .8, .4), (0, 1.7, 0), (2, 2.0, 0), (4, 2.0, 0)]
+    q, uv, aux = fold(d, loops, spec, uv, q, aux); print(n, len(d["v"]), "verts", len(q), "quads", d["key"].shape[0], "shapes")
+    for k_, x in dict(v=d["v"], q=q, uv=uv, aux=aux, W=d["W"], key=d["key"], val=d["val"]).items(): O[f"{n}_{k_}"] = x
+# body under the clothes (visible: neck base, ankles in socks), taken from the shape model, a little shrunk where cloth covers it
+b = Body(1); J = b.J; S = np.array([0, 0, rigdef.SOLE]); BV = (b.v + S).astype(np.float32); si, sw = b.m.si, b.m.sw; BW = np.zeros((len(BV), 127), np.float32); np.add.at(BW, (np.repeat(np.arange(len(BV)), si.shape[1]), si.ravel()), sw.ravel()); N = nrm(BV.astype(float), b.f).astype(np.float32)
+def part(pred, th=.5, shrink=0.):
+    k = BW[:, [i for i, n in enumerate(b.names) if pred(n, n[2:])]].sum(1) > th; f = b.f[k[b.f].all(1)]; u, i = np.unique(f, return_inverse=True); return BV[u] - N[u] * shrink, i.reshape(-1, 3), BW[u], u
+sock = part(lambda n, q: q.startswith(("lowleg", "foot", "talo", "subt", "trans", "ball"))); k = ((sock[0][:, 2] < .30) & (sock[0][:, 2] > .060) & (sock[0][:, 1] < -.012))[sock[1]].all(1); Ns = nrm(sock[0].astype(float), sock[1]).astype(np.float32); O.update(sock_v=sock[0] + Ns * np.interp(sock[0][:, 2], [.085, .115], [-.005, .0012])[:, None].astype(np.float32) - np.array([0, 0, 0], np.float32), sock_f=sock[1][k], sock_W=sock[2])
+hl = part(lambda n, q: q.startswith(("wrist", "thumb", "index", "middle", "ring", "pinky")), .25); O.update(hl_v=hl[0], hl_f=hl[1], hl_W=hl[2]); print("light hands", len(hl[0]), "verts z", hl[0][:, 2].min().round(2), hl[0][:, 2].max().round(2))   # never in the picture: shadow and reflection only
+core = part(lambda n, q: n in ("root", "body_world") or n.startswith("c_spine") or q.startswith(("clavicle", "uparm")), shrink=.004); O.update(core_v=core[0], core_f=core[1], core_W=core[2]); np.savez(HERE + "/clothes_final.npz", names=np.array(names), **O)
+head = part(lambda n, q: n.startswith(("c_neck", "c_head", "c_jaw", "l_eye", "r_eye", "c_t")) or "eye" in n or "jaw" in n or "teeth" in n or "tongue" in n, .35); hv, hf, hW, _ = head; Nh = nrm(hv.astype(float), hf).astype(np.float32); jh = b.t0[J["c_head"]] + S; top = hv[:, 2].max(); eye = b.t0[J["r_eye"]] + S; zr = hv[:, 2] - eye[2]; yr = hv[:, 1] - eye[1]
+cap = np.clip((zr - (.050 + np.clip(yr + .10, -.2, .1) * .35 - np.clip(-yr - .06, 0, .1) * 1.25)) / .012, 0, 1); rng = np.random.default_rng(2); nz = smooth(rng.normal(size=len(hv)), edges(hf), 3); nz /= nz.std() + 1e-9; hair_v = hv + Nh * (cap * (.012 + .0025 * nz))[:, None].astype(np.float32); O2 = dict(v=hv, f=hf, W=hW, hair_v=hair_v, hair_f=hf[(cap > .05)[hf].all(1)]); np.savez(HERE + "/head_final.npz", **O2); print("head", hv[:, 2].min(), top, "eye", eye.round(3), "faces", len(hf), len(O2["hair_f"]), round(time.time() - t0, 1), "s")

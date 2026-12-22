@@ -1,0 +1,52 @@
+{
+  "label": "Claude Opus 5.6 (agent team)",
+  "model_requested": "Opus 5.6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code 2.1.354 via T3 Code, 20 delegated agents, led by an orchestrating agent",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-22",
+  "timeline_local": {
+    "first_brief_sent": "2026-12-21T18:40-06:00",
+    "final_render_approved": "2026-12-21T21:18-06:00",
+    "render_completed_with_sound": "2026-12-22T01:59-06:00"
+  },
+  "build_time_minutes": 439,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "blender": "5.2.0 LTS, background mode only",
+  "renderer": "Blender Cycles (OptiX), 48 samples, OpenImageDenoise",
+  "concurrent_runs": [
+    "another render project on the same PC"
+  ],
+  "agent_count": 20,
+  "agents": {
+    "house": ["SHELL", "EXTERIOR", "DOOR", "LIVING", "KITCHEN", "PROPS"],
+    "garden": ["LAWN", "TREES", "PLANTS", "YARD", "HORIZON", "LIFE"],
+    "man": ["BODY", "BODYANIM", "CAMERA", "VISION"],
+    "light_sound_render_review": ["LIGHT", "SOUND", "ASM", "CRITIC"]
+  },
+  "follow_up_messages": [
+    "The no-hands rule, added to the contract during the build",
+    "Review notes, the scene freeze and the go for the final render, from the orchestrating agent"
+  ],
+  "api_cost_usd": 332.37,
+  "tokens": {
+    "input": 6074,
+    "cache_write_1h": 14393869,
+    "cache_read": 663475679,
+    "output": 4225090,
+    "note": "The 20 agents only, counted once per reply from their session logs. The orchestrating agent is not included."
+  },
+  "price_basis": "Claude Opus 5.6 list prices: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read",
+  "video": {
+    "file": "backyard-pov.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 1800,
+    "duration_seconds": 60,
+    "codec": "h264 High, yuv420p, BT.709, two-pass about 12 Mbit/s",
+    "audio": "aac 48 kHz stereo, -16.2 LUFS",
+    "size_bytes": 94271818
+  },
+  "notes": "Build time runs from the first brief to the completed render with sound; QA after that is not counted. Local paths in the prompts and scripts are replaced with placeholders. The downloaded models and recordings, the scene files, the rendered frames and the test and QA scripts are not in the repo."
+}
