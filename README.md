@@ -116,6 +116,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Ferrari F40](prompts/ferrari-f40/) | A photorealistic Ferrari F40 built entirely in code, standing on a flooded salt flat that mirrors the sunset: one HTML showroom file and a 24-second 1080×1350 (4:5) 60 fps film | 0 |
 | [Five Million Years (Agent Team)](prompts/five-million-years/) | A 24-second photorealistic 1080×1350 (4:5) 60 fps Blender film, one unbroken aerial shot of a tropical island's whole life: it erupts from the sea, is carved by rain, turns to jungle, grows a coral reef and sinks to an atoll; built by three agents, with real sound recordings | 1 |
 | [Backyard POV (Agent Team)](prompts/backyard-pov/) | A 60-second photorealistic 1080p 30 fps Blender film, one unbroken shot through a man's own eyes: up from his armchair, out into his backyard and back inside; built by 20 agents, with real sound recordings | 1 |
+| [Ninth Toll (Agent Team)](prompts/ninth-toll/) | The prompts for a 70-second 1920×1080 24 fps action anime made entirely in code in Python, with insane impact frames and synthesized music and sound: a swordsman has to stop an iron giant before a cursed bell tolls nine; a studio brief and five refined agent briefs, plus the fifteen briefs of the first version | 0 |
 
 ## Layout
 
