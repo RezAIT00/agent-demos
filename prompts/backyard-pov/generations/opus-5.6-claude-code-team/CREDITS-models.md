@@ -41,7 +41,7 @@ BODY (hands, body, clothes, shoes)
 - Hand by SKANY (CC-BY 4.0) https://sketchfab.com/3d-models/fa88ade285a94eb5addfec93afcbfce5 [assets/other/objv_fa88ade2/*] shape of both hands
 - Touch Grass photo (MiracleMiles, CC BY 4.0), Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Touch_Grass.jpg [assets/other/commons_hands/Touch_Grass_0.jpg] skin detail, back of the hand
 - Boy's palm photo (Jiajitan, CC0), Wikimedia Commons [assets/other/commons_hands/Boys_palm_0.jpg] skin detail, palm. Other files there (CC0) are reference only, see sources.json
-- Blue Greats Brand Tennis Shoe by arkify (CC-BY 4.0), Sketchfab via Objaverse, uid ab586be9... [assets/other/objv_ab586be9/*] trainers
+- Blue Greats Brand Tennis Shoe by arkify (CC-BY 4.0), Sketchfab via Objaverse, https://sketchfab.com/3d-models/ab586be99cdb4ff4beed9ab28b74956f [assets/other/objv_ab586be9/*] trainers
 - LeafSet010, LeafSet021, LeafSet024, LeafSet027 (leaf scans, Lennart Demes / ambientCG), CC0, https://ambientcg.com/view?id=LeafSet010 https://ambientcg.com/view?id=LeafSet021 https://ambientcg.com/view?id=LeafSet024 https://ambientcg.com/view?id=LeafSet027 [other/LeafSet0xx, source of trees/maple_*, trees/birch_*]
 
 LIVING

@@ -40,4 +40,5 @@ Grass, leaves, curtains, laundry and the sound of the wind all follow one wind f
 - Local paths are replaced with `{{FOLDER}}`, `{{BLENDER}}` and `{{OTHER_PROJECT}}`.
 - For publishing, that night's clock schedule was left out of `prompt.md`, and a few lines in it and in the VISION and SOUND briefs were cut or reworded. The rest is as the agents got it.
 - `backyard-pov.mp4` is a 94 MB two-pass copy, because the 289 MB master is too large for GitHub. The sound is identical.
-- Test and QA scripts, rendered frames and the scene files are not in the repo.
+- The Blender scene is a separate [download](https://github.com/RezAIT00/agent-demos/releases/tag/backyard-pov-scene): one main file that links the 14 parts, with their textures. His hands and sleeves are switched off in it, since the film never shows them. The sound and the eye effects in `post/` are not part of it.
+- Test and QA scripts and rendered frames are not in the repo.
