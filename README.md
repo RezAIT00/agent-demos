@@ -118,6 +118,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [Backyard POV (Agent Team)](prompts/backyard-pov/) | A 60-second photorealistic 1080p 30 fps Blender film, one unbroken shot through a man's own eyes: up from his armchair, out into his backyard and back inside; built by 20 agents, with real sound recordings | 1 |
 | [Ninth Toll (Agent Team)](prompts/ninth-toll/) | The prompts for a 70-second 1920×1080 24 fps action anime made entirely in code in Python, with insane impact frames and synthesized music and sound: a swordsman has to stop an iron giant before a cursed bell tolls nine; a studio brief and five refined agent briefs, plus the fifteen briefs of the first version | 0 |
 | [World Slices XL in Blender (Agent Team)](prompts/world-slices-xl-blender/) | The World Slices XL world as a photorealistic 1 min 53 s 1080p 60 fps Blender film: one flight through eight countries on a sliced world above the clouds, which then folds up into a hollow night world around its core; built by 6 agents, with real sound recordings and the full Blender scene as a download | 1 |
+| [Laser at AMC Recreation](prompts/laser-at-amc-recreation/) | A shot-for-shot rebuild of the 42-second "Laser at AMC" cinema trailer, picture and sound, made to look like the clean master behind the off-screen recordings: path-traced crystal, water drops and glass lettering in Blender, a world drawn in laser light, a 1.4-million-grain particle wave, and an original score, at 2560×1072 and 24 fps | 1 |
 
 ## Layout
 

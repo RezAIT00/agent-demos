@@ -1,0 +1,50 @@
+{
+  "label": "Claude Opus 5.6",
+  "date": "2026-12-23",
+  "model_requested": "claude-opus-5-6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code 2.1.354 via T3 Code, one delegated agent",
+  "reasoning_effort": "xhigh",
+  "generation_time_minutes": 266,
+  "time": {
+    "definition": "wall-clock time from the brief to the final reply, minus the time the build sat in the shared GPU queue with none of its own jobs running",
+    "wall_clock_minutes": 487,
+    "waiting_in_gpu_queue_minutes": 220,
+    "running_gpu_jobs_minutes": 141
+  },
+  "build_time_minutes": 487,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "concurrent_runs": ["other renders on the same PC, taking turns through a queue"],
+  "blender": "5.2.1, background mode only",
+  "renderer": "Blender Cycles for glass, metal, petals, leaf and letters; the agent's own HDR renderer (Python, moderngl) for light, strands, particles, compositing and grade",
+  "source": {
+    "title": "Laser at AMC (2026 version)",
+    "owner": "AMC Theatres",
+    "main_reference": "https://www.youtube.com/watch?v=X0QgqzJuhMo",
+    "cross_check": "https://www.youtube.com/watch?v=idFWdynsl90",
+    "in_repo": false
+  },
+  "video": {
+    "file": "laser-at-amc.mp4",
+    "width": 2560,
+    "height": 1072,
+    "fps": 24,
+    "frames": 1068,
+    "duration_seconds": 44.5,
+    "codec": "h264 High, yuv420p, BT.709, two-pass at about 16 Mbit/s, re-encoded from the 372 MB master",
+    "audio": "aac 48 kHz stereo, -14.0 LUFS, true peak -1.3 dBTP, copied unchanged from the master",
+    "size_bytes": 92107034
+  },
+  "api_responses": 475,
+  "tokens": {
+    "input": 1170,
+    "cache_write_1h": 3899377,
+    "cache_read": 100243164,
+    "output": 1013464,
+    "note": "Counted once per reply from the agent's session log. The session that wrote the brief and reviewed the film is not included."
+  },
+  "api_cost_usd": 71.52,
+  "price_basis": "Claude Opus 5.6 list prices: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read",
+  "notes": "The run was staged: the agent got the brief, then review notes on the wave, the shards and the leaf. prompt.md is that brief as one standalone prompt, edited for clarity, with those notes merged in and machine-specific paths and rules removed.",
+  "not_in_repo": "the reference recordings, the 372 MB master, the version without narration, the side-by-side with the recording, the rendered Blender frames (1.2 GB), and the downloaded assets listed in source/README.md"
+}

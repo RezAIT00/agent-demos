@@ -1,0 +1,51 @@
+"""Leaf macro + the pull back through the round lens + blow-out, 30.0-35.4 s (718-850): Cycles plate (src/bl/leaf.py); lens, glass rings, beams and flare in GL."""
+from engine import *
+import exrio
+U = 1204.
+class Shot:
+    def __init__(s, e):
+        s.e = e; s.lay = e.fbo(key='s12', dt='f4'); s.pl = e.fbo(key='s12p', dt='f4')
+        s.grade = e.fs("""uniform sampler2D t;uniform float g,zb,sw;uniform vec2 c0;vec3 S(vec2 q){return max(texture(t,q).rgb,0.);}
+void main(){vec3 c;if(zb<.001)c=S(uv);else{c=vec3(0);float j=h21(gl_FragCoord.xy);for(int i=0;i<28;i++){float k=(float(i)+j)/28.-.5;c+=min(S(c0+(uv-c0)*(1.+k*zb)),vec3(8.));}c/=28.;}
+ float L=dot(c,vec3(.25,.6,.15));c=max(mix(vec3(L),c,1.10),0.);c*=mix(.60,1.12,smoothstep(.01,.30,L));{float lf=smoothstep(1.3,2.4,c.g/(c.r+.5*c.b+.003)),wr=smoothstep(1.05,1.5,c.r/(c.g+.002))*(1.-lf);c=mix(c,vec3(c.r*mix(.30,1.45,smoothstep(.015,.16,c.r)),c.g*mix(.95,1.2,smoothstep(.015,.16,c.r)),c.b)+vec3(.0,.0045,.0015),wr);float bl=smoothstep(1.9,3.4,c.g/(c.r+.004))*smoothstep(.02,.10,c.g);float dk=smoothstep(.42,.12,c.g);c=mix(c,vec3(c.r*.8,c.g*mix(.98,.86,dk),c.b+mix(.02,.15,dk)*c.g),bl);}if(sw>0.){float lr=smoothstep(.25,.85,uv.x+.25*(uv.y-.5));float gm=smoothstep(1.3,2.4,c.g/(c.r+.5*c.b+.003));vec3 hz=mix(vec3(.34,.10,.025),vec3(.030,.17,.045),lr)*smoothstep(.17,.0,L)*.9;c+=mix(hz,vec3(.002,.050,.022)*smoothstep(.25,.0,L),gm)*sw*(.6+.5*n2(uv*3.));}o=vec4(c*g,1);}""")
+        s.air = e.fs("""uniform float g,t,mv;void main(){vec2 p=vec2(uv.x,(1.-uv.y)*res.y/res.x)*1204.;vec2 d=p-vec2(412.+mv*3.,-40.);float r=length(d*vec2(.80,1.));vec3 c=vec3(1.,.16,.09)*exp(-pow(r/98.,2.))*.85+vec3(.70,.10,.05)*exp(-r/110.)*.26;c+=vec3(.5,.10,.05)*exp(-pow(length((p-vec2(60.,60.))/vec2(420.,170.)),2.))*.055;float a=atan(d.x,d.y);c*=.92+.16*n2(vec2(a*14.,t*.4));c+=vec3(.0040,.0150,.0080)*(.7+.6*n2(p*.006));o=vec4(c*g,1);}""")
+        # lens: circular window with barrel distortion, thin glass rings, internal light streaks
+        s.lens = e.fs("""uniform sampler2D t,env;uniform vec2 c,dp;uniform float R,on,f,gl,dim,mg,og;
+vec2 P(){return vec2(uv.x,(1.-uv.y)*res.y/res.x)*1204.;}vec2 UVq(vec2 p){return vec2(p.x/1204.,1.-p.y/1204.*res.x/res.y);}
+void main(){vec2 p=P(),d=(p-c)/R;float r=length(d);float k=r*r;vec2 q=c+d*R*(1.-.10*k+.16*k*k);vec2 dd=q-dp;q=dp+dd*mix(vec2(1.),vec2(.80,dd.y>0.?.60:.97),mg);vec2 ca=d*.006*k*R;vec3 I;for(int i=0;i<3;i++)I[i]=texture(t,UVq(q+ca*float(i-1)))[i];
+ // light leaking over the glass
+ vec3 outc=texture(env,uv).rgb*.75+mix(vec3(.150,.125,.070),vec3(.008,.300,.075),smoothstep(.12,.70,uv.x))*(.75+.5*n2(uv*vec2(4.,3.)))*og;float w=2.2/R;float in_=smoothstep(1.+w,1.-w,r);vec3 col=mix(outc*dim,I*(1.-.22*smoothstep(.75,1.,r)),in_);
+ float a=atan(d.y,d.x);
+ // rings: thin bright arcs left and right, magenta fringe
+ for(int i=0;i<4;i++){float h=h11(float(i)*3.1+.4),h2=h11(float(i)*5.3+2.);float rr=1.06+.050*float(i)+.030*h;if(i>3)rr=1.24+.06*float(i-4);float wd=mix(.0018,.0050,h2);float x=(r-rr)/wd;float side=pow(abs(cos(a+.12*(h-.5))),mix(9.,26.,h));float A=exp(-x*x)*side*(.35+.9*h2);vec3 k3=h<.35?vec3(1.,.62,.70):h<.7?vec3(.95,.95,.80):vec3(.60,.78,1.);float x2=(r-rr-.006)/wd;col+=(k3*A+vec3(.7,.1,.4)*exp(-x2*x2)*side*.22)*gl*.62;float wide=exp(-x*x*.02)*.03;col+=k3*wide*side*gl;}
+ col+=vec3(.60,.75,.55)*exp(-pow((r-1.0)/.006,2.))*.22*gl*(.3+.7*pow(abs(cos(a)),3.));
+ // two soft window glints inside, left
+ vec2 g1=(p-(c+vec2(-.665*R,-.03*R)));float bend=g1.y*g1.y/(R*1.9);float s1=exp(-pow((g1.x-bend*.25+g1.y*.085)/(R*.0125),2.))*smoothstep(.145,.12,abs(g1.y)/R);col+=vec3(1.05,1.0,.88)*s1*1.15*gl;
+ vec2 g2=(p-(c+vec2(-.895*R,-.05*R)));float s2=exp(-pow((g2.x+g2.y*.10)/(R*.030),2.))*smoothstep(.20,.05,abs(g2.y)/R);col+=vec3(1.,.85,.45)*s2*.34*gl;
+ vec2 g3=(p-(c+vec2(.665*R,.0)));float s3=exp(-pow((g3.x-g3.y*.05)/(R*.012),2.))*smoothstep(.17,.02,abs(g3.y)/R);col+=vec3(.25,.95,.75)*s3*.45*gl;
+ o=vec4(mix(I,col,on),1);}""")
+        s.rays = e.fs("""uniform vec2 a;uniform float g,t,sp,warm;void main(){vec2 p=vec2(uv.x,(1.-uv.y)*res.y/res.x)*1204.;vec2 d=p-a;float r=length(d),th=atan(d.x,-d.y);float f=0.;for(int i=0;i<5;i++){float h=h11(float(i)*2.7+1.),h2=h11(float(i)*6.1+3.);float c0=(h-.5)*sp+.05*sin(t*.6+h2*6.);float w=mix(.07,.24,h2);f+=exp(-pow((th-c0)/w,2.))*(.4+.8*h);}vec3 c=mix(vec3(.55,1.,.42),vec3(1.,.72,.34),warm);o=vec4(c*f*g*exp(-r/420.)*smoothstep(4.,40.,r),1);}""")
+        s.flare = e.fs("""uniform vec2 a;uniform float g,t,k,w,ks;uniform vec3 c1,c2,c3;void main(){vec2 p=vec2(uv.x,(1.-uv.y)*res.y/res.x)*1204.;vec2 d=p-a;float r=length(d),th=atan(d.y,d.x);float st=.72+.5*n2(vec2(th*3.,t*.3))+.35*n2(vec2(th*9.+4.,t*.5));vec3 c=mix(vec3(1.,.93,.97),vec3(.80,.86,.92),smoothstep(.4,2.,k))*exp(-pow(r/(90.*k),1.35))*mix(2.,.95,smoothstep(.4,1.8,k));float gr=smoothstep(-.9,.9,cos(th));vec3 side=mix(mix(c1,c2,smoothstep(-.2,1.,-sin(th))),c3,gr);c+=side*st*exp(-r/(430.*ks))*1.0*w;o=vec4(c*g,1);}""")
+        s.star = e.fs("""uniform vec2 a;uniform float g;void main(){vec2 d=(vec2(uv.x,(1.-uv.y)*res.y/res.x)*1204.-a);float c=cos(.10),s=sin(.10);d=vec2(d.x*c+d.y*s,d.y*c-d.x*s);vec2 q=abs(d);float r=length(d);float f=exp(-q.x/1.1)*exp(-q.y/15.)+exp(-q.y/1.1)*exp(-q.x/20.);vec2 e=abs(vec2(d.x+d.y,d.x-d.y))*.707;f+=.35*(exp(-e.x/.9)*exp(-e.y/8.)+exp(-e.y/.9)*exp(-e.x/8.));vec3 k=vec3(1.,.96,.80)*(f*1.8+exp(-r*r/14.)*2.4)+vec3(.35,1.,.40)*exp(-r/9.)*.35;o=vec4(k*g,1);}""")
+        s.streaks = e.fs("""uniform float g,t;void main(){vec2 p=vec2(uv.x,(1.-uv.y)*res.y/res.x)*1204.;vec3 c=vec3(0);for(int i=0;i<11;i++){float h=h11(float(i)*4.3+7.),h2=h11(float(i)*8.9+1.),h3=h11(float(i)*2.9+5.);float x=h<.5?mix(0.,250.,h*2.):mix(960.,1204.,(h-.5)*2.);x+=t*mix(-40.,40.,h2)+pow((p.y-252.)/252.,2.)*(x<600.?-18.:18.);float I=exp(-pow((p.x-x)/mix(1.,3.2,h3),2.))*smoothstep(0.,60.,p.y-h2*300.+40.)*smoothstep(0.,60.,h2*300.+260.-p.y);c+=mix(vec3(1.,.7,.85),vec3(.8,.75,1.),h2)*I*(.4+.6*h3);}o=vec4(c*g,1);}""")
+        s.soft = e.fbo(e.w // 8, e.h // 8, 4, 'f2', key='s12s'); s.sb = e.fbo(e.w // 8, e.h // 8, 4, 'f2', key='s12b'); s.blur = e.fs("uniform sampler2D t;uniform float r;void main(){vec3 c=vec3(0);float w=0.;for(int i=0;i<40;i++){float a=float(i)*2.39996,q=sqrt((float(i)+.5)/40.);vec2 d=vec2(cos(a),sin(a)*res.x/res.y)*q*r;float k=exp(-q*q*1.5);c+=min(max(texture(t,uv+d).rgb,0.),vec3(3.))*k;w+=k;}o=vec4(c/w,1);}")
+        r = np.random.RandomState(2); s.dx = r.rand(150, 4)
+    def linear(s, f):
+        e = s.e; o = s.lay; K = lambda *k: float(keys(f, *k)); t = f / 24.; V, P = e.flat(); e.opaque()
+        T = e.upload(np.nan_to_num(np.clip(exrio.frame('leaf', f), 0, 60))[..., :3], 'leaf'); dp = np.array([K((786, 690), (790, 690), (791.5, 716), (793, 742), (796, 730), (800, 697), (808, 674), (818, 640), (832, 588), (850, 560)), K((786, 139), (790, 130), (791.5, 126), (793, 120), (796, 142), (800, 168), (808, 190), (818, 222), (832, 250), (850, 262))]); du = np.array([dp[0] / U, 1 - dp[1] / U * e.w / e.h])
+        zb = K((787, 0.), (790, .05), (791.5, .30), (793, .34), (796, .20), (800, .09), (808, .055), (850, .05)); s.grade(s.pl if f >= 787 else o, dict(t=T), g=K((718, .95), (730, .95), (790, 1.), (796, 1.1), (824, .98), (832, .80), (838, .44), (842, .20), (846, .11), (850, .07)), zb=zb, sw=K((787, 0.), (796, .8), (850, 1.)), c0=du)
+        if f < 787: e.add(); s.air(o, g=K((718, .5), (726, .85), (756, 1.), (790, .85)), t=t, mv=K((730, 0.), (786, -10.)))
+        else:
+            e.add(); s.air(s.pl, g=K((730, .85), (787, .85), (794, 0.)), t=t, mv=-10.); e.opaque()
+            R = K((787, 1500), (791, 1100), (793, 780), (796, 640), (800, 565), (804, 532), (808, 488), (812, 448), (818, 395), (824, 352), (832, 303), (838, 274), (842, 258), (850, 240)); c = np.array([602., K((787, 252), (800, 262), (812, 272), (832, 286), (850, 292))]); on = K((789, 0.), (793, 1.))
+            e.opaque(); s.blur(s.soft, dict(t=s.pl.t), r=.09); s.blur(s.sb, dict(t=s.soft.t), r=.11); s.lens(o, dict(t=s.pl.t, env=s.sb.t), c=c, dp=dp, mg=K((791, 0.), (800, 1.)), R=R, on=on, f=f, og=K((796, .3), (814, .75), (828, 1.0), (834, .95), (838, .55), (842, .14), (846, .03), (850, 0.)), gl=K((790, 0.), (797, 1.), (838, 1.), (850, .6)), dim=K((800, .95), (820, .70), (832, .42), (842, .22), (850, .2)))
+            e.add(); w = K((824, 0.), (840, 1.)); cl = dp + [-70, -80]
+            s.rays(o, a=dp, g=K((788, 0.), (793, .55), (800, .50), (818, .55), (832, .50), (842, .22), (850, .12)), t=t, sp=1.3, warm=w * .8); s.rays(o, a=cl, g=K((792, 0.), (802, .38), (820, .55), (832, .40), (842, .18), (850, .10)), t=t + 3, sp=1.7, warm=.25 + w * .6)
+            s.flare(o, a=dp, g=K((789, 0.), (793, .55), (800, .30), (818, .34), (826, .34), (832, .38), (838, .60), (842, .74), (846, .84), (850, .95)), t=t, k=K((793, .42), (800, .18), (818, .24), (830, .42), (840, 1.3), (850, 2.6)), ks=K((793, .42), (800, .20), (818, .42), (830, .72), (840, 1.3), (850, 2.6)), w=K((793, .35), (816, .7), (832, 1.35), (840, 1.3)), c1=np.array([.60, .22, .42]) * w + np.array([.2, .35, .1]) * (1 - w), c2=np.array([1.05, .09, .17]) * w + np.array([.6, .30, .08]) * (1 - w), c3=np.array([.66, .17, .055]) * w + np.array([.05, .55, .12]) * (1 - w)); s.streaks(o, g=K((820, 0.), (832, .15), (840, .4), (848, .8)), t=t - 34)
+        gk = K((782.5, 0.), (784, .35), (785.5, 1.), (787, .55), (788.2, 0.))                                  # the rolling drop catches the light
+        if gk > 0: e.add(); sc = K((780, 1.02), (786, 1.045), (788, 1.08)) * 1.02; s.star(o, a=np.array([K((780, 688), (786, 687)) + (K((780, 358), (784, 345), (788, 336)) - 698) * sc - 6., K((780, 144), (786, 142), (788, 138)) + (K((780, 277), (784, 310), (788, 374)) - 144) * sc - 4.]), g=gk)
+        # floating motes
+        if f < 800:
+            x = np.mod(s.dx[:, 0] + (f - 718) * .0009 * (s.dx[:, 2] - .3), 1.); y = np.mod(s.dx[:, 1] - (f - 718) * .0005 * (.3 + s.dx[:, 3]), 1.) * .42; g = e.sprites(world(x, y, .7 + .9 * s.dx[:, 2]), .0008 + .0007 * s.dx[:, 3], np.array([[1., .75, .35]]) * (.10 + 1.0 * s.dx[:, 3:4] ** 6) * .55); g.draw(V, P, gain=1., focus=1., ap=.008, minpx=1.6); g.free()
+        e.opaque(); return o.t
+    def post(s, f): return dict(bloom=float(keys(f, (718, .12), (787, .12), (793, .22), (840, .28))), ca=.0022, vig=.34, wide=.45, hot=.10, expo=1.)
