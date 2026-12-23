@@ -4,6 +4,8 @@ One unbroken minute through a man's own eyes, made in Blender. He gets up from h
 
 **▶ [Watch the film](generations/opus-5.6-claude-code-team/backyard-pov.mp4)** (60 seconds, 1080p, with sound)
 
+**⬇ [Download the Blender scene](https://github.com/RezAIT00/agent-demos/releases/download/backyard-pov-scene/backyard-pov-blender-scene.zip)** (1.08 GB zip, opens in Blender 5.2, [details](https://github.com/RezAIT00/agent-demos/releases/tag/backyard-pov-scene))
+
 No camera footage and no AI video model: it is a 3D scene, path traced frame by frame. The eye blinks, refocuses and adapts when he steps from the dim room into the sun.
 
 ## The prompts
@@ -28,7 +30,7 @@ The briefs are older than the rule that his hands are never in the picture. Wher
 
 | Generation | Still | Harness | Effort | Build time | Files |
 |---|---|---|---|---|---|
-| [Claude Opus 5.6 (agent team)](generations/opus-5.6-claude-code-team/) | <img src="generations/opus-5.6-claude-code-team/stills/3-shoes-in-the-grass-20.1s.jpg" width="260" alt="Claude Opus 5.6: looking down at his own shoes in the grass, with tree shadows across the lawn"> | Claude Code (T3 Code), 20 agents | xhigh | **7 h 19 min** | [video](generations/opus-5.6-claude-code-team/backyard-pov.mp4) · [notes](generations/opus-5.6-claude-code-team/NOTES.md) · [contact sheet](generations/opus-5.6-claude-code-team/contact_sheet.jpg) · [scripts](generations/opus-5.6-claude-code-team/source/) |
+| [Claude Opus 5.6 (agent team)](generations/opus-5.6-claude-code-team/) | <img src="generations/opus-5.6-claude-code-team/stills/3-shoes-in-the-grass-20.1s.jpg" width="260" alt="Claude Opus 5.6: looking down at his own shoes in the grass, with tree shadows across the lawn"> | Claude Code (T3 Code), 20 agents | xhigh | **7 h 19 min** | [video](generations/opus-5.6-claude-code-team/backyard-pov.mp4) · [notes](generations/opus-5.6-claude-code-team/NOTES.md) · [contact sheet](generations/opus-5.6-claude-code-team/contact_sheet.jpg) · [scripts](generations/opus-5.6-claude-code-team/source/) · [Blender scene](https://github.com/RezAIT00/agent-demos/releases/tag/backyard-pov-scene) |
 
 **Build time** is wall-clock time from the first brief to the completed render with sound; QA after that is not counted. The final render took about 4 h 36 min of it, on one RTX 3090 shared with another project. The 20 agents used 682 million tokens, which is $332.37 at API prices ([details](generations/opus-5.6-claude-code-team/generation.json)).
 
