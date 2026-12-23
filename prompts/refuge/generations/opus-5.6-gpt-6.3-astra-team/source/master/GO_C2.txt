@@ -1,0 +1,9 @@
+GO C2 14:31:42
+file: master/master_C2.blend (built 14:28:58), beauty f694-720 ONLY. f539-693 and wire f486-555 stay with master_C.blend.
+same inputs as master_C, except LIGHT: seat05/out/light_end.blend 14:22:48 (light.py unchanged). BIRDS 14:09:02
+sha256: e8cf1bd345bf9d8af7d8bff974a7c5a28daf48b46d7824100160dbc2e1dee832
+render with --enable-autoexec, same settings as master_C
+proof: all 182 frames f539-720 compared with master_C. Geometry, birds, camera, focus, view and render settings are identical on every frame.
+  f539-693: every lamp value identical, new dusk factor exactly 1.0, all shader graphs identical except the lamp AMBER_light, which is off until f693. First change: f694.
+checks: seat 5 check OK, stills f693, f694, f720 looked at (seat01/out/stills_C2)
+Do not mix: all 27 frames f694-720 come from this file. LOCKED: do not rebuild, resave or overwrite.

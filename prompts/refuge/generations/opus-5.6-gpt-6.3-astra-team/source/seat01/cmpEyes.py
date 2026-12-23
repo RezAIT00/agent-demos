@@ -1,0 +1,3 @@
+import json; T="{{FOLDER}}/seat01/tests/d/"; L=lambda n:json.load(open(T+n+".json")); a,b=L("od_D1508"),L("od_D"); k={x for f in b for x in set(a[f])|set(b[f]) if a[f].get(x,"-")!=b[f].get(x,"-")}
+print("frames",len(b),"differences:"); [print("  ",x,a["600"].get(x,"-"),"->",b["600"].get(x,"-")) for x in sorted(k)]
+a,b=L("g_D1508"),L("g_D"); print("graphs that differ:",[x for x in set(a)|set(b) if a.get(x)!=b.get(x)]); a,b=L("p_D1508"),L("p_D"); print("bird/nest parts that differ:",[(o,q) for o in set(a)|set(b) for q in set(a.get(o,{}))|set(b.get(o,{})) if a.get(o,{}).get(q)!=b.get(o,{}).get(q)])

@@ -120,6 +120,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 | [World Slices XL in Blender (Agent Team)](prompts/world-slices-xl-blender/) | The World Slices XL world as a photorealistic 1 min 53 s 1080p 60 fps Blender film: one flight through eight countries on a sliced world above the clouds, which then folds up into a hollow night world around its core; built by 6 agents, with real sound recordings and the full Blender scene as a download | 1 |
 | [Laser at AMC Recreation](prompts/laser-at-amc-recreation/) | A shot-for-shot rebuild of the 42-second "Laser at AMC" cinema trailer, picture and sound, made to look like the clean master behind the off-screen recordings: path-traced crystal, water drops and glass lettering in Blender, a world drawn in laser light, a 1.4-million-grain particle wave, and an original score, at 2560×1072 and 24 fps | 1 |
 | [Wankel Engine](prompts/wankel-engine/) | A wordless 12-second cutaway of a single-rotor Wankel engine in one offline HTML file. Follow one pocket of gas from intake to exhaust, then pause and step through the motion | 3 |
+| [REFUGE (Agent Team)](prompts/refuge/) | A 30-second 1920×1080 24 fps Blender film in one unbroken shot: a water drop wakes a dead rescue robot's wasteland into a forest and two birds nest in its open chest, while three wipes show the real wireframe underneath; a remake of a film OpenAI posted, built in under 3 hours from a written description only by an orchestrator and ten agents (five Opus 5.6, five GPT-6.3 Astra) | 1 |
 
 ## Layout
 

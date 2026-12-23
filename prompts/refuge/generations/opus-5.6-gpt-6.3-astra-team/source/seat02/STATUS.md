@@ -1,0 +1,17 @@
+# Seat 02 STATUS (cavity, hoses)
+- 13:07 **v0 out**: `seat02/out/cavity.blend`, collection `CAVITY`. Build: `run.sh build.py` (needs `s2_*.py`, `centerlines.json`, `tex/S2_hose_data.png`). Test stills: `q.sh 45 24 8 86 486:3`.
+- 13:19 **v1**, 13:24 **v2 candidate** in the same file: burst = 10 broad torn petals + 4 dead wires, nothing above z 1.40 left of x -0.42; back wall = 7 lapped plates with deep tears (sky shows through from the f1 camera), snapped frames, folded-over white skins; torn flank sheets `S2_flank` run up behind the collar and down to the pelvis; lamp moved to the new AMBER_POS; `wear` baked on all M_* meshes (seat 7's baker + extra rust near torn rims, `s2_wear.py`); S2_torso removed.
+- 13:33 **v2, round 2 notes done, OPENING PARTS LOCKED** (hoses, connector, bolt): wet patch has soft weave-following edges, runs go straight down, gloss dries from f60; crack dark inside; collar says LIFT HERE; cream slits beside the pistons closed; white petals replaced by hinged steel plates; S2_nearlip now starts right of seat 6's Thorax (no overlap); wall sheets rebuilt with squarer quads for the wire pass.
+- 13:41 wet-patch border wanders and fades, thin runs go downhill (`s2_maps.py`, check with `wetmask.py`); orange hose is braided rubber, no wood grain. Opening parts final. Safety copy of 13:33: `out/cavity_v2_1333.blend`.
+- Test stills replace the CAVITY in the master through `shot.py` (frame list in `tests/override.txt`, wins over arguments).
+- 13:13 `pull` now bends over +-15 cm (was 12.5) and is smoother. Same vertices. Seat 4: re-run on the current cavity.blend if you baked the pull into the moss.
+- `splat.py` = CPU point-splat preview of the shapes, no GPU turn needed.
+- HOSE_main topology is now FROZEN: 254 rings x 56 around, vertex index = ring*56 + column, column 0 = centre line of the crack. UVMap: U = 0..1 along the hose, V = angle/360+0.5 (0.5 = top, 0.75 = camera side).
+  - point attributes `crack` (1 = bottom of crack), `lip`; vertex groups `CRACK`, `PULL_POINT`; custom prop `HOSE_main["pull_vertex"]` = vertex index.
+  - crack runs s = 0.163..0.362 m along the hose, impact at s = 0.179 m.
+- shape keys: HOSE_main `pull` (CTRL hose_pull), `dip` (CTRL nest_dip, slider up to 2); HOSE_orange + CABLE_black `dip`. All driven.
+- **Decision:** PULL_POINT sits at (-0.164, -0.050, 0.750), not at x = -0.10. With the wipe line resting at 45% (f80-86) a point at x = -0.10 would be on the FINISHED side; here it is just inside the wireframe side, and the hose bends about 12.5 cm to each side of it, across the line. Read the position from the vertex group.
+- wet: CTRL `wet` = strength; the spread down the crack uses a `frame` driver (f32-f90) inside `S2_hose_main`.
+- own materials: S2_hose_main, S2_hose_orange, S2_cable_black, S2_cable_grey, S2_bolt_wet_rust, S2_copper, M_amber_glass (emission driven by CTRL amber). Rest are contract M_* placeholders.
+- `S2_torso` = dark hull with frames behind the rib plates (nobody owned it). Seat 6: delete/hide it if you made your own.
+- outside files: none (font for hose text: Bahnschrift, collar text: Stencil, both rendered to geometry/image).
