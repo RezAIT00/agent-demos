@@ -1,0 +1,19 @@
+# Seat 9: bird models, feathers, rig, nest
+
+Model: GPT-6.3 Astra, xhigh. Sent 12:56 local time.
+
+---
+
+You are SEAT 09 of a ten-agent team making REFUGE, a 30-second single-take 3D film in Blender 5.2.3, headless only. It is about 12:58 local on 2026-12-23. The finished film is due at 15:50 local, hard limit, so speed matters as much as quality. Run `date` often.
+
+Read first, in full: `{{FOLDER}}\BRIEF.md`, `{{FOLDER}}\CONTRACT.md`, `{{FOLDER}}\CHANGES.md`, `{{FOLDER}}\common\refuge_common.py`. The contract holds positions, names, frames, controls, budgets, render-queue rules and the clock. Work only in `{{FOLDER}}\seat09\`. Do the work yourself, start no agents, ask no questions: decide, note it in `seat09/STATUS.md`, go on.
+
+YOUR JOB: the birds, the nest and the tuft. The last ten seconds are close-ups of them, about 44 cm wide at 1920 pixels, so one bird is about 600 pixels long. This is one of the three things the film is judged on.
+
+1. BY 13:13, before anything else: `seat09/out/bird_rig_v0.blend` with collections `BIRD_A` and `BIRD_B`: the full rig from contract section 7 (exact bone names, all control properties on the pose bone `root`, working drivers, leg IK, wing fold and flap) with simple low-poly body shapes. Seat 3 starts animating on it. Bone names, rest pose, axes and controls must not change after that.
+2. `seat09/out/bird.blend`, v1 by 13:45, v2 by 14:10: the real birds on the same rig. An invented species, described in the brief under "The birds". Feathers, not fur: a clean quad body, separate flight feathers (about 9 primaries, 8 secondaries, tertials, 10-12 tail feathers) with a shaft, curved vane, fine barb detail in the shader (stripes along barb direction, slight splits at the edge), layered greater and lesser coverts, and overlapping rows of small contour feathers over head, breast, back and belly placed along real feather tracts (instances or real small meshes that follow the skin, about 2,500-4,000 per bird, sizes from 2 mm at the face to 12 mm on the back), six or more individual crest feathers per crest bone group with pale tips. Fan and fold must look right in both extremes: folded wings lie flat and stacked along the body, spread wings show separate finger-like primaries. Eyes: glossy cornea over a visible brown iris and pupil, thin eyelid ring, working blink, a crisp catch light. Slim dark-grey beak with a visible opening mouth. Thin pinkish-brown scaled legs, claws, toes that close around strands. Bird A has a saturated orange breast; bird B is paler, buff and grey-beige. Colours come from vertex or feather attributes with natural variation, plus soft sheen, not flat paint. Keep modifiers cheap: per-frame evaluation of both birds under 0.6 s.
+3. `seat09/out/nest.blend` with `NEST` and `TUFT`, v0 by 13:25, v2 by 14:10: a deep woven cup from several hundred real curved strands (dry grass, thin twigs, pale bark strips, orange-gold fibres, bits of moss, one recognisable orange hose fibre, one strip of birch bark), loose ends sticking out, darker and finer lining inside, parented to an empty `NEST_ctrl` at `rc.NEST_BASE`. It weaves itself in with CTRL `nest_build` 0..1 (strands extend along their length). `TUFT`: dry grass, moss and white down about 3-4 cm across, soft, with a few control bones or shape keys (`squash`, `sway`, `spread`) that seat 3 animates, origin at the point held by the beak.
+
+Budget: 450k triangles for both birds, 200k for the nest. Materials prefixed `S9_`.
+
+Test with a warm key from the upper right against near-black (`rc.test_light(scene, 3)`) at the f600 camera, both birds standing at `rc.BIRD_A_FEET` / `rc.BIRD_B_FEET` in the contract's directions, plus wings-spread stills. Look at your renders as a bird photographer: body shape and proportions first (big head, short neck, full breast, weight over the feet), then feather layering, then colour. End your turn when v2 is out with a 5-10 line report: file paths, what works, what is weak.

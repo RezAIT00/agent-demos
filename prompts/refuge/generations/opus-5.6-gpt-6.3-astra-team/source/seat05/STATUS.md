@@ -1,0 +1,20 @@
+# Seat 05 status (14:28)
+- **Optional ending:** `out/light_end.blend`, f694-720 only, see `LOCK_END.txt`. Do not run a BURST_* light together with the AMBER_* lights: the nest then lost bird B's shadow in some frames.
+- **14:11 LOCK_C second version** (stronger lamp, darker first burst frames), see `LOCK_C.txt`. c3 kept as `out/light_c3.*`.
+- **Locks:** `LOCK_B.txt` (light f109-509) and `LOCK_C.txt` (light f539-720). f1-108 is frozen in master_A.
+- New lights: SUN_rim_cool (misty phase, robot and cavity only), FILL_push (f404-494), BURST_rake (bird B, f546-588), AMBER_rim (birds and nest, follows CTRL amber). MACRO_* strips no longer light the wall.
+- FILL_push is 13.0, the approved r2 look. 3.2 with a tighter cone (tests/r3_sheet.png) is moodier, if wanted.
+- **13:43 light.blend, rebuild the master before the opening render:** the MACRO_* strips no longer light the wall behind (light linking `S5_macro_not`), which removes a grey smear above the wet patch at f40-60. Also stronger robot rim (f380) and a stronger warm key plus cool fill on bird B (f546-588). A master whose manifest shows 05 LIGHT older than 13:43 still has the smear.
+- **Handed over:** `out/light.blend` (LIGHT, world W_refuge), `light.py`, `out/drop.blend` (DROP), `drop.py`, `master_hook.py`. Re-published after every change; just re-append.
+- **Mist (seats 1, 10):** no volumes, no mist pass. `light.grade(scene)` puts a haze node group (`S5_haze`) in front of every material output. Runs once, last (seat 1's assembler does it through `master_hook.py`). The wireframe pass must not call it; `light.strip_haze()` removes it.
+- `light.grade(scene)` also: AgX, Medium High Contrast, exposure 0; links WATER_* lamps to DROP and SUN_rim to ROBOT + CAVITY (light linking); colours the glass of M_amber_glass.
+- **13:34 fix, rebuild the master:** lights that need another seat's collection (WATER_*, SUN_rim) were saved hidden in light.blend and stayed hidden in the master. Fixed in `light.py`; checked in an assembled master. Any master built before 13:34 lacks the drop backlight and the robot rim.
+- **13:33 fix:** crown, film and drop now drain into the crack to nothing (checked against the rubber mesh: 0 vertices above it on their last frames), and nothing of the drop is left inside the hose when it is pulled.
+- **Bloom is approved by the orchestrator (restrained, strength 0.11). For seat 10:** `light.bloom(scene)` builds a small compositor (soft glow on sun, drop, lamp). Measured at 50% size, 5 frames: 0 to 0.5 s per frame, average 0.16 s. `render.py` line 70 sets `use_compositing=False`; to turn it on, call `light.bloom(scene)` and set that to True for BEAUTY only.
+- `MIST_*` objects are camera-only and carry `refuge_nowire`: hide them in wire frames.
+- `MIST_bokeh` and `MIST_motes` are placed through `seat01/out/camera.json`. If the camera changes at f1 or f335-455, run `light.py` again.
+- World: diffuse rays see a smooth gradient, camera and glossy rays see clouds, so ambient is noise free. Background sampling is off on purpose. The cold sky uses seat 8's `S8_sky`.
+- Decisions: the sun that lights things stands further left than its glow in the mist, for a wider warm rim. SUN_rim ignores tree shadows. Drop gravity is slow motion (about 1.2 m/s2).
+- Outside files: none.
+- BURST_key / BURST_fill light bird B only (light linking), f546-588.
+- `check_master.py` checks my part in any master file without rendering: `blender -b <file> --enable-autoexec -P seat05/check_master.py`, last line must say `S5M RESULT OK`.

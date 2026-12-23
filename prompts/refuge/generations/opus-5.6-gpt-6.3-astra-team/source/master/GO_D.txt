@@ -1,0 +1,12 @@
+GO D - DARK EYES 15:10:33
+file: master/master_D.blend (built 15:10:11), wire f486-555 and beauty f539-720, one file for all of it
+sha256: f8e8369174a989f57fa803e81cb511ad79517ab50fa5b2e484b43aaf9345f605
+replaces the 15:08:14 version (sha256 2519a741...), kept as master/master_D_prev.blend. Do not use frames of that version.
+only change: material "S9_Cornea | tear film", pigment x (0.10, 0.085, 0.07) before Base Color and Emission Color of S7_wet_eye
+= master_C2.blend (light_end.blend 14:22:48, same camera, focus and inputs) with
+  BIRDS seat03/out/birds2.blend 15:08:02 FINAL (sha256 starts 5917bb31b169a6ab) and seat04/out/nest_fine.blend 15:02:03
+render with --enable-autoexec, same settings as master_C2
+checks: 17 frames f486-720, only this material differs from the 15:08:14 version. Seat 5 check OK, no missing materials or images, no broken drivers.
+fuzz and NEST_fine are hidden in the wire pass (object property refuge_nowire). NEST_fine is visible from f530 on.
+NOT rendered by seat 1: no still was made from this file.
+LOCKED: do not rebuild, resave or overwrite without the director's word.

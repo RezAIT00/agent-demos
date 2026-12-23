@@ -1,0 +1,89 @@
+{
+  "label": "Claude Opus 5.6 + GPT-6.3 Astra (agent team)",
+  "model_requested": "Claude Opus 5.6 (orchestrator and 5 agents) and GPT-6.3 Astra (5 agents)",
+  "model_reported": [
+    "claude-opus-5-6",
+    "gpt-6.3-astra"
+  ],
+  "harness": "Claude Code 2.1.354 and Codex 0.180.0 via T3 Code, one orchestrator and 10 delegated agents",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-23",
+  "timeline_local": {
+    "orchestrator_started": "2026-12-23T12:50-06:00",
+    "first_final_film": "2026-12-23T14:56-06:00",
+    "round_2_sent": "2026-12-23T14:59-06:00",
+    "film_delivered": "2026-12-23T15:35-06:00"
+  },
+  "build_time_minutes": 165,
+  "time_limit_minutes": 180,
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "blender": "5.2.3 LTS, background mode only",
+  "renderer": "Blender Cycles (OptiX) with OptiX denoising: 64 samples for frames 1-108 (256 for 34-52), 32 for 109-509, 24 for 539-720, 8 for the wireframe",
+  "concurrent_runs": [
+    "another render project on the same PC until about 13:30"
+  ],
+  "agent_count": 11,
+  "agents": {
+    "claude-opus-5-6": [
+      "orchestrator",
+      "1 camera and master scene",
+      "2 cavity and hoses",
+      "3 bird performance",
+      "4 growth",
+      "5 drop and light"
+    ],
+    "gpt-6.3-astra": [
+      "6 robot and picture checks",
+      "7 materials",
+      "8 world and review",
+      "9 birds and nest",
+      "10 render and sound"
+    ]
+  },
+  "follow_up_messages": [
+    "Round 2, sent when version 1 was finished: better-looking birds, and a rust chip moved off the MINE 17 label (ROUND-2.md)"
+  ],
+  "source": {
+    "title": "30-second 3D film posted by OpenAI on X",
+    "url": "https://x.com/OpenAI/status/2135793213541896601",
+    "in_repo": false,
+    "shown_to_the_team": false
+  },
+  "api_cost_usd": 258.81,
+  "tokens": {
+    "orchestrator_opus": {
+      "input": 672,
+      "cache_write_1h": 825439,
+      "cache_read": 53475337,
+      "output": 188370,
+      "api_cost_usd": 21.07
+    },
+    "seats_1_to_5_opus": {
+      "input": 1366,
+      "cache_write_1h": 3621831,
+      "cache_read": 140227037,
+      "output": 1103221,
+      "api_cost_usd": 79.09
+    },
+    "seats_6_to_10_astra": {
+      "input": 274905050,
+      "input_cached": 271785249,
+      "output": 624425,
+      "api_cost_usd": 158.65
+    },
+    "note": "Both rounds, counted from the session logs. For Astra, input includes the cached part. The agent that wrote the brief is not included."
+  },
+  "price_basis": "List prices. Claude Opus 5.6: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read. GPT-6.3 Astra: $8 / 1M input, $0.40 / 1M cached input, $40 / 1M output",
+  "video": {
+    "file": "refuge.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 720,
+    "duration_seconds": 30,
+    "codec": "h264 High, yuv420p, BT.709, two-pass about 25 Mbit/s, re-encoded from the 121 MB film in the release",
+    "audio": "aac 48 kHz stereo, -16.1 LUFS, copied unchanged",
+    "size_bytes": 94029295
+  },
+  "notes": "Build time is wall-clock time from the orchestrator's prompt to the delivered film, including waits in the render queue. Writing the brief is not counted. Local paths in the prompts and scripts are replaced with placeholders. The full-quality film and the Blender scene are a separate download: https://github.com/RezAIT00/agent-demos/releases/tag/refuge-scene"
+}

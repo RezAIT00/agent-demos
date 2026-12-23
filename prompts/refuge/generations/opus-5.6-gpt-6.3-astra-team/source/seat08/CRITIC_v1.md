@@ -1,0 +1,19 @@
+# REFUGE • motion review • Seat 8 • 13:41
+
+**One fix before wide lock — Seat 4, f293–303.** In the 13:38:48 master the sapling's shoots rise beside the trunk. At f297 the highest twig base is 51 px right of the stem. At f299 one base sits at x1439, y38 and the trunk at x1379, a gap of 60 px (114 mm). At f300 even the lowest base is 29 px off the stem at y230. See the [f300 wire crop](tests/review/trunk_300.png) and [projected attachment points](tests/review/attach.txt). In `seat04/trees.py`, separate sway grows with the square of the sapling's rising height. Give the attachment points the same wind displacement as the main stem at that height, retaining the leaves' own flutter. Check f295, 297, 299 and 301. The opening moss can stay locked.
+
+## Motion in the rough cut
+
+I pulled all 158 distinct images from f175–490 of `final/refuge_v1.mp4`. The 13:16:54 assembly uses odd source frames only, shown twice each, rendered at 960 × 540 with 12 beauty samples, 4 wire samples and motion blur off. Frame numbers below refer to the 24 fps film. Fine shimmer and two-frame steps need a full-quality check.
+
+| Frames | Owner | Observation and action |
+|---|---|---|
+| 192–260 | 5 and 8 | [V1 clouds](tests/review/sky.jpg) accelerate left, peak around f219–241 and ease into the wipe. No freeze, jump or reversal. V1 uses Seat 5's old sky. The newer [f230–241 test](tests/review/newsky.jpg) uses S8_sky and moves right at roughly 35 output px per frame, consistently across all 11 intervals. The current master receives the correct frame input. Keep the newer sky throughout the reveal. |
+| 289–317 | 8 | [Ground](tests/review/growth_base.jpg) starts bare, small shoots show by f293–295, patches fill around the arm and pelvis through f305, and the tips finish opening by f317. No sudden field switch. In v2, the largest first-frame shoot spans 1.21 px at 1080p. |
+| 289–317 | 4 | [V1 trees](tests/review/growth_right.jpg) shoot up as bare poles f295–299, then crowns fill almost together f301–305. The sapling disappears between f307 and f309. The newer rig carries it out of the top by f305 and reduces the largest first-frame background tree from 63 to 4.3 px. Keep those fixes and correct the attachment drift above. |
+| 317–365 | 10, with 4 and 8 | Most noticeable crawl is in the wire grass in the gap between the arm and ribs at f329–349, especially [f337](tests/review/337.png). Fine lines twinkle while larger fronds hold together. Check f333–341 at native resolution with final wire sampling. No sign of clumps being exchanged. |
+| 366–417 | 10, with 4 and 8 | Fine sparkle in the [backlit crowns](tests/review/leaves.jpg) against the sky f389–397 and less in the [left grass](tests/review/grass.jpg) beside the elbow. Broad fern silhouettes sway coherently. On f369–395, about 4–5% of crown pixels vs 2% in left grass and under 1% on the visor differed by over 14/255 from both motion-aligned neighbours. This includes real flutter. Check f391–397 in the final run before changing sampling. |
+| 365–401 | 8 | [Near leaves](tests/review/corner.jpg) drift in and sweep past the clevis f389–397. The locked revision keeps the branch lower and reduces its peak projected area from 3.7% to 2.6% before blur. Last visible geometry at f399. The camera and nest stay clear. |
+| 397–486 | 1 | [Early push](tests/review/push_a.jpg) eases off the wide and carries the head out through the top. The [approach](tests/review/push_b.jpg) keeps the empty nest in view. No obstruction, focus snap or camera kick. Nest diameter grows from 90 to 396 output px, with peak relative enlargement at f452 and a gradual settle into wipe 3. Preserve timing. |
+
+The locked WORLD needs no change. [Measurement log](tests/review/stats.txt) and [foreground comparison](tests/review/area.txt) are available for the final check.

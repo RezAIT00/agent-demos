@@ -1,0 +1,5 @@
+# Seat 02 | final camera check | 13:40
+
+Opening passes at 1920×1080. The bolt's shadow side is very dark in seat07/tests/finalmacro_008.png. The bright rim and drop still separate cleanly. The wet sheet catches the backlight at f37, and the FLEX EP / CR weave is legible under the pull at f85. Chipped yellow, rubber and exposed metal on the connector read in finalmacro_086.png, a separate close inspection with focus moved to the connector. It is soft in the production opening. Keep the locked opening parts as they are.
+
+The missing slits beside the two right pistons and the broader, darker bent plates make the cavity much stronger in tests/plumage2_600.png and plumage2_690.png. LIFT HERE reads at f181. One small risk remains in tests/plumage2_181.png. The highest loose copper tip sits very close to the front helmet brim at x=503, y=161 of the 960-wide check. If that gap closes in the master, bend the last centimetre of the tip down and right. Keep the helmet pose and the cable root fixed.
