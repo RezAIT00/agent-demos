@@ -1,0 +1,61 @@
+{
+  "label": "Claude Opus 5.6 (agent team)",
+  "model_requested": "Opus 5.6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code via T3 Code, 6 delegated agents, led by an orchestrating agent",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-23",
+  "timeline_local": {
+    "first_brief_sent": "2026-12-21T17:43-06:00",
+    "final_render_started": "2026-12-22T08:24-06:00",
+    "final_render_completed": "2026-12-22T19:53-06:00",
+    "fast_version_finished": "2026-12-22T20:08-06:00",
+    "slower_version_finished": "2026-12-22T22:03-06:00",
+    "smoother_version_finished": "2026-12-23T04:49-06:00"
+  },
+  "build_time_minutes": 2106,
+  "build_time_minutes_fast_version": 1585,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "blender": "5.2.0 LTS, background mode only",
+  "renderer": "Blender Cycles (OptiX), 48 samples, clouds as their own layer with 12 samples, OpenImageDenoise",
+  "concurrent_runs": [
+    "other projects on the same PC"
+  ],
+  "agent_count": 6,
+  "agents": {
+    "1": "clouds, sky, sun, core, assembly, final render",
+    "2": "Japan, Egypt",
+    "3": "Iceland, Brazil",
+    "4": "United States, India",
+    "5": "Australia, Kenya",
+    "6": "flight, people, sound"
+  },
+  "follow_up_messages": [
+    "All of them are in ../../messages/, 123 in total with the first prompts",
+    "briefs/fill.md: far more detail everywhere, sent to all six after the first round of pictures",
+    "A slower and then a smoother version of the finished film"
+  ],
+  "api_cost_usd": 718.56,
+  "tokens": {
+    "input": 13970,
+    "cache_write_1h": 31521846,
+    "cache_read": 1403888371,
+    "output": 9277530,
+    "note": "The 6 agents only, counted once per reply from their session logs. The orchestrating agent is not included."
+  },
+  "price_basis": "Claude Opus 5.6 list prices: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read",
+  "video": {
+    "file": "world-slices-xl.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 6756,
+    "duration_seconds": 112.6,
+    "rendered_pictures": "2,221 film frames at 30 fps, plus about 1,300 rendered exactly where the slower 60 fps version needed them",
+    "in_between_pictures": "RIFE v4.25",
+    "codec": "h264 High, yuv420p, two-pass about 6.5 Mbit/s",
+    "audio": "aac 48 kHz stereo, -15.3 LUFS",
+    "size_bytes": 95959171
+  },
+  "notes": "Build time runs from the first brief to the finished smoother version. Local paths in the prompts and scripts are replaced with placeholders. The Blender scene and the full-quality film are separate downloads: https://github.com/RezAIT00/agent-demos/releases/tag/world-slices-xl-scene. The original model downloads, the recordings and the rendered frames are not in the repo."
+}
