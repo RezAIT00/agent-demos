@@ -1,0 +1,52 @@
+{
+  "label": "GPT-6.3 Astra",
+  "film_title": "Wankel engine",
+  "date": "2026-12-23",
+  "harness": "Codex (via T3 Code)",
+  "provider_instance": "codex",
+  "model_requested": "gpt-6.3-astra",
+  "model_reported": "gpt-6.3-astra",
+  "reasoning_effort": "high",
+  "generation_time_minutes": 14.723,
+  "build_time_minutes": 14.723,
+  "time": {
+    "definition": "Wall time from T3 request to turn completion. Includes any suspension. No GPU queue.",
+    "wall_seconds": 883.402,
+    "local_suspension_seconds": 0,
+    "seconds_less_suspension": 883.402,
+    "source": "T3 run record"
+  },
+  "timeline_utc": {
+    "task_sent": "2026-12-23T19:40:02.130Z",
+    "run_started": "2026-12-23T19:40:03.884Z",
+    "final_reply": "2026-12-23T19:54:45.245Z",
+    "completed": "2026-12-23T19:54:45.532Z"
+  },
+  "gpu": "Apple A18 Pro (5 cores)",
+  "cpu": "Apple A18 Pro (6 cores)",
+  "memory": "8 GiB unified",
+  "os": "macOS 26.4 (25E246)",
+  "runtime_mode": "full-access",
+  "attempts": 1,
+  "follow_up_messages": [],
+  "task_message": "Make a beautiful, mechanically convincing cutaway animation of a single-rotor Wankel engine. Someone who has never seen one should be able to follow one pocket of gas through intake, compression, ignition, expansion and exhaust without reading a word. Show all three chambers at once. Keep the camera still.\n\nSlow the action enough to see when each port opens and closes. The gases should keep moving inside a closed chamber. Pay particular attention to the seal at each tip, the eccentric shaft, and the moment exhaust first escapes. Make a seamless 12-second loop with no text over the engine. Space pauses and resumes. While paused, the arrow keys step through the motion.\n\nBuild it from scratch in an empty folder. Work alone, with no follow-up questions. Draw everything in code. Do not use an existing engine demo, downloaded artwork or footage. Deliver a single self-contained index.html that opens offline in a browser, one still at ignition, and NOTES.md describing your implementation, checks and known shortcuts.",
+  "tools": [
+    "Shell",
+    "Python",
+    "Node.js",
+    "Playwright Core",
+    "Brave (headless, offline)",
+    "Image inspection"
+  ],
+  "status": "completed",
+  "file_sha256": {
+    "index.html": "a8b9c2d9e7f4054d4e02eeb41c7b29baff1e4d74622ed4b4c5ab58433265171f",
+    "ignition.png": "7e02e21384281daa807290fcc144d26e9756e4fe539b5966bad5fc7f3fa69f7f",
+    "NOTES.md": "edb19a5010ef45209bb4bee18c90544aeab0396d6b09dfe5ccd549735a510cc2"
+  },
+  "limitations": [
+    "Initial environment check found no local Playwright or Python PIL package. The builder used temporary test tools and completed all deliverables.",
+    "The gas shader uses WebGL 2 with a gradient fallback. Gas motion and the exhaust pulse are illustrative.",
+    "No additional time limit. Empty working directory, separate session, account-level defaults may apply. Full access, no filesystem sandbox."
+  ]
+}

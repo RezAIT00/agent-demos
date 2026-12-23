@@ -1,0 +1,5 @@
+Make a beautiful, mechanically convincing cutaway animation of a single-rotor Wankel engine. Someone who has never seen one should be able to follow one pocket of gas through intake, compression, ignition, expansion and exhaust without reading a word. Show all three chambers at once. Keep the camera still.
+
+Slow the action enough to see when each port opens and closes. The gases should keep moving inside a closed chamber. Pay particular attention to the seal at each tip, the eccentric shaft, and the moment exhaust first escapes. Make a seamless 12-second loop with no text over the engine. Space pauses and resumes. While paused, the arrow keys step through the motion.
+
+Build it from scratch in an empty folder. Work alone, with no follow-up questions. Draw everything in code. Do not use an existing engine demo, downloaded artwork or footage. Deliver a single self-contained index.html that opens offline in a browser, one still at ignition, and NOTES.md describing your implementation, checks and known shortcuts.
