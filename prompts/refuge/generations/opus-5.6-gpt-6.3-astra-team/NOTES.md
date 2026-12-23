@@ -53,7 +53,7 @@ All with OptiX denoising and a fixed seed. Frames 289–317 and 510–538 are fu
 
 ## About these files
 - `refuge.mp4` is a 94 MB two-pass copy. The [121 MB original](https://github.com/RezAIT00/agent-demos/releases/download/refuge-scene/refuge.mp4) is in the release; the sound is identical.
-- The [Blender scene](https://github.com/RezAIT00/agent-demos/releases/tag/refuge-scene) is the last master file. The first 21 seconds of the film were rendered from two slightly earlier ones.
+- The [Blender scene](https://github.com/RezAIT00/agent-demos/releases/tag/refuge-scene) is the last master file, with the rust chip on the 1 of MINE 17 removed. The first 21 seconds of the film were rendered from two slightly earlier ones.
 - [`source/README.md`](source/README.md) explains the scripts and the build order.
 - In the prompts and scripts, local paths are replaced with placeholders such as `{{FOLDER}}`. The app's sender line was cut from `prompt.md` and `ROUND-2.md`. Nothing else in them was changed.
 - Not in the repo: rendered frames, test images, the agents' measurement logs and the original film. Links to test images inside the agents' notes therefore don't work.

@@ -40,6 +40,6 @@ Good to know:
 - **Step 10:** `build_birds2.py` starts from a copy of `seat09/out/bird.blend` saved as `seat09/tests/bird2_base.blend`. Run `build2.py -- lock` once first. `gen.py` reads the master scene from step 9, saved as `master_C2.blend`.
 - **The ending light** is `seat05/out/light_end.py`. `build_end.py` expects it as `seat05/wip/light.py`.
 - **Checksums:** several render and publish scripts, such as `film2.py`, `drops.py` and `deliver2.py`, only accept the exact files of that afternoon. A rebuild will not match them, so use `launch.py` and `make_film.py`.
-- **MINE 17:** a rust chip covered the 1 in the scene. It was fixed in frames 159–269 with `seat06/mine_*.py`, not in the scene file.
+- **MINE 17:** a rust chip covered the 1 in the scene. For the film it was fixed in frames 159–269 with `seat06/mine_*.py`. The downloadable scene has the fix built in; a master scene rebuilt from these scripts does not.
 
 The `.md` files in each folder are the agents' own status notes, reviews and measurements. `master/` has the release notes for each locked scene.
