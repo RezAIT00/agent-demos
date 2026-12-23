@@ -1,0 +1,1024 @@
+{
+ "cc": "jp",
+ "blend": "countries/jp/jp.blend",
+ "hero_frame": 196,
+ "sun": {
+  "az": 262,
+  "el": 21,
+  "sun": 5.5,
+  "sky": 0.07,
+  "note": ""
+ },
+ "haze": {
+  "density": 1.0,
+  "tint": [
+   1.0,
+   0.97,
+   0.94
+  ]
+ },
+ "near_frames": [
+  [
+   135,
+   315
+  ],
+  [
+   1345,
+   1450
+  ]
+ ],
+ "sounds": [
+  {
+   "what": "shinkansen tears past overhead",
+   "object": "jp_train",
+   "pos": [
+    -28,
+    596,
+    13
+   ],
+   "f": [
+    188,
+    246
+   ],
+   "level": "hero"
+  },
+  {
+   "what": "frogs and paddy ambience",
+   "object": "",
+   "pos": [
+    -120,
+    610,
+    1
+   ],
+   "f": [
+    172,
+    215
+   ],
+   "level": "low"
+  },
+  {
+   "what": "wind in cherry trees, one temple bell",
+   "object": "jp_pagoda",
+   "pos": [
+    34,
+    704,
+    30
+   ],
+   "f": [
+    228,
+    270
+   ],
+   "level": "mid"
+  },
+  {
+   "what": "onsen steam and trickle",
+   "object": "",
+   "pos": [
+    128,
+    672,
+    2
+   ],
+   "f": [
+    255,
+    280
+   ],
+   "level": "low"
+  }
+ ],
+ "keep_clear": [
+  "viaduct underside at z = 8.9 over y 590-600, x -34..-22 (camera passes below it at f 220-227)",
+  "torii opening at (201, 649.5), 9 m wide, clear from the water to z = 7.8 (camera passes through at f 281)",
+  "house roofs along the lane up to z = 11, poles and cables up to z = 12 from x = 30 on",
+  "pagoda at (34, 704): eaves to radius 10 m, top of the spire z = 55",
+  "cherry crowns up to z = 12"
+ ],
+ "camera": [
+  {
+   "f": 151,
+   "pos": [
+    -320.9,
+    624.7,
+    45.0
+   ],
+   "look": [
+    -80.0,
+    760.0,
+    20.0
+   ],
+   "lens": 20.0,
+   "roll": 0.0
+  },
+  {
+   "f": 154,
+   "pos": [
+    -309.078,
+    629.685,
+    43.776
+   ],
+   "look": [
+    -77.834,
+    766.069,
+    20.717
+   ],
+   "lens": 19.75,
+   "roll": 1.97
+  },
+  {
+   "f": 157,
+   "pos": [
+    -295.821,
+    634.934,
+    41.962
+   ],
+   "look": [
+    -75.429,
+    771.559,
+    21.651
+   ],
+   "lens": 19.5,
+   "roll": 3.79
+  },
+  {
+   "f": 160,
+   "pos": [
+    -281.179,
+    639.67,
+    39.196
+   ],
+   "look": [
+    -72.81,
+    776.27,
+    22.759
+   ],
+   "lens": 19.25,
+   "roll": 5.33
+  },
+  {
+   "f": 163,
+   "pos": [
+    -265.224,
+    643.137,
+    35.163
+   ],
+   "look": [
+    -70.0,
+    780.0,
+    24.0
+   ],
+   "lens": 19.01,
+   "roll": 6.49
+  },
+  {
+   "f": 166,
+   "pos": [
+    -248.263,
+    644.853,
+    30.102
+   ],
+   "look": [
+    -66.85,
+    783.23,
+    25.453
+   ],
+   "lens": 18.77,
+   "roll": 7.19
+  },
+  {
+   "f": 169,
+   "pos": [
+    -230.752,
+    644.515,
+    24.607
+   ],
+   "look": [
+    -63.341,
+    786.264,
+    27.188
+   ],
+   "lens": 18.53,
+   "roll": 7.73
+  },
+  {
+   "f": 172,
+   "pos": [
+    -213.152,
+    641.83,
+    19.277
+   ],
+   "look": [
+    -59.695,
+    788.644,
+    29.145
+   ],
+   "lens": 18.3,
+   "roll": 8.21
+  },
+  {
+   "f": 175,
+   "pos": [
+    -195.935,
+    636.955,
+    14.547
+   ],
+   "look": [
+    -56.131,
+    789.907,
+    31.267
+   ],
+   "lens": 18.08,
+   "roll": 8.59
+  },
+  {
+   "f": 178,
+   "pos": [
+    -179.59,
+    630.751,
+    10.593
+   ],
+   "look": [
+    -52.804,
+    790.0,
+    33.805
+   ],
+   "lens": 17.83,
+   "roll": 8.86
+  },
+  {
+   "f": 181,
+   "pos": [
+    -164.607,
+    624.137,
+    7.573
+   ],
+   "look": [
+    -49.589,
+    790.0,
+    37.316
+   ],
+   "lens": 17.55,
+   "roll": 8.99
+  },
+  {
+   "f": 184,
+   "pos": [
+    -151.428,
+    617.986,
+    5.619
+   ],
+   "look": [
+    -46.42,
+    790.0,
+    40.968
+   ],
+   "lens": 17.28,
+   "roll": 8.71
+  },
+  {
+   "f": 187,
+   "pos": [
+    -139.937,
+    612.622,
+    4.609
+   ],
+   "look": [
+    -43.241,
+    790.0,
+    43.838
+   ],
+   "lens": 17.08,
+   "roll": 7.4
+  },
+  {
+   "f": 190,
+   "pos": [
+    -129.656,
+    608.018,
+    4.255
+   ],
+   "look": [
+    -40.0,
+    790.0,
+    45.0
+   ],
+   "lens": 17.0,
+   "roll": 5.51
+  },
+  {
+   "f": 193,
+   "pos": [
+    -120.105,
+    604.138,
+    4.266
+   ],
+   "look": [
+    -36.858,
+    789.031,
+    44.876
+   ],
+   "lens": 17.0,
+   "roll": 3.54
+  },
+  {
+   "f": 196,
+   "pos": [
+    -110.826,
+    600.946,
+    4.364
+   ],
+   "look": [
+    -33.863,
+    786.369,
+    44.521
+   ],
+   "lens": 17.0,
+   "roll": 2.0
+  },
+  {
+   "f": 199,
+   "pos": [
+    -101.658,
+    598.38,
+    4.439
+   ],
+   "look": [
+    -30.786,
+    782.383,
+    43.961
+   ],
+   "lens": 17.0,
+   "roll": 0.91
+  },
+  {
+   "f": 202,
+   "pos": [
+    -92.632,
+    596.361,
+    4.487
+   ],
+   "look": [
+    -27.397,
+    777.441,
+    43.222
+   ],
+   "lens": 17.0,
+   "roll": -0.07
+  },
+  {
+   "f": 205,
+   "pos": [
+    -83.784,
+    594.812,
+    4.505
+   ],
+   "look": [
+    -23.469,
+    771.911,
+    42.328
+   ],
+   "lens": 17.0,
+   "roll": -0.98
+  },
+  {
+   "f": 208,
+   "pos": [
+    -75.145,
+    593.653,
+    4.492
+   ],
+   "look": [
+    -18.502,
+    764.507,
+    40.599
+   ],
+   "lens": 17.0,
+   "roll": -1.85
+  },
+  {
+   "f": 211,
+   "pos": [
+    -66.686,
+    592.861,
+    4.486
+   ],
+   "look": [
+    -11.966,
+    752.204,
+    36.705
+   ],
+   "lens": 17.0,
+   "roll": -2.71
+  },
+  {
+   "f": 214,
+   "pos": [
+    -58.278,
+    592.493,
+    4.582
+   ],
+   "look": [
+    -4.792,
+    739.153,
+    32.486
+   ],
+   "lens": 17.07,
+   "roll": -3.64
+  },
+  {
+   "f": 217,
+   "pos": [
+    -49.781,
+    592.615,
+    4.884
+   ],
+   "look": [
+    2.0,
+    730.0,
+    30.0
+   ],
+   "lens": 17.4,
+   "roll": -4.71
+  },
+  {
+   "f": 220,
+   "pos": [
+    -41.061,
+    593.29,
+    5.492
+   ],
+   "look": [
+    8.602,
+    724.737,
+    29.14
+   ],
+   "lens": 17.91,
+   "roll": -5.81
+  },
+  {
+   "f": 223,
+   "pos": [
+    -32.087,
+    594.528,
+    6.425
+   ],
+   "look": [
+    15.269,
+    720.423,
+    28.478
+   ],
+   "lens": 18.52,
+   "roll": -6.81
+  },
+  {
+   "f": 226,
+   "pos": [
+    -22.998,
+    596.255,
+    7.567
+   ],
+   "look": [
+    21.071,
+    717.3,
+    28.082
+   ],
+   "lens": 19.13,
+   "roll": -7.57
+  },
+  {
+   "f": 229,
+   "pos": [
+    -13.943,
+    598.39,
+    8.795
+   ],
+   "look": [
+    25.158,
+    715.529,
+    28.046
+   ],
+   "lens": 19.66,
+   "roll": -7.97
+  },
+  {
+   "f": 232,
+   "pos": [
+    -5.072,
+    600.852,
+    9.986
+   ],
+   "look": [
+    28.028,
+    714.23,
+    28.638
+   ],
+   "lens": 20.0,
+   "roll": -7.97
+  },
+  {
+   "f": 235,
+   "pos": [
+    3.531,
+    603.549,
+    11.087
+   ],
+   "look": [
+    30.334,
+    713.162,
+    29.667
+   ],
+   "lens": 20.22,
+   "roll": -7.83
+  },
+  {
+   "f": 238,
+   "pos": [
+    11.89,
+    606.377,
+    12.16
+   ],
+   "look": [
+    32.517,
+    712.402,
+    30.818
+   ],
+   "lens": 20.44,
+   "roll": -7.57
+  },
+  {
+   "f": 241,
+   "pos": [
+    20.036,
+    609.229,
+    13.274
+   ],
+   "look": [
+    35.019,
+    712.027,
+    31.777
+   ],
+   "lens": 20.63,
+   "roll": -7.2
+  },
+  {
+   "f": 244,
+   "pos": [
+    28.0,
+    612.0,
+    14.5
+   ],
+   "look": [
+    37.93,
+    712.222,
+    32.391
+   ],
+   "lens": 20.79,
+   "roll": -6.74
+  },
+  {
+   "f": 247,
+   "pos": [
+    35.865,
+    614.643,
+    15.862
+   ],
+   "look": [
+    40.662,
+    713.166,
+    32.977
+   ],
+   "lens": 20.91,
+   "roll": -6.2
+  },
+  {
+   "f": 250,
+   "pos": [
+    43.924,
+    617.354,
+    17.202
+   ],
+   "look": [
+    43.8,
+    714.426,
+    33.493
+   ],
+   "lens": 20.99,
+   "roll": -5.12
+  },
+  {
+   "f": 253,
+   "pos": [
+    52.521,
+    620.388,
+    18.316
+   ],
+   "look": [
+    48.021,
+    715.528,
+    33.86
+   ],
+   "lens": 20.99,
+   "roll": -2.48
+  },
+  {
+   "f": 256,
+   "pos": [
+    62.0,
+    624.0,
+    19.0
+   ],
+   "look": [
+    54.0,
+    716.0,
+    34.0
+   ],
+   "lens": 20.79,
+   "roll": 0.9
+  },
+  {
+   "f": 259,
+   "pos": [
+    72.695,
+    628.351,
+    19.076
+   ],
+   "look": [
+    69.193,
+    715.207,
+    31.356
+   ],
+   "lens": 20.44,
+   "roll": 4.05
+  },
+  {
+   "f": 262,
+   "pos": [
+    84.897,
+    633.226,
+    18.466
+   ],
+   "look": [
+    94.72,
+    713.003,
+    25.846
+   ],
+   "lens": 20.0,
+   "roll": 6.0
+  },
+  {
+   "f": 265,
+   "pos": [
+    98.889,
+    638.311,
+    17.121
+   ],
+   "look": [
+    126.508,
+    701.366,
+    19.582
+   ],
+   "lens": 19.56,
+   "roll": 6.99
+  },
+  {
+   "f": 268,
+   "pos": [
+    114.931,
+    643.278,
+    15.005
+   ],
+   "look": [
+    168.6,
+    671.166,
+    11.825
+   ],
+   "lens": 19.21,
+   "roll": 7.85
+  },
+  {
+   "f": 271,
+   "pos": [
+    133.015,
+    647.565,
+    12.281
+   ],
+   "look": [
+    208.747,
+    655.43,
+    6.766
+   ],
+   "lens": 19.01,
+   "roll": 8.52
+  },
+  {
+   "f": 274,
+   "pos": [
+    152.966,
+    650.465,
+    9.236
+   ],
+   "look": [
+    247.25,
+    650.16,
+    4.048
+   ],
+   "lens": 19.0,
+   "roll": 8.92
+  },
+  {
+   "f": 277,
+   "pos": [
+    174.553,
+    651.332,
+    6.2
+   ],
+   "look": [
+    284.738,
+    646.571,
+    1.913
+   ],
+   "lens": 19.01,
+   "roll": 8.95
+  },
+  {
+   "f": 280,
+   "pos": [
+    196.962,
+    650.3,
+    3.961
+   ],
+   "look": [
+    319.392,
+    642.117,
+    -0.78
+   ],
+   "lens": 19.02,
+   "roll": 8.32
+  },
+  {
+   "f": 283,
+   "pos": [
+    219.0,
+    648.0,
+    3.6
+   ],
+   "look": [
+    350.686,
+    634.071,
+    -5.784
+   ],
+   "lens": 19.06,
+   "roll": 7.16
+  },
+  {
+   "f": 286,
+   "pos": [
+    239.764,
+    644.971,
+    5.106
+   ],
+   "look": [
+    380.515,
+    621.856,
+    -14.052
+   ],
+   "lens": 19.12,
+   "roll": 5.76
+  },
+  {
+   "f": 289,
+   "pos": [
+    259.532,
+    641.34,
+    4.065
+   ],
+   "look": [
+    406.373,
+    608.305,
+    -22.282
+   ],
+   "lens": 19.22,
+   "roll": 4.4
+  },
+  {
+   "f": 292,
+   "pos": [
+    278.785,
+    637.143,
+    -4.405
+   ],
+   "look": [
+    425.82,
+    596.194,
+    -27.274
+   ],
+   "lens": 19.36,
+   "roll": 3.23
+  },
+  {
+   "f": 295,
+   "pos": [
+    296.895,
+    632.549,
+    -17.876
+   ],
+   "look": [
+    441.725,
+    584.984,
+    -30.754
+   ],
+   "lens": 19.55,
+   "roll": 2.05
+  },
+  {
+   "f": 298,
+   "pos": [
+    312.525,
+    627.812,
+    -29.205
+   ],
+   "look": [
+    454.23,
+    574.088,
+    -33.226
+   ],
+   "lens": 19.8,
+   "roll": 0.83
+  },
+  {
+   "f": 300,
+   "pos": [
+    320.9,
+    624.7,
+    -32.0
+   ],
+   "look": [
+    460.0,
+    567.0,
+    -34.0
+   ],
+   "lens": 20.0,
+   "roll": -0.0
+  }
+ ],
+ "credits": [
+  {
+   "asset": "Terrain Tiles (terrarium), Mount Fuji",
+   "author": "Tilezen Joerd / Mapzen, AWS Open Data; elevation data courtesy of NASA/USGS (SRTM) and contributors",
+   "license": "open data, attribution",
+   "url": "https://registry.opendata.aws/terrain-tiles/",
+   "used_for": "relief of Mount Fuji"
+  },
+  {
+   "asset": "Microsoft Rocketbox avatars and animals",
+   "author": "Microsoft (Copyright (c) 2020)",
+   "license": "MIT",
+   "url": "https://github.com/microsoft/Microsoft-Rocketbox",
+   "used_for": "people (via shared/people.blend)"
+  },
+  {
+   "asset": "Suzuki Carry Minivan",
+   "author": "ProPolyModels",
+   "license": "CC-BY 4.0",
+   "url": "https://sketchfab.com/3d-models/5c0007c0c6ed4d298b8c80646efa09d2",
+   "used_for": "parked van (shared/vehicles.blend)"
+  },
+  {
+   "asset": "Mercedes Benz Sprinter 2006",
+   "author": "Max-5532",
+   "license": "CC-BY 4.0",
+   "url": "https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73",
+   "used_for": "parked van (shared/vehicles.blend)"
+  },
+  {
+   "asset": "Mercedes-Benz A45 AMG 2018",
+   "author": "Lexyc16",
+   "license": "CC-BY 4.0",
+   "url": "https://sketchfab.com/3d-models/9482f251f9c34a6e91d7777db5934cfc",
+   "used_for": "parked car (shared/vehicles.blend)"
+  },
+  {
+   "asset": "Yu Gothic Bold (font installed with Windows)",
+   "author": "Microsoft",
+   "license": "system font, used to draw shop signs into a texture",
+   "url": "",
+   "used_for": "shop signs in the town"
+  },
+  {
+   "asset": "aerial_rocks_02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/aerial_rocks_02",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "asphalt_02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/asphalt_02",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "bark_brown_02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/bark_brown_02",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "brown_mud_02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/brown_mud_02",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "brown_planks_03",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/brown_planks_03",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "concrete_wall_004",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/concrete_wall_004",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "concrete_wall_008",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/concrete_wall_008",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "dark_rock_02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/dark_rock_02",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "forest_ground_04",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/forest_ground_04",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "japanese_cedar_bark",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/japanese_cedar_bark",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "leafy_grass",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/leafy_grass",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "palm_tree_bark",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/palm_tree_bark",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "rock_face_03",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/rock_face_03",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "sakura_bark",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/sakura_bark",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "snow_field_aerial",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/snow_field_aerial",
+   "used_for": "surface texture"
+  },
+  {
+   "asset": "sparse_grass",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/sparse_grass",
+   "used_for": "surface texture"
+  }
+ ],
+ "perf": {
+  "vram_mb": 1870,
+  "sec_1080p_64spp": 11.7,
+  "tris_unique": 7760000,
+  "instances": 25959
+ }
+}
