@@ -1,0 +1,1 @@
+venv/Scripts/python.exe work/MASK/sculpt.py A 0.6 && venv/Scripts/python.exe work/MASK/sculpt.py B 0.6 && venv/Scripts/python.exe work/MASK/sculpt.py A 0.46 1500000 AH && venv/Scripts/python.exe work/MASK/clay.py B stills/MASK/clay_B.png 6 5 -35

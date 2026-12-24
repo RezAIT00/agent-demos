@@ -1,0 +1,1 @@
+venv/Scripts/python.exe tools/q.py cpu -- --python work/POSE/anim.py -- "$@" > work/POSE/v/an_$1.log 2>&1; grep -E "AN|Err|line |POSE|Q:" work/POSE/v/an_$1.log; venv/Scripts/python.exe work/POSE/sheet.py work/POSE/v/an_$1.png 3 work/POSE/v/an_$1_??.png

@@ -1,0 +1,34 @@
+import sys,json,time; sys.path.insert(0,'work/HANDS'); from glove import *; import wview
+g=json.load(open('work/HANDS/grasp.json')); rig=Rig(); m=Mesh(3); W=rig.weights(m); o={}
+def seam():
+    """signed height over the finger mid-side plane (seam runs where it is 0), length along the finger, mask"""
+    s=np.zeros(m.nv); u=np.zeros(m.nv); k=np.zeros(m.nv)
+    for F in FS:
+        b=rig.bi[F]; J=rig.J[F]; L0=0
+        for j in range(3):
+            d=nrm(J[j+1]-J[j]); pd=np.cross(rig.ax[F][j],d); q=m.v-J[j]; w=W[:,b+j]; s+=w*(q@pd+.0036); u+=w*(L0+q@d); k+=w; L0+=np.linalg.norm(J[j+1]-J[j])
+    lat=np.clip((-.020-m.v[:,0])/.008,0,1)*np.clip((-.004-m.v[:,2])/.01,0,1); w=1-k; s+=w*(m.v[:,1]-.004); u+=w*(m.v[:,2]); return s,u,np.maximum(k,lat*w)
+sd,su,sk=seam()
+for i in range(3): sd=m.L@sd; 
+o.update(rest=m.v,sd=sd,su=su,sk=sk,f=m.f,uv=m.uv,lab=m.lab)
+def wristrot(p,B,fd):
+    G=B@R.from_rotvec(p[:3]).as_matrix(); h=G.T@(-fd); ax=np.cross([0,0,1.],h); return nrm(ax)*np.arcsin(np.linalg.norm(ax))
+wh=[a for a in sys.argv[1:]] or ['R','L','SAYA_L']; old=dict(np.load('work/HANDS/glove.npz')) if __import__('os').path.exists('work/HANDS/glove.npz') else {}
+for s,k in enumerate(wh):
+    t=time.time(); mi=np.array(g[k]['mir']); B=np.array(g[k]['B']); fd=np.array(g[k]['fdir'])*mi
+    keys=g[k].get('keys',[g[k]['p']]); p=np.array(keys[0]); wr=wristrot(p,B,fd); poses=closing(rig,p,B,wrist=wr); kw={}
+    if k=='SAYA_L':
+        kw=dict(grip_=(.0140,.0200,2.3,-1.,-.0036)); marks=[len(poses)-1]
+        for a,b in zip(keys[:-1],keys[1:]):
+            for q in (.33,.67,1.): poses.append(rig.fk(np.array(a)*(1-q)+np.array(b)*q,B,wr))
+            marks.append(len(poses)-1)
+    else: marks=[len(poses)-1]
+    v,i=sim(rig,m,W,poses,seed=dict(R=3,L=4,SAYA_L=7)[k],marks=marks,**kw); f=m.f if mi.prod()>0 else m.f[:,::-1]
+    print(k,round(time.time()-t,1),'strain',np.percentile(i['strain'],[1,50,99]).round(3),'grip min mm',i['contact'].min()*1e3)
+    Rm,T=poses[marks[0]]
+    o.update({k+'_v':i['snaps'][0]*mi,k+'_f':f,k+'_strain':i['strain'],k+'_contact':i['contact'],k+'_Rm':Rm,k+'_T':T,k+'_mir':mi})
+    for j,x in enumerate(i['snaps'][1:]): o[f'{k}_k{j+1}']=x*mi; o[f'{k}_Rm{j+1}'],o[f'{k}_T{j+1}']=poses[marks[j+1]]
+old.update(o); np.savez('work/HANDS/glove.npz',**old)
+P=wview.load('work/HANDS/prev.npz',['grip']); P.update({k:(o[k+'_v'],o[k+'_f']) for k in 'RL' if k in wh})
+if 'R' in wh: wview.sheet({k:P[k] for k in ('grip','R')},'stills/HANDS/s2.png',(0,.0,-.055),.055,n=560)
+if 'SAYA_L' in wh: S=wview.load('work/HANDS/prev.npz',['grip.saya','grip.tsuba']); S['SAYA_L']=(o['SAYA_L_v'],o['SAYA_L_f']); wview.sheet(S,'stills/HANDS/s3.png',(0,-.005,.035),.06,n=560)

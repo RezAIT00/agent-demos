@@ -1,0 +1,2 @@
+import bpy, os, sys
+u = bpy.data.user_map(); print("LOCKCHECK libraries", len(bpy.data.libraries), "linked", sum(1 for i in u if i.library), "| unpacked images", [i.name for i in bpy.data.images if i.source in ('FILE','SEQUENCE','TILED') and i.users and not i.packed_file][:8], "| caches", sorted({os.path.dirname(m.filepath) for o in bpy.data.objects for m in o.modifiers if m.type == 'MESH_CACHE'}), "| meshes", len(bpy.data.meshes), "objects", len(bpy.context.scene.objects), "cam", bpy.context.scene.camera, "spp", bpy.context.scene.cycles.samples)

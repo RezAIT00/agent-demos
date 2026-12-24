@@ -1,0 +1,3 @@
+# waits for 15 GB of free commit (DIRECTOR's rule), then the S04 dot test; gives up at 11:50
+while [ $(date +%H%M) -lt 1150 ]; do venv/Scripts/python.exe -c "import sys;sys.path.insert(0,'tools');import qlock;sys.exit(0 if qlock.free_gb()+4>15 else 1)" && break; sleep 5; done
+[ $(date +%H%M) -lt 1150 ] && CROP=.35,.45,.78,.85 Q_FIRST=1.5 venv/Scripts/python.exe tools/q.py gpu --prio --timeout 200 -- render/dry/S04.blend --python work/ASM/var.py -- S04 48,49 base "ci1:sample_clamp_indirect=1" "cd4:sample_clamp_direct=4;sample_clamp_indirect=1" "bg1:blur_glossy=1.5" "s96:samples=96" > work/ASM/var_S04.txt 2>&1

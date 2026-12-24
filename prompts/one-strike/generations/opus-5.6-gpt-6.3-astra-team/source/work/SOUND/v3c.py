@@ -1,0 +1,25 @@
+﻿from pathlib import Path
+p=Path('sound/build_v3.py')
+s=p.read_text(encoding='utf8')
+s=s.replace("bed('patter',resume","temple=ev(10,'temple_flash')\nbed('patter',resume")
+s=s.replace("(resume+.34,1.04)","(temple-.074,1.03),(temple,.66),(temple+.22,.84),(temple+.51,1.02)")
+s=s.replace("(resume,1.13),(crack-.13,.88)","(resume,1.13),(temple,.68),(temple+.315,.95),(crack-.13,.88)")
+s=s.replace("(bounce,.29),(settle+.25,.83)","(bounce,.24),(settle,.41),(settle+.27,.83)").replace("(bounce,.27),(settle+.27,.83)","(bounce,.225),(settle,.42),(settle+.29,.83)")
+s=s.replace("thunder(ev(10,'temple_flash'),'storm',1.013,2.33,1.08,-10,-.13,2300,.83,6.235)","""thunder(temple,'storm',1.013,2.33,1.08,-10,-.13,3070,.83,6.235)
+fx('rain',temple+.003,16.869,17.34,1.31,-12,-.09,bus='rain',lo=292,hi=2350,attack=.003,tail=.249,room=.41,drive=1.76)
+fx('wood',temple,12.255,12.373,.42,-10,.03,bus='light',lo=165,hi=4350,room=.49,tail=.18)""")
+s=s.replace("thunder(ev(3,'front_echo')","fx('rain',ev(3,'lightning2')+.002,16.87,17.126,1.13,-17,.08,bus='rain',lo=345,hi=2670,attack=.004,tail=.18,room=.4)\nthunder(ev(3,'front_echo')")
+s=s.replace("lacquer(bounce,8.413,.71,-15,.43,1.145)","lacquer(bounce,8.413,.7,-19,.43,1.105)")
+s=s.replace("bounce+.006,.047,.221,1.19,-15","bounce+.006,.047,.221,1.19,-18.5")
+s=s.replace("bounce+.001,.196,.383,1.08,-15","bounce+.001,.196,.383,1.08,-18.5")
+s=s.replace("lacquer(settle,5.837,.87,-24","lacquer(settle,5.837,.87,-25")
+p.write_text(s,encoding='utf8')
+p=Path('sound/qc_v3.py')
+s=p.read_text()
+s=s.replace("ranks=[]",r"""a,b=[n(ev(10,k)) for k in ('mask_splash','mask_bounce')]
+for label,y in [('Hits stem',hits),('Full mix',mix),('Phone',phone)]:
+    difference=db(rms(y[a:a+4800]))-db(rms(y[b:b+4800]))
+    log(f'{label} first landing exceeds the bounce by {difference:.1f} dB RMS over the first 100 ms.\n')
+ranks=[]""")
+p.write_text(s)
+

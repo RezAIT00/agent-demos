@@ -1,0 +1,73 @@
+{
+  "label": "Claude Opus 5.6 + GPT-6.3 Astra (agent team)",
+  "model_requested": "Claude Opus 5.6 (orchestrator and 20 agents) and GPT-6.3 Astra (1 agent, sound)",
+  "model_reported": [
+    "claude-opus-5-6",
+    "gpt-6.3-astra"
+  ],
+  "harness": "Claude Code 2.1.354 and Codex 0.180.0 via T3 Code, one orchestrator and 21 delegated agents",
+  "reasoning_effort": "xhigh (orchestrator), high (21 agents)",
+  "date": "2026-12-24",
+  "timeline_local": {
+    "started": "2026-12-24T09:12-06:00",
+    "all_agents_started": "2026-12-24T09:19-06:00",
+    "first_final_film": "2026-12-24T13:12-06:00",
+    "film_delivered": "2026-12-24T13:36-06:00"
+  },
+  "build_time_minutes": 263,
+  "time_limit_minutes": 300,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "blender": "5.2.1 LTS, background mode only",
+  "renderer": "Blender Cycles (OptiX) with OptiX denoising: 128 samples for shot 6, 48 for shots 1, 2, 5 and 7, 32 for shots 3, 4, 8, 9 and 10",
+  "concurrent_runs": [
+    "an unrelated render project on the same PC until about 12:40"
+  ],
+  "agent_count": 22,
+  "agents": {
+    "claude-opus-5-6": [
+      "orchestrator", "ASM", "CAM", "LOOK", "POSE", "KABUTO", "MASK", "HAIR", "CUIRASS", "SLEEVES", "LEGS",
+      "HANDS", "KATANA", "CLOTH", "COURT", "BACKDROP", "RAIN", "WET", "SPLIT", "SPLASH", "SPARKS"
+    ],
+    "gpt-6.3-astra": [
+      "SOUND"
+    ]
+  },
+  "follow_up_messages": [],
+  "api_cost_usd": 353.68,
+  "tokens": {
+    "orchestrator_opus": {
+      "input": 1394,
+      "cache_write_1h": 1294645,
+      "cache_read": 117219927,
+      "output": 270862,
+      "api_cost_usd": 39.22
+    },
+    "agents_1_to_20_opus": {
+      "input": 6270,
+      "cache_write_1h": 13240328,
+      "cache_read": 634210233,
+      "output": 3502931,
+      "api_cost_usd": 302.85
+    },
+    "agent_21_astra": {
+      "input": 18829946,
+      "input_cached": 18570275,
+      "output": 52639,
+      "api_cost_usd": 11.61
+    },
+    "note": "From the go message to delivery, counted from the session logs. For Astra, input includes the cached part. Finding the idea is not included."
+  },
+  "price_basis": "List prices. Claude Opus 5.6: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read. GPT-6.3 Astra: $8 / 1M input, $0.40 / 1M cached input, $40 / 1M output",
+  "video": {
+    "file": "one-strike.mp4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 878,
+    "duration_seconds": 36.58,
+    "codec": "h264 High, yuv420p, BT.709, two-pass about 20 Mbit/s, re-encoded from the 262 MB film in the release",
+    "audio": "aac 48 kHz stereo, -14.1 LUFS, copied unchanged",
+    "size_bytes": 93641954
+  },
+  "notes": "Build time is wall-clock time from the go message to the delivered film, with all rendering. The user's two questions during the build (how long, and can I see pictures) did not change the work. Local paths in the prompts and scripts are replaced with placeholders. The full-quality film, all ten Blender scenes and the sound files are a separate download: https://github.com/RezAIT00/agent-demos/releases/tag/one-strike-scene"
+}

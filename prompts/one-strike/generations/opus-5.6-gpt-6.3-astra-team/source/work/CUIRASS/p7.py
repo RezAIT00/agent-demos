@@ -1,0 +1,12 @@
+def r(a,b):
+    global s; assert a in s,a; s=s.replace(a,b)
+p='work/CUIRASS/build.py'; s=open(p,encoding='utf-8').read()
+r("dict(res=.005, rows=10, curl=.003, dent=1.5)","dict(res=.0075, rows=9, curl=.003, dent=1.5)")
+r("for L in F + Bk: L.add(mb, lac)","for L in F + Bk: L.add(mb, lac, back=False)")
+r("step=.0014, k=8)","step=.0026, k=7, relief=.6, sm=1)")
+r("thw = np.linspace(0, 2 * np.pi, 420); v = np.linspace(0, 1, 60)","thw = np.linspace(0, 2 * np.pi, 300); v = np.linspace(0, 1, 44)")
+r("K.solid(mw, clm, P, .003, None, None, .5, closed=True,","K.solid(mw, clm, P, .003, None, None, .5, closed=True, back=False,")
+r("np.linspace(rad(42), rad(318), 230); v = np.linspace(0, 1, 24)","np.linspace(rad(42), rad(318), 190); v = np.linspace(0, 1, 20)")
+r("t_out=.36, seed=k * 9 + i, slack=.0028, broken=.05)","t_out=.36, seed=k * 9 + i, slack=.0028, broken=.05, step=.0015, k=8)")
+r("slack=.0022, broken=.03)","slack=.0022, broken=.03, step=.0015, k=8)")
+open(p,'w',encoding='utf-8').write(s)

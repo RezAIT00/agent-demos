@@ -1,0 +1,11 @@
+p='core/armour_kit.py'; s=open(p,encoding='utf-8').read()
+def r(a,b):
+    global s; assert a in s,a; s=s.replace(a,b)
+r("lace=(.010, .014, .030), lace2=(.019, .022, .034)","lace=(.0072, .0082, .0118), lace2=(.0135, .0145, .0185)")
+r("cloth=(.012, .013, .018)","cloth=(.0105, .0108, .0125)")
+r("lace=(.27, .225, .160), lace2=(.13, .108, .080), lace_dirt=(.038, .027, .017)","lace=(.165, .140, .104), lace2=(.080, .067, .050), lace_dirt=(.024, .017, .011)")
+r("k = dict(step=.0021, k=8, relief=.6, sm=1) | k","k = dict(step=.0024, k=8, relief=.55, sm=1) | k")
+open(p,'w',encoding='utf-8').write(s)
+p='work/CUIRASS/build.py'; s=open(p,encoding='utf-8').read()
+r("rows[-1].add(mk, lac)","rows[-1].add(mk, lac, back=False)")
+open(p,'w',encoding='utf-8').write(s)

@@ -1,0 +1,12 @@
+SLEEVES v1 published (kit lacquer + lacing, real mail). Collections SLEEVES_A / SLEEVES_B, sides .L/.R
+- *_splints, *_elbow: bone forearm; *_upperplates: bone upperarm (rigid)
+- *_cloth, *_seam, *_lacing, *_mail, *_links, *_stitch: vertex groups clav/upperarm/forearm + EMPTY Armature modifier (Preserve Volume ON) first in the stack: set .object, don't add another. mail/links/stitch = one triangle per ring, Geometry Nodes instancer LAST, never apply it.
+- *_sode: bone clav, obj['pivot'] at the top edge, swing about it so it rests on the raised upper arm. *_sodecords: bone clav (cords to shoulder strap)
+- Wrist border: cloth hem ends 0.5 cm before the wrist joint, 3.9 x 3.2 cm radius; splints end 1.6 cm before it.
+- Size: A 734k, B 753k triangles, 45 MB. wet tags set. Current file: 10:56:45, final kit colours (same names, groups, pivots, shape keys as 10:12).
+- *_sodecords: HOOK to the sode (group `ring`). Sode shape keys bend_out / bend_fore.
+- core/sleeves_motion.py: apply(collection, shot) = sode inertia, called by samurai.animate; off in S05 and S10.
+- Motion check tools: work/SLEEVES/mqa.py (image sequences, needs consecutive frames), work/SLEEVES/geomqa.py (geometry only, ran for S08 A+B, S10 A, S02 B: no pops in the used ranges).
+- Bent-arm close-ups were cancelled (11:12); sleeves seen clean in the S08 and S09 finals instead.
+- 13:09: all 10 graded shots looked at frame by frame, every reported fault fixed and checked again. Nothing open. Offer: one pass over the final film file.
+- 13:36: film v2 (render/one_strike_X.mp4, 13:35:08) checked frame by frame with work/SLEEVES/filmqa.py: KEEP, no fault.

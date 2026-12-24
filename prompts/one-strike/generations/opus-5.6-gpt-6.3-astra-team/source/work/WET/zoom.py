@@ -1,0 +1,1 @@
+from PIL import Image; a=Image.open('stills/WET/mot3/S03_0001.png').convert('RGB'); W,H=a.size; a.crop((int(W*.13),int(H*.08),int(W*.25),int(H*.8))).resize((int(W*.12*5),int(H*.72*5)),3).save('tmp/wet/s3z.png')

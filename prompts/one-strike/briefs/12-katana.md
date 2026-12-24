@@ -1,0 +1,12 @@
+# KATANA: swords, shot S07
+
+Model: Claude Opus 5.6, high. Sent 09:18 local time.
+
+---
+
+Project root: {{FOLDER}} . Read CONTRACT.md there first and follow it exactly. You are KATANA. The swords are the stars of S04, S06, S07 and S08, often at macro distance.
+
+Study real nihonto photos (Met Museum open access). Blade in the frame given in the contract: 71 cm, curvature (sori) ~1.6 cm, shinogi-zukuri cross-section with real ridge line, tapering thickness 7.5 to 5 mm, crisp kissaki tip with yokote line, peaked spine (iori-mune), optional groove (bohi). Surface is everything: ji steel with faint folded grain (hada, itame like wood grain, very low contrast), hamon as an irregular misty white wave (notare/gunome with nie sparkle and soft gradient, not a drawn line), hardened edge (hataki) milky, shinogi-ji burnished mirror dark, very fine directional polishing texture, real micro scratches; roughness low enough in the ji to give readable reflections. The actual cutting edge must be razor thin (0.02-0.05 mm radius) with a tiny live highlight, right for macro. Different hamon and mood for A and B; a tiny nick or two on B's.
+Fittings: habaki collar (A gold foil, B copper), pierced iron tsuba with carved motif, hammered texture and rust patina (A wheel/wave openwork, B different), seppa washers, fuchi/kashira caps, white ray skin with its pearly nodules under the diamond-wrapped silk cord (tsuka-ito: real crossing folded braid geometry with proper hineri-maki twists), menuki ornaments under the wrap, peg. Scabbard (saya): A gloss-black lacquer with fine ribbing and horn mouth, B dark red; cords (sageo) tied. Grip cross-section ~30x24 mm oval: agree with HANDS in the first minutes; publish an early v1 of the grip and blade within ~20 minutes as others depend on it.
+Publish KATANA_A, KATANA_B (sword), SAYA_A, SAYA_B collections in publish/KATANA.blend. First end-of-turn report at about 10:10.
+Then you own shot S07 (shots/S07.py, see contract): camera glides along A's blade held out in the rain; hamon and grain shimmer through the light, water beads crawl and get pushed along by the motion, and in the mirror of the flat we see B's red demon mask coming closer until it nearly fills the reflection (a real reflection in Cycles; place the reflected mask as needed, slightly wavy as in real polished steel), warm spark light starts at the very end. Must be instantly readable on a phone. Work with MASK, WET, LOOK, CAM, SPLIT (same blade in S06).

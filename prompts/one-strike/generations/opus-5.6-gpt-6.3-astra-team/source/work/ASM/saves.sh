@@ -1,0 +1,1 @@
+for s in "$@"; do venv/Scripts/python.exe tools/q.py cpu --timeout 500 -- --python core/shot.py -- $s --save --stats > work/ASM/sv_$s.log 2>&1; echo "$(date +%X) $s $(grep -hE '^SAVED|^[A-Za-z]*Error|exit' work/ASM/sv_$s.log | tail -3 | tr '\n' ' ' | cut -c1-260)" >> work/ASM/saves.log; done

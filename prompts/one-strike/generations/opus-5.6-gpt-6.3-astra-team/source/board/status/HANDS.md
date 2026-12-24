@@ -1,0 +1,13 @@
+HANDS v1 published 09:37: publish/HANDS.blend -> collections HANDS_A, HANDS_B (katana frame, rigid to sword / saya)
+Objects: HANDS_<S>_<R|L|SAYA_L>_glove (52k quads, subsurf 1 at render), ..._tekko (61k: plates, cords, mail). obj['hand']='R'|'L'|'SAYA_L', obj['bone']='sword'|'saya'
+SAYA_L (A only) has shape keys push1..push3 = thumb pushes the tsuba 1.8 / 3.6 / 5.5 mm (same keys on glove and tekko)
+core/grip.json: wrist + forearm_dir (elbow->wrist) for R, L, SAYA_L. Keep the forearm within ~20 deg.
+Materials: HANDS_glove_<S> (wet deerskin), HANDS_lacquer_<S>, kit cord/iron/gold
+Cuff runs ~7 cm up the forearm along forearm_dir, radius ~2.9 cm, inside SLEEVES' hem
+10:17 rebuild (the 10:12-10:17 file had the right hand open by default, do not use it): right hand (A and B, glove + tekko) has shape keys open1 (open) and open2 (half closed); all 0 = closed on the grip. To close the hand: open1 1->0 while open2 0->1->0. Rough check on the smooth grip form: closed R and L touch on every finger, no vertex inside it.
+SAYA_L: 0 vertices inside the smooth scabbard form; thumb presses up to 0.7 mm into the guard rim. Not checked: relief of the cord wrap. Seen rendered: closed grip (A), suit B plates and seams. Not yet seen: closing motion, thumb push in motion.
+S04: first frames 9 and 47 seen 10:22 (stills/HANDS/S04_*.png): 2.5 s per frame at half size, 5.5 GB. Fault: gloves look silver-grey. Strip light now limited to the sword; rerun (frames 9,50) queued 10:22, log tmp/HANDS_s04b.txt, result not seen.
+10:42 S04 v2 in shots/S04.py, 56 frames. Checked in grey, every frame: thumb press f3-8, held to f10, guard +7 mm f10-12, 0.8 mm recoil, pull to 11 cm at f56, crown f45-52, then film. Build + wet pass run without errors. NOT seen in colour: darker leather, satin film, separate glove lights, new burst. Two renders wait in line: tag v2 (f9,48), tag prev (step 3 mp4). HANDS.blend 10:41: slimmer fingers, flatter pads, SAYA_L key 'squash'.
+11:04 S04: v3 look (f9, f36) accepted by DIRECTOR 10:59. Crown + film removed, two sliding drops (38-56, 45-56) instead. Beads on the hands now carry the thumb / finger shape keys (follow() in S04.py), gap constant over the shot. Line of light re-timed to the visible steel (f32-57). Not seen in colour yet: tag v4 stills and prev2 mp4 are queued. Not saved for the farm yet.
+11:14 S04 APPROVED (v4, DIRECTOR 11:10) and SAVED: render/scenes/S04.blend. After approval: collar 0.75 stop down, both blade drops off; neither seen rendered. Watch in final frames: collar 40-56, maze pattern on the steel (seen only at 16 spp).
+11:29:08 S04 rev 2 SAVED: real gold collar (DIRECTOR approved S04_gold_0040/0048), own lamps S04H_*; everything else as rev 1. Reopened and checked. No jobs running.

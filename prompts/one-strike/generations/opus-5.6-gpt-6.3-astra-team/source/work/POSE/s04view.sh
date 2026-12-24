@@ -1,0 +1,1 @@
+venv/Scripts/python.exe tools/q.py cpu -- --python work/POSE/view.py -- s04 A_STANCE 20,60,90,120,150,180 .7 .82 -1.5 .2 560,400 .24 2>&1 | grep -E "Err|Q:"; venv/Scripts/python.exe work/POSE/sheet.py work/POSE/v/s04.png 3 work/POSE/v/s04_?.png

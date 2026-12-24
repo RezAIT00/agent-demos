@@ -1,0 +1,358 @@
+{
+ "S01": {
+  "start": 1,
+  "used": [
+   1,
+   108
+  ],
+  "owner": "RAIN",
+  "frames": 108,
+  "pose": "STANCE",
+  "time": "28x slow at start, 10x at end",
+  "shutter": 0.5,
+  "events": {
+   "camera_brakes": 60,
+   "drop_leaves": 67,
+   "rack": 68,
+   "rack_done": 98
+  },
+  "points": {
+   "A_face": [
+    -1.354,
+    0.1017,
+    1.1753
+   ],
+   "B_face": [
+    1.6145,
+    0.0291,
+    1.3871
+   ],
+   "drop": [
+    0.0923,
+    -8.4716,
+    1.3516
+   ]
+  },
+  "note": "Drop diameter 8 mm, 70 % of frame height, a little left of centre, centre = tracks.drop (falls 8.5 m/s, camera with it). Lens breathing 146->50 is real macro behaviour during the rack. Ends 22 cm above the water, horizon at 37 %."
+ },
+ "S02": {
+  "start": 109,
+  "used": [
+   1,
+   72
+  ],
+  "owner": "MASK",
+  "frames": 72,
+  "pose": "STANCE",
+  "time": "17x slow at start, 17x at end",
+  "shutter": 0.5,
+  "events": {
+   "breath": 14,
+   "eye_glint": 50
+  },
+  "points": {
+   "face": [
+    -1.354,
+    0.1017,
+    1.1753
+   ],
+   "eye": [
+    -1.3815,
+    0.0673,
+    1.2193
+   ],
+   "mouth": [
+    -1.3611,
+    0.0702,
+    1.1348
+   ]
+  },
+  "note": "Mask only: eyes on the upper third, chin just in at f1; ends on one eye, cheek wrinkles, nose, mouth corner. Focus on the near eye."
+ },
+ "S03": {
+  "start": 181,
+  "used": [
+   1,
+   66
+  ],
+  "owner": "HAIR",
+  "frames": 66,
+  "pose": "STANCE",
+  "time": "17x slow at start, 17x at end",
+  "shutter": 0.5,
+  "events": {
+   "lightning": 9,
+   "lightning2": 30,
+   "rack_tusk": 24,
+   "tusk_drop": 40
+  },
+  "points": {
+   "face": [
+    1.6145,
+    0.0291,
+    1.3871
+   ],
+   "eye": [
+    1.6334,
+    -0.0062,
+    1.4347
+   ],
+   "fang_tip": [
+    1.6005,
+    0.0082,
+    1.3374
+   ],
+   "drop": [
+    1.6005,
+    0.0082,
+    1.3334
+   ]
+  },
+  "note": "Below his chin looking up, mask 2/3 of the height; the slider arcs in and lands on the camera-side fang with its hanging drop, lower left third."
+ },
+ "S04": {
+  "start": 247,
+  "used": [
+   1,
+   56
+  ],
+  "owner": "HANDS",
+  "frames": 56,
+  "pose": "STANCE",
+  "time": "10x slow at start, 10x at end",
+  "shutter": 0.5,
+  "events": {
+   "tsuba_click": 10,
+   "blade_out": 16,
+   "light_runs": 34
+  },
+  "points": {
+   "rig": [
+    [
+     0.3744,
+     0.0012,
+     -0.9273,
+     -1.45
+    ],
+    [
+     0.8207,
+     -0.4659,
+     0.3308,
+     -0.25
+    ],
+    [
+     -0.4316,
+     -0.8849,
+     -0.1754,
+     1.02
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tsuba": [
+    -1.45,
+    -0.25,
+    1.02
+   ],
+   "draw_dir": [
+    0.9273,
+    -0.3308,
+    0.1754
+   ]
+  },
+  "note": "HANDS' camera (converted from work/HANDS/s04lay.py). points.rig = 4x4 world matrix of the katana frame."
+ },
+ "S05": {
+  "start": 303,
+  "used": [
+   1,
+   54
+  ],
+  "owner": "SPLASH",
+  "frames": 54,
+  "pose": "CLASH",
+  "time": "7x slow at start, 42x at end",
+  "shutter": 0.5,
+  "events": {
+   "foot_hit": 7
+  },
+  "points": {
+   "foot": [
+    -0.182,
+    -0.13,
+    0.02
+   ]
+  },
+  "note": "SPLASH's camera (converted from work/SPLASH/cam05.json)."
+ },
+ "S06": {
+  "start": 357,
+  "used": [
+   1,
+   108
+  ],
+  "owner": "SPLIT",
+  "frames": 108,
+  "pose": null,
+  "time": "191x slow at start, 1603x at end",
+  "shutter": 0.5,
+  "events": {
+   "blade_enters": 6,
+   "blade_touches_drop": 24,
+   "drop_cut_through": 41,
+   "sheets_tear": 60,
+   "halves_free": 95
+  },
+  "points": {
+   "split": [
+    0.0,
+    0.0,
+    1.45
+   ],
+   "blade_to_guard": [
+    0.8153,
+    0.3978,
+    0.4206
+   ],
+   "edge_dir": [
+    0.4483,
+    -0.8936,
+    -0.0237
+   ]
+  },
+  "note": "SPLIT's camera (converted from work/SPLIT/rig.py). Drop 7 mm. Blade rises from below left, edge towards the lens."
+ },
+ "S07": {
+  "start": 455,
+  "used": [
+   11,
+   84
+  ],
+  "owner": "KATANA",
+  "frames": 84,
+  "pose": null,
+  "time": "14x slow at start, 14x at end",
+  "shutter": 0.5,
+  "events": {
+   "mask_in_steel": 20,
+   "mask_close": 80,
+   "rack_into_mirror": 24
+  },
+  "points": {
+   "ji": [
+    0.0,
+    0.0,
+    1.42
+   ]
+  },
+  "note": "KATANA's camera (converted from work/KATANA/cam_S07.json)."
+ },
+ "S08": {
+  "start": 539,
+  "used": [
+   1,
+   64
+  ],
+  "owner": "SPARKS",
+  "frames": 64,
+  "pose": "CLASH",
+  "time": "8x slow at start, 347x at end",
+  "shutter": 0.5,
+  "events": {
+   "contact": 10,
+   "bloom_peak": 13
+  },
+  "points": {
+   "cross": [
+    0.0,
+    0.0,
+    1.42
+   ],
+   "A_mask": [
+    -0.2416,
+    0.029,
+    1.2864
+   ],
+   "B_mask": [
+    0.2438,
+    -0.1275,
+    1.2854
+   ]
+  },
+  "note": "135 mm compresses the two masks against the crossed blades; push while they shove in. Impact shudder at contact, then time drains away into S09."
+ },
+ "S09": {
+  "start": 603,
+  "used": [
+   1,
+   156
+  ],
+  "owner": "BACKDROP",
+  "frames": 156,
+  "pose": "CLASH",
+  "time": "347x slow at start, 8x at end",
+  "shutter": 0.5,
+  "events": {
+   "profile": 89,
+   "time_ramps": 146
+  },
+  "points": {
+   "cross": [
+    0.0,
+    0.0,
+    1.42
+   ],
+   "A_mask": [
+    -0.2416,
+    0.029,
+    1.2864
+   ],
+   "B_mask": [
+    0.2438,
+    -0.1275,
+    1.2854
+   ]
+  },
+  "note": "Tight over A's shoulder on B's mask under the crossed blades; opens to full bodies at 0.5 m height in profile; closes over B's shoulder on A's mask in his crescent. t continues S08."
+ },
+ "S10": {
+  "start": 759,
+  "used": [
+   1,
+   96
+  ],
+  "owner": "LEGS",
+  "frames": 96,
+  "pose": "AFTER",
+  "time": "1x slow at start, 1x at end",
+  "shutter": 0.5,
+  "events": {
+   "time_resumes": 1,
+   "mask_falls": 53,
+   "mask_splash": 58,
+   "rack": 54
+  },
+  "points": {
+   "mask_land": [
+    -2.6367,
+    -2.9809,
+    0.03
+   ],
+   "A": [
+    1.7,
+    0.0,
+    0.0
+   ],
+   "B": [
+    -1.7,
+    0.0,
+    0.0
+   ]
+  },
+  "note": "Real time. Half mask falls from above frame, lands 0.5 m from the lens, lower right third, ~45 % of frame height."
+ }
+}
