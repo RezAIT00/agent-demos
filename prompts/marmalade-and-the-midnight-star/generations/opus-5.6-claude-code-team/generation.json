@@ -1,0 +1,63 @@
+{
+  "label": "Claude Opus 5.6 (agent team)",
+  "model_requested": "Opus 5.6",
+  "model_reported": "claude-opus-5-6",
+  "harness": "Claude Code via T3 Code, one orchestrator and 11 delegated agents",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-24",
+  "timeline_local": {
+    "orchestrator_started": "2026-12-22T12:51-06:00",
+    "opening_finished": "2026-12-23T08:04-06:00",
+    "main_render_started": "2026-12-23T13:31-06:00",
+    "main_render_completed": "2026-12-24T06:17-06:00",
+    "film_finished": "2026-12-24T07:03-06:00"
+  },
+  "build_time_minutes": 2532,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "blender": "5.2.1 LTS, background mode only",
+  "renderer": "Blender Cycles (OptiX), 192 samples, noise threshold 0.01, OpenImageDenoise, motion blur",
+  "concurrent_runs": [
+    "other render projects on the same PC, taking turns on the graphics card"
+  ],
+  "agent_count": 12,
+  "agents": {
+    "00": "orchestrator: direction, reviews, final decision on every shot",
+    "01": "tools, render, edit",
+    "02": "look, sky, colour grade",
+    "03": "Marmalade: model, rig, fur",
+    "04": "the other animals and 24 villagers",
+    "05": "village, windowsill",
+    "06": "valley, great tree",
+    "07": "props, train, sleigh, effects",
+    "08": "cameras, lighting",
+    "09": "Marmalade's animation",
+    "10": "everybody else's animation",
+    "11": "music, sound"
+  },
+  "follow_up_messages": [
+    "briefs/START-A.md: first message of the first phase, with rulings on open questions",
+    "briefs/COLOUR-AND-DETAIL.md: the round for more colour and detail, sent to the whole team on the first evening",
+    "Review notes and requests between the agents during the work, not included"
+  ],
+  "api_cost_usd": 1608.26,
+  "tokens": {
+    "input": 31804,
+    "cache_write_1h": 74185709,
+    "cache_read": 3317309661,
+    "output": 17559350,
+    "note": "The orchestrator ($144.32) and the 11 agents, from their session logs. The managing agent that wrote the prompts is not included."
+  },
+  "price_basis": "Claude Opus 5.6 list prices: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read",
+  "video": {
+    "file": "marmalade-and-the-midnight-star.mp4",
+    "width": 1920,
+    "height": 804,
+    "fps": 24,
+    "frames": 3360,
+    "duration_seconds": 140,
+    "codec": "h264 High, yuv420p, two-pass about 5.2 Mbit/s",
+    "audio": "aac 48 kHz stereo, -14.1 LUFS",
+    "size_bytes": 95874926
+  },
+  "notes": "Build time runs from the orchestrator's start to the finished film, waits for the shared graphics card included. The tools were built before that, and a first 13-minute start on a laptop is not counted. Local paths in the prompts and scripts are replaced with placeholders. The Blender scenes, the film in full quality, the sound files and the build data are separate downloads: https://github.com/RezAIT00/agent-demos/releases/tag/marmalade-scene"
+}
