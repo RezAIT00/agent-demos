@@ -1,0 +1,3 @@
+#!/bin/sh
+# builds and turnarounds only, several characters at once: sh assets/04/tools/quick.sh CHR_a CHR_b ...
+for a in "$@"; do (python tools/build.py $a --quality mid | grep "built\|FAIL\|Error" ; python tools/still.py --asset $a --quality mid --views ${VIEWS:-front,34,side,face} --samples 20 | grep "FAIL\|Error\|->") & done; wait
