@@ -1,0 +1,1 @@
+n=$1; shift; "$(pwd -W)/venv/Scripts/python.exe" tools/q.py run --timeout 1500 -- "$(pwd -W)/venv/Scripts/python.exe" work/SPLIT/sim.py --out work/SPLIT/sim/$n "$@" 2>&1 | grep -E "grid|done|NAN|rror|Q:"; venv/Scripts/python.exe work/SPLIT/peek.py work/SPLIT/sim/$n stills/SPLIT/peek_$n.png 12

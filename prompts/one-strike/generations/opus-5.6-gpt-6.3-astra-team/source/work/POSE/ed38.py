@@ -1,0 +1,10 @@
+p='core/samurai.py'; s=open(p,encoding='utf-8',newline='').read().replace('\r\n','\n')
+def r(a,b,n=1):
+    global s; assert s.count(a)==n,(s.count(a),a[:70]); s=s.replace(a,b)
+r('sb = _bvh([o for o in by("upperplates", "_cloth") if o.get("part") == "SLEEVES"], dg)','sb = _bvh([o for o in by("upperplates", "_cloth") if o.get("part") == "SLEEVES"] + by("_robe", "POSE_under_robe"), dg)      # sleeve, robe and shoulder')
+r("chin_cord(c, D); hang(c, rig, D, pose);","under_robe(c, rig); chin_cord(c, D); hang(c, rig, D, pose);")
+r("cloth_rig(c, key, rig, D); under_robe(c, rig); body(*BODYARGS);","cloth_rig(c, key, rig, D); body(*BODYARGS);")
+r('''print("POSE: under robe", len(me.vertices), "verts")''','''bpy.context.view_layer.update()''')
+r('''            o["hang_off"] = best[1];''','''            if not skirt: print("POSE: shoulder guard", o.name, "lift %d deg, contacts %d of %d" % (math.degrees(best[1]), best[0], len(low)))
+            o["hang_off"] = best[1];''')
+open(p,'w',encoding='utf-8',newline='').write(s.replace('\n','\r\n'))

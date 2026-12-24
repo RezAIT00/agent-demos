@@ -1,0 +1,10 @@
+p='core/armour_kit.py'; s=open(p,encoding='utf-8').read()
+s=s.replace("np.linalg.norm(np.diff(p, axis=0), axis=1))]\n    n = n or","np.linalg.norm(np.diff(p[:, :3], axis=0), axis=1))]\n    n = n or")
+s=s.replace("k = dict(step=.0026, k=8, relief=.45, sm=1) | k","k = dict(step=.0013, k=8, relief=.8, sm=1) | k").replace("k = dict(step=.0022, k=6, sm=1) | k","k = dict(step=.0011, k=8, sm=1) | k")
+s=s.replace("step=.0016, pitch=.0034, rnd=None, k=8","step=.0010, pitch=.0034, rnd=None, k=10")
+open(p,'w',encoding='utf-8').write(s)
+p='work/CUIRASS/build.py'; s=open(p,encoding='utf-8').read()
+s=s.replace("np.where(c_ > 0, -kf(z), kb(z)) * c_","-np.where(c_ > 0, kf(z), kb(z)) * c_").replace("step=.0028, k=8, relief=.45, sm=1)","step=.0015, k=8, relief=.8, sm=1)")
+# straps: a little further out, closer to the shoulder
+s=s.replace("xc = np.array([.100, .100, .100, .101, .102, .104, .106, .108, .108])","xc = np.array([.108, .110, .112, .114, .115, .115, .114, .112, .110])").replace("ys[i]) + .017","ys[i]) + .011")
+open(p,'w',encoding='utf-8').write(s)

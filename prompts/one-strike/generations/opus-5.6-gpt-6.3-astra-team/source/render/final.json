@@ -1,0 +1,69 @@
+{
+ "base": {
+  "samples": 48,
+  "adaptive_threshold": 0.02,
+  "adaptive_min_samples": 16,
+  "max_bounces": 6,
+  "diffuse_bounces": 1,
+  "glossy_bounces": 3,
+  "transmission_bounces": 6,
+  "transparent_max_bounces": 16,
+  "volume_bounces": 0,
+  "sample_clamp_direct": 0,
+  "sample_clamp_indirect": 4,
+  "blur_glossy": 0.5,
+  "denoiser": "OPTIX",
+  "denoising_input_passes": "RGB_ALBEDO_NORMAL",
+  "denoising_prefilter": "ACCURATE",
+  "percent": 100
+ },
+ "S01P": {
+  "_frames": 108,
+  "transparent_max_bounces": 20,
+  "sample_clamp_direct": 12
+ },
+ "S01": {
+  "_after": "S01P",
+  "transparent_max_bounces": 20,
+  "max_bounces": 10,
+  "transmission_bounces": 9,
+  "samples": 48
+ },
+ "S06": {
+  "samples": 128,
+  "transmission_bounces": 24,
+  "max_bounces": 24,
+  "glossy_bounces": 6,
+  "sample_clamp_indirect": 5,
+  "blur_glossy": 0,
+  "use_motion_blur": false
+ },
+ "S03": {
+  "haze": 0,
+  "samples": 32
+ },
+ "S08": {
+  "haze": 0,
+  "samples": 32
+ },
+ "S09": {
+  "haze": 0,
+  "samples": 32
+ },
+ "S10": {
+  "haze": 0,
+  "samples": 32
+ },
+ "S05": {
+  "max_bounces": 18,
+  "transmission_bounces": 14,
+  "transparent_max_bounces": 24
+ },
+ "S04": {
+  "samples": 32,
+  "_despeckle": 1
+ },
+ "S07": {
+  "_despeckle": 1
+ }
+}
