@@ -1,0 +1,66 @@
+{
+  "label": "Claude Opus 5.6 + GPT-6.3 Astra (agent team)",
+  "model_requested": "Claude Opus 5.6 for the ten visual assignments and GPT-6.3 Astra for sound",
+  "model_reported": [
+    "claude-opus-5-6",
+    "gpt-6.3-astra"
+  ],
+  "harness": "T3 Code with Claude Agent and Codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-25",
+  "build_time_minutes": 142,
+  "generation_time_minutes": 142,
+  "timeline_local": {
+    "production_started": "2026-12-25T01:13-06:00",
+    "movie_finished": "2026-12-25T03:34:52-06:00"
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti",
+  "blender": "5.2.3 LTS",
+  "renderer": "Cycles, OptiX, 48 samples maximum, Open Image Denoise",
+  "agent_count": 12,
+  "agents": {
+    "claude-opus-5-6": [
+      "racer",
+      "cockpit",
+      "skyline",
+      "canyon",
+      "deck",
+      "transit",
+      "arena",
+      "effects",
+      "light",
+      "camera"
+    ],
+    "gpt-6.3-astra": [
+      "orchestration",
+      "sound"
+    ]
+  },
+  "prompt": "../../prompt.md",
+  "review_notes": "../../review-notes.md",
+  "video": {
+    "file": "afterburn.mp4",
+    "width": 1920,
+    "height": 804,
+    "fps": 24,
+    "frames": 960,
+    "duration_seconds": 40,
+    "codec": "H.264",
+    "bytes": 85559533,
+    "sha256": "b0bfc92e46c46c9100eaa9269b7977584d76ecdb1a7e872c7f12d1194226066e"
+  },
+  "audio": {
+    "channels": 2,
+    "sample_rate_hz": 48000,
+    "codec": "AAC",
+    "integrated_lufs": -15.5,
+    "true_peak_dbtp": -1.9
+  },
+  "master": {
+    "url": "https://github.com/RezAIT00/agent-demos/releases/download/afterburn-film/Afterburn.mp4",
+    "bytes": 193453989,
+    "sha256": "9a1ae9b8d64379e24f8d88c9d64c3bd7697413ccbe9fefb06293587a2b1c7443"
+  },
+  "player": "index.html",
+  "contact_sheet": "contact-sheet.png"
+}

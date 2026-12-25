@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101114">
+<title>Afterburn · Agent Demos</title>
+<meta name="description" content="A 40-second air race over the rooftops. Watch the film and read the prompts for ten visual artists and one sound designer.">
+<meta property="og:image" content="https://rezait00.github.io/agent-demos/prompts/afterburn/generations/opus-5.6-gpt-6.3-astra-team/poster.jpg">
+<style>
+  * { box-sizing: border-box }
+  :root { color-scheme: dark; background: #101114; color: #f8f6f3; font-family: system-ui, sans-serif }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center }
+  main { width: min(100%, 1540px, 181vh); padding: clamp(14px,3.3vw,48px) }
+  header, footer, nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 22px }
+  header { margin-bottom: 17px; align-items: baseline }
+  h1 { font-size: clamp(1.55rem,4vw,3.5rem); line-height: 1; font-weight: 900; letter-spacing: -.045em; font-style: italic; margin: 0 }
+  h1::after { content: ' //'; color: #ff753a; letter-spacing: -.11em }
+  header span { font: 600 .78rem/1.4 ui-monospace, monospace; color: #c1c3c8; letter-spacing: .04em }
+  video { display: block; width: 100%; aspect-ratio: 1920/804; height: auto; background: #060708 }
+  footer { margin-top: 18px; font-size: .9rem }
+  a { color: #d9dce2; text-underline-offset: .26em; text-decoration-color: #575b64 }
+  a:hover, a:focus-visible { color: white; text-decoration-color: currentColor }
+  nav a:first-child { color: #ff9967; font-weight: 650 }
+  @media(max-width: 560px) { header span { font-size: .7rem } footer { font-size: .82rem } nav { gap: 14px } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>AFTERBURN</h1><span>00:40 &nbsp; 24 FPS &nbsp; STEREO</span></header>
+  <video controls playsinline preload="none" poster="poster.jpg" width="1920" height="804" aria-label="Afterburn, a forty-second race through a city. Original instrumental music and racing sounds, no dialogue.">
+    <source src="https://raw.githubusercontent.com/RezAIT00/agent-demos/main/prompts/afterburn/generations/opus-5.6-gpt-6.3-astra-team/afterburn.mp4" type="video/mp4">
+    <a href="https://raw.githubusercontent.com/RezAIT00/agent-demos/main/prompts/afterburn/generations/opus-5.6-gpt-6.3-astra-team/afterburn.mp4">Open the MP4</a>
+  </video>
+  <footer>
+    <nav aria-label="Film and prompts">
+      <a href="https://github.com/RezAIT00/agent-demos/blob/main/prompts/afterburn/prompt.md">Read the prompts</a>
+      <a href="https://github.com/RezAIT00/agent-demos/tree/main/prompts/afterburn">Behind the film</a>
+      <a href="https://github.com/RezAIT00/agent-demos/releases/download/afterburn-film/Afterburn.mp4">Master MP4 (193 MB)</a>
+    </nav>
+    <a href="https://rezait00.github.io/agent-demos/#afterburn">All demos ↗</a>
+  </footer>
+</main>
+</body>
+</html>
