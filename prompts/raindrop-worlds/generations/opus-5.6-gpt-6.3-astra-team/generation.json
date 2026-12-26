@@ -1,0 +1,76 @@
+{
+  "label": "Claude Opus 5.6 + GPT-6.3 Astra (agent team)",
+  "model_requested": "Claude Opus 5.6 (orchestrator and 8 agents) and GPT-6.3 Astra (1 agent, sound)",
+  "model_reported": [
+    "claude-opus-5-6",
+    "gpt-6.3-astra"
+  ],
+  "harness": "Claude Code 2.1.354 and Codex 0.180.0 via T3 Code, one orchestrator and 9 delegated agents",
+  "reasoning_effort": "xhigh (Opus 5.6), medium (Astra)",
+  "date": "2026-12-25",
+  "timeline_local": {
+    "started": "2026-12-25T08:32-06:00",
+    "rough_cut": "2026-12-25T10:20-06:00",
+    "all_worlds_finished": "2026-12-25T14:00-06:00",
+    "last_frame_rendered": "2026-12-25T19:52-06:00",
+    "film_finished": "2026-12-25T19:56-06:00"
+  },
+  "build_time_minutes": 684,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "blender": "5.2.0, background mode only",
+  "renderer": "Blender Cycles (OptiX) with OpenImageDenoise: 128 samples, 64 in seawall, noise threshold 0.01",
+  "agent_count": 10,
+  "agents": {
+    "claude-opus-5-6": [
+      "orchestrator",
+      "DIRECTOR",
+      "WINDOW",
+      "INSIDEOUT",
+      "SEAWALL",
+      "DEWSTRING",
+      "FROZENRAIN",
+      "KALEIDO",
+      "EYE"
+    ],
+    "gpt-6.3-astra": [
+      "SOUND"
+    ]
+  },
+  "api_cost_usd": 412.4,
+  "tokens": {
+    "orchestrator_opus": {
+      "input": 276,
+      "cache_write_1h": 1451758,
+      "cache_read": 22975994,
+      "output": 125293,
+      "api_cost_usd": 18.72
+    },
+    "agents_1_to_8_opus": {
+      "input": 8576,
+      "cache_write_1h": 15080683,
+      "cache_read": 881234245,
+      "output": 4677339,
+      "api_cost_usd": 390.47
+    },
+    "agent_9_astra": {
+      "input": 3863126,
+      "input_cached": 3762077,
+      "output": 22357,
+      "api_cost_usd": 3.21
+    },
+    "note": "Counted from the session logs of the build. For Astra, input includes the cached part. Finding the idea is not included."
+  },
+  "price_basis": "List prices. Claude Opus 5.6: $4 / 1M input, $20 / 1M output, $8 / 1M one-hour cache write, $0.20 / 1M cache read. GPT-6.3 Astra: $8 / 1M input, $0.40 / 1M cached input, $40 / 1M output",
+  "video": {
+    "file": "raindrop-worlds.mp4",
+    "width": 1080,
+    "height": 1350,
+    "fps": 30,
+    "frames": 1800,
+    "duration_seconds": 60.0,
+    "codec": "h264, yuv420p, two-pass about 12 Mbit/s, encoded from the same frames as the 564 MB film in the release",
+    "audio": "aac 48 kHz stereo, -16.0 LUFS",
+    "size_bytes": 90044025
+  },
+  "notes": "Build time is wall-clock time from the start of the agents to the finished film, with all rendering and a pause of about 13 minutes at a usage limit. Local paths in the prompt and scripts are replaced with placeholders. The full-quality film, all seven Blender scenes and the sound files are a separate download: https://github.com/RezAIT00/agent-demos/releases/tag/raindrop-worlds-scene"
+}
