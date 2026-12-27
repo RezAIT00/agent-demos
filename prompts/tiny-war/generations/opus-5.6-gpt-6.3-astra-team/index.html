@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12100e">
+<title>Tiny War · Agent Demos</title>
+<meta name="description" content="Two finger-sized stickmen fight an epic war across a living room. Then the camera pulls back. Made in Blender by a team of AI agents.">
+<meta property="og:title" content="Tiny War">
+<meta property="og:image" content="https://rezait00.github.io/agent-demos/prompts/tiny-war/generations/opus-5.6-gpt-6.3-astra-team/stills/01-the-fist-00.0s.jpg">
+<style>
+  * { box-sizing: border-box }
+  :root { color-scheme: dark; background: #12100e; color: #f6f1ec; font-family: system-ui, sans-serif }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center }
+  main { width: min(100%, calc((100svh - 150px) * .8 + 32px)); min-width: min(100%, 340px); padding: 16px }
+  header, footer { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px }
+  h1 { font-size: 1.5rem; font-weight: 650; letter-spacing: -.02em; margin: 0 }
+  header { margin-bottom: 12px }
+  header span { color: #b8aca4; font-size: .85rem }
+  video { display: block; width: 100%; aspect-ratio: 4/5; height: auto; background: #0a0807; border-radius: 6px }
+  footer { margin-top: 12px; font-size: .9rem; justify-content: flex-start }
+  a { color: #f0b45c; text-underline-offset: .25em }
+  a:hover, a:focus-visible { color: #fff }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Tiny War</h1><span>80 seconds, with sound · contains flashing lights</span></header>
+  <video controls loop playsinline preload="none" poster="stills/01-the-fist-00.0s.jpg" width="1080" height="1350" aria-label="Tiny War, an 80-second film of two finger-sized stickmen fighting an epic war in a living room. Orchestra and sound effects, no words. Contains flashing lights.">
+    <source src="https://raw.githubusercontent.com/RezAIT00/agent-demos/main/prompts/tiny-war/generations/opus-5.6-gpt-6.3-astra-team/tiny-war.mp4" type="video/mp4">
+    <a href="https://raw.githubusercontent.com/RezAIT00/agent-demos/main/prompts/tiny-war/generations/opus-5.6-gpt-6.3-astra-team/tiny-war.mp4">Open the film</a>
+  </video>
+  <footer>
+    <a href="https://github.com/RezAIT00/agent-demos/blob/main/prompts/tiny-war/prompt.md">Read the prompt</a>
+    <a href="https://github.com/RezAIT00/agent-demos/blob/main/prompts/tiny-war/follow-ups.md">The changes</a>
+    <a href="https://github.com/RezAIT00/agent-demos/releases/download/tiny-war-film/tiny-war-full-quality.mp4">Full quality</a>
+    <a href="https://github.com/RezAIT00/agent-demos/tree/main/prompts/tiny-war">How it was made</a>
+    <a href="https://rezait00.github.io/agent-demos/#tiny-war">All demos</a>
+  </footer>
+</main>
+</body>
+</html>
