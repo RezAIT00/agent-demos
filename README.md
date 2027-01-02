@@ -8,6 +8,7 @@ Fixed prompts for coding agents, and what different models built from them. Ever
 
 | Prompt | What it builds | Generations |
 |---|---|---|
+| [Jar (Agent Team)](prompts/jar/) | The prompt for a 40-second photorealistic Blender film in one phone-style take: whatever looks small is small, so a glass jar held up in a snowy street catches a car, a street lamp, a house and the moon | 0 |
 | [The Last Second of the Year](prompts/the-last-second-of-the-year/) | A looping 60-second Blender flight through a single second on New Year's Eve, from a champagne cork to the final tick of a clock tower | 1 |
 | [FREEFALL](prompts/freefall/) | A 30-second Blender film in one continuous shot through a falling chandelier in an empty opera house | 1 |
 | [The City That Blinks](prompts/the-city-that-blinks/) | A rescue craft sends a distress signal and a city of 20,000 towers answers. A 60-second Blender trailer with 64 agent briefs | 1 |
