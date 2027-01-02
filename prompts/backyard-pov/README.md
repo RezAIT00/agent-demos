@@ -39,6 +39,17 @@ The briefs are older than the rule that his hands are never in the picture. Wher
 <img src="generations/opus-5.6-claude-code-team/stills/1-chair-00.6s.jpg" width="32%" alt="Seated in the armchair, his knees in view, a coffee table and rug in front of him"> <img src="generations/opus-5.6-claude-code-team/stills/2-to-the-door-05.3s.jpg" width="32%" alt="Walking toward the back door, sunlight on the wooden floor"> <img src="generations/opus-5.6-claude-code-team/stills/4-crown-27.0s.jpg" width="32%" alt="Looking up through the maple's crown into the sun">
 <img src="generations/opus-5.6-claude-code-team/stills/5-his-house-42.1s.jpg" width="32%" alt="Looking back at his own house and patio from the lawn"> <img src="generations/opus-5.6-claude-code-team/stills/6-back-inside-58.6s.jpg" width="32%" alt="Back inside, looking out through the open door at the garden">
 
+**To render a frame of the film yourself:** a frame rendered straight from the [Blender scene](https://github.com/RezAIT00/agent-demos/releases/tag/backyard-pov-scene) has no glare, blinks or soft edges yet. [`film_frame.py`](generations/opus-5.6-claude-code-team/film-frame/film_frame.py) renders any of the 1,800 frames with the film's settings and then runs the film's own eye step ([`source/post/`](generations/opus-5.6-claude-code-team/source/post/)) on it:
+
+```
+pip install numpy scipy opencv-python OpenEXR
+python film_frame.py 603 --scene path/to/backyard-pov-scene --blender path/to/blender
+```
+
+<img src="generations/opus-5.6-claude-code-team/film-frame/film-and-scene.jpg" alt="Three frames of the film next to the same frames rendered from the scene: the room, his shoes in the grass, the maple's crown with the sun behind it">
+
+Frames 18, 159, 603, 810, 1263 and 1758, rendered this way on an RTX 3060, differ from the video by 2.7 to 6.9 of 255 levels on average. The film took its exposure from a table of measured brightness that isn't in the repo. [`brightness.json`](generations/opus-5.6-claude-code-team/film-frame/brightness.json) replaces it. It was measured the same way, on smaller renders of every 10th frame.
+
 **What still falls short:**
 - The door frame fills much of the picture for about two seconds while he opens the door.
 - Nothing of his body is visible between the chair and the lawn.
