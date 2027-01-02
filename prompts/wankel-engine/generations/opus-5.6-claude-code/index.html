@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wankel engine, one pocket at a time</title>
+<style>
+html,body{margin:0;height:100%;background:#cfccc4;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Looping cutaway animation of a single-rotor Wankel engine. Space pauses and resumes; while paused, the left and right arrow keys step through the motion."></canvas>
+<script>
+'use strict';
+/* ------------------------------------------------------------------ *
+ *  Units are millimetres, origin on the shaft axis, y down, so a      *
+ *  positive angle turns clockwise on screen.                          *
+ *  psi = shaft degrees in one pocket's life: 0 intake TDC, 270 BDC,   *
+ *  540 firing TDC, 810 BDC, 1080 back to the start.                   *
+ * ------------------------------------------------------------------ */
+const LOOP = 12, CYCLE = 1080, RATE = CYCLE / LOOP;      // 90 shaft deg per second
+const PSI0 = -63;                                        // followed pocket at t = 0
+const R = 105, E = 15, TIP = 2;                          // generating radius, throw, seal crown radius
+const EXH = [33, 44], INT = [133, 147];                  // housing angles: [opening edge, closing edge]
+const PLUG_T = 253, PLUG_L = 285;                        // trailing / leading plug
+const SPARK_L = 524, SPARK_T = 537;                      // firing instants
+const RAD = Math.PI / 180, TAU = Math.PI * 2;
+const { sin, cos, abs, min, max, sqrt, exp, atan2, hypot, floor, PI } = Math;
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const mod = (a, n) => ((a % n) + n) % n;
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- housing: epitrochoid pushed out by the seal crown radius ---------- */
+function housing(deg, off = 0) {
+  const q = deg * RAD, c = cos(q), s = sin(q), c3 = cos(3 * q), s3 = sin(3 * q);
+  const tx = -R * s - 3 * E * s3, ty = R * c + 3 * E * c3, l = hypot(tx, ty);
+  const nx = ty / l, ny = -tx / l, d = TIP + off;
+  return [R * c + E * c3 + nx * d, R * s + E * s3 + ny * d, nx, ny, l * RAD];
+}
+/* ---------- one table row per 1.5 shaft degrees: ray lengths rotor centre -> housing ---------- */
+const M = 160, ROWS = 360, ROWSTEP = 540 / ROWS;
+const RH = Array.from({ length: ROWS }, () => new Float64Array(M + 1));
+const CDF = Array.from({ length: ROWS }, () => new Float64Array(M + 1));
+const VOL = new Float64Array(ROWS), RR = new Float64Array(M + 1), RFULL = new Float64Array(M + 1);
+(function buildTables() {
+  for (let i = 0; i < ROWS; i++) {
+    const psi = i * ROWSTEP, th = (90 + psi) * RAD, cx = E * cos(th), cy = E * sin(th);
+    for (let j = 0; j <= M; j++) {
+      const deg = 30 + psi / 3 + 120 * j / M, dx = cos(deg * RAD), dy = sin(deg * RAD);
+      let al = deg, h;
+      for (let n = 0; n < 12; n++) {
+        h = housing(al);
+        const f = (h[0] - cx) * dy - (h[1] - cy) * dx, fp = (-h[3] * dy - h[2] * dx) * h[4];
+        const st = f / fp; al -= st; if (abs(st) < 1e-9) break;
+      }
+      h = housing(al); RH[i][j] = (h[0] - cx) * dx + (h[1] - cy) * dy;
+    }
+  }
+  /* rotor flank = everything the housing never sweeps through, less running clearance,
+     a bath-shaped combustion recess and a little relief so the seal stands proud */
+  for (let j = 0; j <= M; j++) {
+    let r = 1e9; for (let i = 0; i < ROWS; i++) r = min(r, RH[i][j]);
+    const u = j / M, d = min(u, 1 - u) * 120 * RAD * R, x = abs(u - .5) * 120 / 25;
+    RFULL[j] = r - .7 - 2.4 * exp(-d * d / 26);
+    RR[j] = RFULL[j] - 5.2 * smooth((1 - x) * 1.9);
+  }
+  for (let i = 0; i < ROWS; i++) {
+    const c = CDF[i], h = RH[i]; let s = 0, prev = 0;
+    for (let j = 0; j <= M; j++) { const w = h[j] * h[j] - RR[j] * RR[j]; if (j) s += (w + prev) / 2; prev = w; c[j] = s; }
+    for (let j = 0; j <= M; j++) c[j] /= s;
+    VOL[i] = s / 2 * 120 * RAD / M;
+  }
+})();
+function volume(psi) { const f = mod(psi, 540) / ROWSTEP, i = floor(f); return lerp(VOL[i % ROWS], VOL[(i + 1) % ROWS], f - i); }
+
+/* ---------- a pocket frozen at one instant ---------- */
+class Pocket {
+  constructor() { this.h = new Float64Array(M + 1); this.c = new Float64Array(M + 1); }
+  set(psi) {
+    const f = mod(psi, 540) / ROWSTEP, i = floor(f), k = f - i, a = i % ROWS, b = (i + 1) % ROWS;
+    for (let j = 0; j <= M; j++) { this.h[j] = lerp(RH[a][j], RH[b][j], k); this.c[j] = lerp(CDF[a][j], CDF[b][j], k); }
+    this.psi = psi; this.base = 30 + psi / 3; const th = (90 + psi) * RAD; this.x = E * cos(th); this.y = E * sin(th); return this;
+  }
+  /* area-true coordinates: s along the pocket (trailing tip 0, leading tip 1), v from rotor to housing.
+     Equal steps in s and v cover equal areas, so evenly spread gas stays evenly spread as the pocket deforms. */
+  at(s, v, out) {
+    s = clamp(s, .0005, .9995); let a = 0, b = M; const c = this.c;
+    while (b - a > 1) { const m = (a + b) >> 1; if (c[m] <= s) a = m; else b = m; }
+    const k = (s - c[a]) / (c[b] - c[a] || 1), r0 = lerp(RR[a], RR[b], k), r1 = lerp(this.h[a], this.h[b], k);
+    const r = sqrt(lerp(r0 * r0, r1 * r1, v)), q = (this.base + 120 * (a + k) / M) * RAD;
+    out[0] = this.x + r * cos(q); out[1] = this.y + r * sin(q); return out;
+  }
+  sOf(x, y) { const u = mod(atan2(y - this.y, x - this.x) / RAD - this.base + 60, 360) - 60, f = clamp(u / 120) * M, j = min(floor(f), M - 1); return lerp(this.c[j], this.c[j + 1], f - j); }
+  path() {
+    const p = new Path2D();
+    for (let j = 0; j <= M; j++) { const q = (this.base + 120 * j / M) * RAD; p.lineTo(this.x + this.h[j] * cos(q), this.y + this.h[j] * sin(q)); }
+    for (let j = M; j >= 0; j--) { const q = (this.base + 120 * j / M) * RAD; p.lineTo(this.x + RR[j] * cos(q), this.y + RR[j] * sin(q)); }
+    p.closePath(); return p;
+  }
+}
+/* part of a port's mouth that a pocket can see: the two tips are the valves */
+function openSpan(port, psi) {
+  const t = 30 + psi / 3, base = port === EXH ? 360 : 0;
+  const lo = max(t, port[0] + base), hi = min(t + 120, port[1] + base);
+  return hi > lo ? [lo, hi] : null;
+}
+const openFrac = (port, psi) => { const o = openSpan(port, psi); return o ? (o[1] - o[0]) / (port[1] - port[0]) : 0; };
+const IO = 3 * (INT[0] - 150), IC = 3 * (INT[1] - 30), EO = 3 * (EXH[0] + 210), EC = 3 * (EXH[1] + 330);
+
+/* ---------- port passages ---------- */
+function makePipe(port, dir) {
+  const mid = (port[0] + port[1]) / 2, half = (port[1] - port[0]) / 2, h = housing(mid), A = housing(port[0]), B = housing(port[1]);
+  const hw0 = hypot(A[0] - B[0], A[1] - B[1]) / 2, hw1 = 12.5, yEnd = 121;
+  const P = [[h[0], h[1]], [h[0] + h[2] * 26, h[1] + h[3] * 26], [dir * 104, yEnd], [dir * 142, yEnd]];
+  const pts = []; let L = 0, px, py; const STEP = 1.5;
+  const raw = []; for (let i = 0; i <= 400; i++) { const t = i / 400, m = 1 - t; raw.push([0, 1].map(k => m * m * m * P[0][k] + 3 * m * m * t * P[1][k] + 3 * m * t * t * P[2][k] + t * t * t * P[3][k])); }
+  raw.push([dir * 1500, yEnd]);
+  let acc = 0; [px, py] = raw[0]; pts.push([px, py]);
+  for (let i = 1; i < raw.length; i++) { let [x, y] = raw[i], l = hypot(x - px, y - py); while (acc + l >= STEP) { const k = (STEP - acc) / l; px += (x - px) * k; py += (y - py) * k; pts.push([px, py]); l = hypot(x - px, y - py); acc = 0; } acc += l; px = x; py = y; }
+  const nrm = pts.map((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], x = b[0] - a[0], y = b[1] - a[1], q = hypot(x, y); return [-y / q, x / q]; });
+  /* q = -1 opening edge ... +1 closing edge */
+  const sg = Math.sign((B[0] - A[0]) * nrm[0][0] + (B[1] - A[1]) * nrm[0][1]);
+  const pos = (d, q, out, grow = 0) => {
+    const f = clamp(d / STEP, 0, pts.length - 2), i = floor(f), k = f - i, hw = lerp(hw0, hw1, smooth(d / 45)) + grow, w = 1 - smooth(d / 20);
+    const nx = lerp(nrm[i][0], nrm[i + 1][0], k) * sg, ny = lerp(nrm[i][1], nrm[i + 1][1], k) * sg;
+    let x = lerp(pts[i][0], pts[i + 1][0], k) + nx * hw * q, y = lerp(pts[i][1], pts[i + 1][1], k) + ny * hw * q;
+    if (w > 0) { const m = housing(mid + q * half); x += w * (m[0] - pts[0][0] - nrm[0][0] * sg * hw0 * q); y += w * (m[1] - pts[0][1] - nrm[0][1] * sg * hw0 * q); }
+    out[0] = x; out[1] = y; return out;
+  };
+  const shape = (d0, d1, grow, inset = 0) => {
+    const p = new Path2D(), o = [0, 0], list = [];
+    for (let d = d0; d < d1; d += d < 120 ? 2 : 60) list.push(d); list.push(d1);
+    const a = list.map(d => pos(d, 1, o, grow).slice()), b = list.map(d => pos(d, -1, o, grow).slice()).reverse();
+    if (inset) { a.unshift([A, B][1].slice(0, 2).map((v, i) => v - h[2 + i] * inset)); b.push(A.slice(0, 2).map((v, i) => v - h[2 + i] * inset)); }
+    const all = a.concat(b); let area = 0; all.forEach((q, i) => { const n = all[(i + 1) % all.length]; area += q[0] * n[1] - n[0] * q[1]; });
+    if (area < 0) all.reverse(); all.forEach(q => p.lineTo(q[0], q[1])); p.closePath(); return p;
+  };
+  return { pos, shape, port, mid, half, dir, joint: pts.findIndex(p => abs(p[0]) >= 137) * STEP, inner: shape(0, 1100, 0, 1.2) };
+}
+const pipeE = makePipe(EXH, 1), pipeI = makePipe(INT, -1);
+
+/* ---------- gas exchange and pressure, integrated once at start-up ---------- */
+const T0 = -120, T1 = 1260, DP = .25, NT = (T1 - T0) / DP + 1;
+const mIn = new Float64Array(NT), mOut = new Float64Array(NT), PRES = new Float64Array(NT), TEMP = new Float64Array(NT);
+const look = (tab, psi) => { const f = clamp((psi - T0) / DP, 0, NT - 1.001), i = floor(f); return lerp(tab[i], tab[i + 1], f - i); };
+const Vref = volume(270), Vic = volume(IC);
+(function intake() {
+  let m = 0; const res = volume(IO) / Vref;
+  for (let i = 0; i < NT; i++) { const psi = T0 + i * DP; if (psi > IO && psi < IC) { const r = res * (1 - smooth((psi - IO) / (EC - CYCLE - IO))); m += DP * .075 * openFrac(INT, psi) * max(0, volume(min(psi, 285)) / Vref - m - r + .012); } mIn[i] = m; }
+  for (let i = 0; i < NT; i++) mIn[i] /= m;
+})();
+
+/* ---------- particles: each lives one whole pocket cycle, on a tabulated path ---------- */
+const N = 460, SAMP = 4, SN = (1140 + 60) / SAMP + 1;
+const inv = (tab, f) => { let a = 0, b = NT - 1; while (b - a > 1) { const m = (a + b) >> 1; if (tab[m] < f) a = m; else b = m; } return T0 + (a + (f - tab[a]) / (tab[b] - tab[a] || 1)) * DP; };
+const gas = [0, 1, 2].map(k => {
+  const rnd = rng(71 + k * 977), g = { tr: new Float32Array(N * SN * 2), pin: new Float32Array(N), pout: new Float32Array(N), burn: new Float32Array(N), qin: new Float32Array(N), qout: new Float32Array(N), sin: new Float32Array(N), sout: new Float32Array(N), q: new Float32Array(N), rnd: new Float32Array(N), tin: new Float32Array(N), tout: new Float32Array(N), rank: null };
+  /* stream function: zero on every wall, so the stirring never leaks or piles up */
+  const modes = [[1, 1, .0021, 0, 0], [2, 1, .0011, .011, 1.1 + k], [3, 2, .00062, .017, 2 + k], [5, 2, .0004, .023, 4 + k], [4, 3, .00034, .029, .5 + k]];
+  const vel = (s, v, psi, o) => {
+    let a = 0, b = 0; const amp = 1 + 1.5 * smooth((psi - 525) / 30) * (1 - smooth((psi - 640) / 160));
+    for (const [m, n, A, w, ph] of modes) { const t = A * PI * (w ? cos(w * psi + ph) : 1); a += t * n * sin(m * PI * s) * cos(n * PI * v); b -= t * m * cos(m * PI * s) * sin(n * PI * v); }
+    o[0] = a * amp; o[1] = b * amp;
+  };
+  const o = [0, 0];
+  for (let i = 0; i < N; i++) {
+    /* low-discrepancy start keeps the density even */
+    let s = mod((i + .5) * .7548776662 + k * .31, 1), v = mod((i + .5) * .5698402910 + k * .17, 1);
+    g.q[i] = rnd() * 1.7 - .85; g.rnd[i] = rnd();
+    for (let j = 0; j < SN; j++) {
+      g.tr[(i * SN + j) * 2] = s; g.tr[(i * SN + j) * 2 + 1] = v;
+      for (let h = 0; h < 2; h++) { const p = -60 + (j + h / 2) * SAMP, d = SAMP / 2; vel(s, v, p, o); vel(s + o[0] * d / 2, v + o[1] * d / 2, p + d / 2, o); s = clamp(s + o[0] * d, .001, .999); v = clamp(v + o[1] * d, .001, .999); }
+    }
+  }
+  g.sv = (i, psi, out) => { const f = clamp((psi + 60) / SAMP, 0, SN - 1.001), j = floor(f), a = (i * SN + j) * 2, t = f - j; out[0] = lerp(g.tr[a], g.tr[a + 2], t); out[1] = lerp(g.tr[a + 1], g.tr[a + 3], t); return out; };
+  /* who enters first: gas that ends up near the leading tip */
+  const pk = new Pocket(), order = [...Array(N).keys()], key = new Float64Array(N);
+  for (let i = 0; i < N; i++) key[i] = -g.sv(i, 240, o)[0] + rnd() * .7;
+  order.sort((a, b) => key[a] - key[b]).forEach((i, r) => {
+    const p = g.pin[i] = inv(mIn, (r + .5) / N), sp = openSpan(INT, p) || [INT[0], INT[0] + .1], al = lerp(sp[0], sp[1], .08 + .84 * rnd()), h = housing(al);
+    g.qin[i] = (al - pipeI.mid) / pipeI.half; g.sin[i] = pk.set(p).sOf(h[0], h[1]); g.tin[i] = 60 + 60 * rnd();
+  });
+  /* flame: two kernels spreading through the moving gas; faster toward the leading side */
+  const pl = housing(PLUG_L), pt = housing(PLUG_T); g.burn.fill(1e9);
+  for (let p = SPARK_L; p < 650; p += 1) {
+    pk.set(p); const sl = pk.sOf(pl[0], pl[1]), st = pk.sOf(pt[0], pt[1]), a = p - SPARK_L, b = p - SPARK_T;
+    for (let i = 0; i < N; i++) if (g.burn[i] > 1e8) {
+      const [s, v] = g.sv(i, p, o), wob = .8 + .4 * g.rnd[i], d = s - sl, dt = s - st, lag = (1 - v) * .03;
+      if (abs(d) + lag < a * (d > 0 ? .0125 : .0062) * wob * smooth(a / 14 + .25) || (b > 0 && abs(dt) + lag < b * .0062 * wob * smooth(b / 14 + .25))) g.burn[i] = p;
+    }
+  }
+  for (let i = 0; i < N; i++) if (g.burn[i] > 1e8) g.burn[i] = 648;
+  return g;
+});
+const BURNSORT = Float64Array.from(gas.flatMap(g => [...g.burn])).sort();
+const burnFrac = p => { let a = 0, b = BURNSORT.length; while (a < b) { const m = (a + b) >> 1; if (BURNSORT[m] < p) a = m + 1; else b = m; } return a / BURNSORT.length; };
+(function pressure() {
+  const G = 1.33, Q = 13.5; let p = 1, m = 1, tEO = 1, pEO = 1, xb = 0; const at = x => Math.round((x - T0) / DP);
+  for (let i = 0; i < NT; i++) {
+    const psi = T0 + i * DP, V = volume(psi) / Vic;
+    if (psi <= IC) { PRES[i] = 1; TEMP[i] = 1; continue; }
+    const V0 = volume(psi - DP) / Vic;
+    if (psi <= EO) { const x = burnFrac(psi); p = p * (V0 / V) ** G + (G - 1) * Q * (x - xb) / V; xb = x; PRES[i] = p; TEMP[i] = p * V; tEO = TEMP[i]; pEO = p; mOut[i] = 0; }
+    else {
+      const Te = tEO * (max(p, 1) / pEO) ** .25; p = m * Te / V; m = max(0, m - DP * .0125 * openFrac(EXH, psi) * max(0, p - .985)); mOut[i] = 1 - m; PRES[i] = p; TEMP[i] = Te;
+    }
+  }
+  const top = mOut[at(EC)]; for (let i = 0; i < NT; i++) mOut[i] = clamp(mOut[i] / top);
+})();
+const TMAX = max(...TEMP), PMAX = max(...PRES);
+gas.forEach((g, k) => {
+  const rnd = rng(9001 + k), o = [0, 0], pk = new Pocket(), order = [...Array(N).keys()], key = new Float64Array(N);
+  for (let i = 0; i < N; i++) key[i] = 1 - g.sv(i, EO, o)[0] + rnd() * 1.2;
+  order.sort((a, b) => key[a] - key[b]).forEach((i, r) => {
+    const p = g.pout[i] = inv(mOut, (r + .5) / N), sp = openSpan(EXH, p) || [EXH[0] + 360, EXH[0] + 360.1], al = lerp(sp[0], sp[1], .06 + .88 * rnd()) - 360, h = housing(al);
+    g.qout[i] = (al - pipeE.mid) / pipeE.half; g.sout[i] = pk.set(p).sOf(h[0], h[1]); g.tout[i] = min(p - EO + 1.5, 45 + 45 * rnd());
+  });
+});
+/* running total through each pipe (all pockets), so the column of gas in the pipe moves with the real flow */
+const train = tab => psi => { let s = 0; for (let j = -8; j <= 8; j++) { const p = psi + 360 * j; s += p <= T0 ? 0 : p >= T1 ? 1 : look(tab, p); } return s; };
+const flowTab = f => { const n = 2700, t = new Float64Array(n + 1); for (let i = 0; i <= n; i++) t[i] = f(-1300 + i * 1.5); return p => { const x = clamp((p + 1300) / 1.5, 0, n - .001), i = floor(x); return lerp(t[i], t[i + 1], x - i); }; };
+const trainI = flowTab(train(mIn)), trainE = flowTab(train(mOut)), LI = 270, LE = 330;
+gas.forEach(g => { g.gin = g.pin.map(p => trainI(p)); g.gout = g.pout.map(p => trainE(p)); });
+
+const tmp = [0, 0];
+/* where particle i of pocket k is at cycle angle psi. Returns stage: 0 intake pipe, 1 pocket, 2 exhaust pipe, -1 gone */
+function locate(g, i, psi, pk, out, gi, ge) {
+  if (psi < g.pin[i]) {
+    const d = (g.gin[i] - gi) * LI; if (d > 620) return -1;
+    pipeI.pos(d, lerp(g.qin[i], g.q[i], smooth(d / 60)) + .05 * sin(d * .06 + i), out); out[2] = d; return 0;
+  }
+  if (psi > g.pout[i]) {
+    const d = (ge - g.gout[i]) * LE; if (d > 620) return -1;
+    const w = .10 * smooth(d / 60); pipeE.pos(d, lerp(g.qout[i], g.q[i], smooth(d / 70)) + w * sin(d * .075 + i * 1.7), out); out[2] = d; return 2;
+  }
+  g.sv(i, psi, tmp); let s = tmp[0], v = tmp[1];
+  const a = (psi - g.pin[i]) / g.tin[i]; if (a < 1) { const w = 1 - (1 - a) * (1 - a); s = lerp(g.sin[i], s, w); v = lerp(1, v, w); }
+  const b = 1 - (g.pout[i] - psi) / g.tout[i]; if (b > 0) { const w = b * b * (1.6 * b * (1 - b) + b); s = lerp(s, g.sout[i], w); v = lerp(v, 1, w); }
+  pk.at(s, v, out); return 1;
+}
+
+/* ================================================================== *
+ *  Drawing                                                            *
+ * ================================================================== */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d', { alpha: false });
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = max(1, Math.round(w)); c.height = max(1, Math.round(h)); return c; };
+const mix = (stops, x) => { x = clamp(x); let i = 1; while (i < stops.length - 1 && stops[i][0] < x) i++; const a = stops[i - 1], b = stops[i], t = clamp((x - a[0]) / (b[0] - a[0])); return [1, 2, 3].map(k => Math.round(lerp(a[k], b[k], t))); };
+const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const FRESH = [[0, 104, 208, 236], [.35, 62, 160, 245], [.7, 78, 116, 250], [1, 112, 92, 244]];
+const BURNT = [[0, 128, 124, 122], [.12, 126, 108, 100], [.25, 142, 82, 62], [.38, 196, 66, 34], [.52, 240, 98, 28], [.68, 255, 152, 44], [.84, 255, 196, 64], [1, 255, 228, 120]];
+const NF = 10, NB = 24;
+const COLF = Array.from({ length: NF }, (_, i) => mix(FRESH, i / (NF - 1))), COLB = Array.from({ length: NB }, (_, i) => mix(BURNT, i / (NB - 1)));
+
+/* tileable value noise */
+function noiseTile(n, cells, seed, oct) {
+  const r = rng(seed), out = new Float32Array(n * n); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++, cells *= 2, amp *= .55) {
+    const g = Float32Array.from({ length: cells * cells }, r); tot += amp;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const fx = x / n * cells, fy = y / n * cells, i = floor(fx), j = floor(fy), u = smooth(fx - i), v = smooth(fy - j), i1 = (i + 1) % cells, j1 = (j + 1) % cells;
+      out[y * n + x] += amp * lerp(lerp(g[j * cells + i], g[j * cells + i1], u), lerp(g[j1 * cells + i], g[j1 * cells + i1], u), v);
+    }
+  }
+  return out.map(v => v / tot);
+}
+/* soft smoke puffs, tinted once per colour */
+const PUFFV = 4, PS = 96;
+const puffAlpha = Array.from({ length: PUFFV }, (_, v) => {
+  const c = canvas(PS, PS), x = c.getContext('2d'), im = x.createImageData(PS, PS), n = noiseTile(PS, 4, 11 + v, 4);
+  for (let i = 0; i < PS * PS; i++) { const d = hypot(i % PS - PS / 2 + .5, floor(i / PS) - PS / 2 + .5) / (PS / 2); const f = smooth(1 - d) * smooth((n[i] - .28) * 2.6 - d * .25); im.data[i * 4 + 3] = 255 * f; }
+  x.putImageData(im, 0, 0); return c;
+});
+const tint = col => puffAlpha.map(a => { const c = canvas(PS, PS), x = c.getContext('2d'); x.drawImage(a, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = css(col); x.fillRect(0, 0, PS, PS); return c; });
+const PUFF = [...COLF, ...COLB].map(tint);
+const glowSprite = (col) => { const c = canvas(256, 256), x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128); for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, css(col, (1 - i / 10) ** 2.4)); x.fillStyle = g; x.fillRect(0, 0, 256, 256); return c; };
+const GLOW = { fire: glowSprite([255, 150, 50]), white: glowSprite([255, 250, 235]), spark: glowSprite([170, 200, 255]), dark: glowSprite([0, 0, 0]) };
+const grain = (() => { const c = canvas(256, 256), x = c.getContext('2d'), im = x.createImageData(256, 256), n = noiseTile(256, 64, 5, 3); for (let i = 0; i < 65536; i++) { const v = (n[i] - .5) * 2; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v > 0 ? 255 : 0; im.data[i * 4 + 3] = min(255, abs(v) * 190); } x.putImageData(im, 0, 0); return c; })();
+
+/* ---------- fixed shapes ---------- */
+const circle = (x, y, r) => { const p = new Path2D(); p.arc(x, y, r, 0, TAU); return p; };
+const bore = (() => { const p = new Path2D(); for (let i = 0; i < 720; i++) { const h = housing(i / 2); p.lineTo(h[0], h[1]); } p.closePath(); return p; })();
+const boreOff = off => { const p = new Path2D(); for (let i = 0; i < 360; i++) { const h = housing(i, off); p.lineTo(h[0], h[1]); } p.closePath(); return p; };
+const block = (() => { const p = new Path2D(); for (let i = 0; i < 360; i++) { const c = cos(i * RAD), s = sin(i * RAD), n = 2 / 2.7; p.lineTo(151 * Math.sign(c) * abs(c) ** n, 119 * Math.sign(s) * abs(s) ** n); } p.closePath(); return p; })();
+
+/* involute gears, 34 : 51 teeth on 30 : 45 mm pitch radii */
+function gearPath(n, rp, add, ded, slack, turn) {
+  const pa = 20 * RAD, rb = rp * cos(pa), ivf = a => Math.tan(a) - a, half = PI / (2 * n) - slack / rp + ivf(pa), pts = [];
+  for (let i = 0; i < n; i++) {
+    const c = turn + i * TAU / n, side = []; for (let k = 0; k <= 7; k++) { const r = lerp(rp - ded, rp + add, k / 7), a = half - ivf(Math.acos(min(1, rb / r))); side.push([r, max(a, 0)]); }
+    side.forEach(([r, a]) => pts.push([r * cos(c - a), r * sin(c - a)])); side.reverse().forEach(([r, a]) => pts.push([r * cos(c + a), r * sin(c + a)]));
+  }
+  return pts;
+}
+const MOD = 60 / 34;
+const sunPts = gearPath(34, 30, .92 * MOD, 1.12 * MOD, .06, 0), ringPts = gearPath(51, 45, 1.12 * MOD, .92 * MOD, -.06, PI / 51);
+const poly = pts => { const p = new Path2D(); pts.forEach(q => p.lineTo(q[0], q[1])); p.closePath(); return p; };
+const sunPath = poly(sunPts), ringPath = poly(ringPts), sunRing = new Path2D(sunPath); sunRing.addPath(circle(0, 0, 23));
+
+/* rotor, in its own frame, first tip along +x */
+const flank = (tab, off, u0 = 0, u1 = 1, k = 0) => { const a = []; for (let j = Math.ceil(u0 * M); j <= u1 * M; j++) { const q = (120 * (k + j / M)) * RAD, r = tab[j] - off; a.push([r * cos(q), r * sin(q)]); } return a; };
+const rotorPts = [0, 1, 2].flatMap(k => flank(RR, 0, 0, 1, k)), rotorOuter = poly(rotorPts);
+const CORNER = R - 11;
+const sideSeal = [0, 1, 2].map(k => { // arc parallel to the flank, ending in the corner seals
+  const p = new Path2D(); let on = false;
+  for (let j = 1; j < M; j++) { const q = (120 * (k + j / M)) * RAD, a0 = 120 * RAD / M, dr = (RFULL[j + 1] - RFULL[j - 1]) / (2 * a0), r = RFULL[j], l = hypot(r, dr), nx = (r * cos(q) + dr * sin(q)) / l, ny = (r * sin(q) - dr * cos(q)) / l, x = r * cos(q) - nx * 8.2, y = r * sin(q) - ny * 8.2;
+    const a = 120 * k * RAD, b = a + 120 * RAD; if (hypot(x - CORNER * cos(a), y - CORNER * sin(a)) < 5 || hypot(x - CORNER * cos(b), y - CORNER * sin(b)) < 5 || j < 5 || j > M - 5) continue; on ? p.lineTo(x, y) : p.moveTo(x, y); on = true; } return p; });
+const inlay = (() => { const a = flank(RR, 1.5, .06, .94, 0), b = []; for (let j = floor(.94 * M); j >= .06 * M; j--) { const q = 120 * j / M * RAD, r = min(RFULL[j] - 6.3, RR[j] - 1.9); b.push([r * cos(q), r * sin(q)]); } return poly(a.concat(b)); })();
+const sealBody = (() => { const p = new Path2D(); p.moveTo(R - 11, -2); p.lineTo(R, -2); p.arc(R, 0, 2, -PI / 2, PI / 2); p.lineTo(R - 11, 2); p.closePath(); return p; })();
+const sealSlot = (() => { const p = new Path2D(); p.rect(R - 17, -2.55, 16.6, 5.1); return p; })();
+const spring = (() => { const p = new Path2D(); p.moveTo(R - 16.2, -1.8); for (let i = 1; i <= 24; i++) p.lineTo(R - 16.2 + 5 * i / 24, 1.8 * cos(PI + i / 24 * PI * 5)); return p; })();
+const apexPocket = (() => { const p = new Path2D(); p.moveTo(67, -9); p.quadraticCurveTo(70, 0, 67, 9); p.quadraticCurveTo(69, 13, 74, 9.5); p.lineTo(82, 4); p.quadraticCurveTo(84.5, 0, 82, -4); p.lineTo(74, -9.5); p.quadraticCurveTo(69, -13, 67, -9); return p; })();
+
+/* ---------- pre-rendered static layers ---------- */
+let W = 0, H = 0, S = 1, OX = 0, OY = 0, back, front, dpr = 1;
+const mm = c => c.setTransform(S, 0, 0, S, OX, OY);
+function innerShadow(layer, color, blur, dx, dy) {
+  const inv = canvas(W + 200, H + 200), x = inv.getContext('2d'); x.fillRect(0, 0, W + 200, H + 200); x.globalCompositeOperation = 'destination-out'; x.drawImage(layer, 100, 100);
+  const c = layer.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.shadowColor = color; c.shadowBlur = blur * S; c.shadowOffsetX = dx * S + W * 2; c.shadowOffsetY = dy * S; c.drawImage(inv, -100 - W * 2, -100); c.restore(); inv.width = 1;
+}
+function dropShadow(c, src, color, blur, dx, dy) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.shadowColor = color; c.shadowBlur = blur * S; c.shadowOffsetX = dx * S + W * 2; c.shadowOffsetY = dy * S; c.drawImage(src, -W * 2, 0); c.restore(); }
+const lin = (c, x0, y0, x1, y1, ...st) => { const g = c.createLinearGradient(x0, y0, x1, y1); st.forEach((s, i) => g.addColorStop(i / (st.length - 1), s)); return g; };
+function grainOn(c, alpha, scale = 1) { c.save(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = alpha; c.setTransform(scale, 0, 0, scale, 0, 0); c.fillStyle = c.createPattern(grain, 'repeat'); c.fillRect(0, 0, W / scale, H / scale); c.restore(); }
+
+function buildLayers() {
+  /* outer pipes: cut walls of separate manifolds */
+  const pipes = canvas(W, H); let c = pipes.getContext('2d'); mm(c);
+  c.fillStyle = lin(c, 140, 0, 330, 0, '#8b6a55', '#7a6872', '#66717f', '#7d7f80'); c.fill(pipeE.shape(pipeE.joint, 1100, 4.6)); c.fill(pipeE.shape(pipeE.joint, pipeE.joint + 6, 13));
+  c.fillStyle = lin(c, 0, 100, 0, 140, '#8f9695', '#6f7677'); c.fill(pipeI.shape(pipeI.joint, 1100, 4.6)); c.fill(pipeI.shape(pipeI.joint, pipeI.joint + 6, 13));
+  c.globalCompositeOperation = 'destination-out'; c.fill(pipeE.inner); c.fill(pipeI.inner); c.globalCompositeOperation = 'source-over';
+  grainOn(c, .22, S / 3); innerShadow(pipes, 'rgba(255,255,255,.65)', .8, .45, .45); innerShadow(pipes, 'rgba(0,0,0,.55)', .9, -.5, -.6);
+
+  /* rotor housing: the big light-alloy slab, front cover removed */
+  const hs = canvas(W, H); c = hs.getContext('2d'); mm(c);
+  c.fillStyle = lin(c, -120, -120, 130, 130, '#dfe0dc', '#c9cbc8', '#b3b6b5', '#a2a6a7');
+  c.fill(block); for (const p of [pipeE, pipeI]) { c.fill(p.shape(0, p.joint, 9)); c.fill(p.shape(p.joint - 7, p.joint, 13)); }
+  c.beginPath(); c.moveTo(-60, -100); c.quadraticCurveTo(-46, -112, -40, -119); c.quadraticCurveTo(-38, -121.6, -34, -121.6); c.lineTo(34, -121.6); c.quadraticCurveTo(38, -121.6, 40, -119); c.quadraticCurveTo(46, -112, 60, -100); c.fill();
+  /* fly-cut marks from facing the slab */
+  c.save(); c.globalCompositeOperation = 'source-atop'; c.lineWidth = .35;
+  for (let i = 0; i < 150; i++) { c.strokeStyle = i % 2 ? 'rgba(255,255,255,.10)' : 'rgba(40,46,50,.055)'; c.beginPath(); c.arc(-420 + i * 5, 40, 190, -1.2, 1.2); c.stroke(); }
+  c.restore(); grainOn(c, .13, S / 3.2);
+  /* sprayed-metal bore lining */
+  c.save(); c.globalCompositeOperation = 'source-atop'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(50,56,60,.45)'; c.lineWidth = 6.4; c.stroke(bore); c.strokeStyle = lin(c, -100, -100, 100, 100, '#f7f8f6', '#cfd4d6', '#f3f4f2', '#b9bfc2'); c.lineWidth = 5.2; c.stroke(bore);
+  c.strokeStyle = 'rgba(30,34,38,.55)'; c.lineWidth = .7; c.stroke(boreOff(5.2)); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = .35; c.stroke(boreOff(5.7)); c.restore();
+  /* openings */
+  c.globalCompositeOperation = 'destination-out'; c.fill(bore); c.fill(pipeE.inner); c.fill(pipeI.inner);
+  for (const [a, w] of [[PLUG_T, 2.7], [PLUG_L, 4.2]]) { const h = housing(a); c.save(); c.translate(h[0], h[1]); c.rotate(atan2(h[3], h[2])); c.fillRect(-1.5, -w, 9, 2 * w); c.fillRect(6, -6.8, 25, 13.6); c.restore(); }
+  /* coolant passages and tension bolts share the wall */
+  const water = new Path2D(), bolts = [];
+  for (const [a0, a1] of [[298, 383], [157, 240], [58, 122]]) {
+    const cum = [0]; const st = .5; for (let a = a0; a < a1; a += st) { const p = housing(a, 13), q = housing(a + st, 13); cum.push(cum[cum.length - 1] + hypot(p[0] - q[0], p[1] - q[1])); }
+    const L = cum[cum.length - 1], n = Math.round((L + 15) / 41), len = (L - 15 * (n - 1)) / n, find = d => { let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; return a0 + (i - 1 + (d - cum[i - 1]) / (cum[i] - cum[i - 1])) * st; };
+    for (let i = 0; i < n; i++) { const s = i * (len + 15), p = []; for (let k = 0; k <= 14; k++) p.push(housing(find(s + 3 + (len - 6) * k / 14), 13)); const q = new Path2D(); p.forEach(v => q.lineTo(v[0], v[1])); water[i] = 0; bolts.w = bolts.w || []; bolts.w.push(q); if (i < n - 1) bolts.push(housing(find(s + len + 7.5), 13.5)); }
+  }
+  bolts.push(housing(269, 14.5));
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 9.5; bolts.w.forEach(q => c.stroke(q)); bolts.forEach(b => c.fill(circle(b[0], b[1], 4.9)));
+  c.globalCompositeOperation = 'source-over';
+  innerShadow(hs, 'rgba(255,255,255,.95)', .9, .5, .55); innerShadow(hs, 'rgba(20,24,28,.62)', 1.1, -.55, -.65);
+
+  /* rear layer: backdrop, shadow, rear cover seen through the bore */
+  back = canvas(W, H); c = back.getContext('2d');
+  let g = c.createRadialGradient(W * .42, H * .34, 0, W * .5, H * .5, hypot(W, H) * .6); g.addColorStop(0, '#edebe5'); g.addColorStop(.55, '#d6d3cb'); g.addColorStop(1, '#aeaaa1'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const sil = canvas(W, H), sc = sil.getContext('2d'); sc.drawImage(pipes, 0, 0); sc.drawImage(hs, 0, 0); mm(sc); sc.fill(bore); sc.fill(pipeE.inner); sc.fill(pipeI.inner);
+  dropShadow(c, sil, 'rgba(40,34,26,.42)', 22, 7, 11); dropShadow(c, sil, 'rgba(30,26,20,.45)', 4, 1.5, 2.5); mm(c);
+  c.fillStyle = '#2c3135'; c.fill(block);
+  g = c.createRadialGradient(-30, -30, 10, 0, 0, 135); g.addColorStop(0, '#30363b'); g.addColorStop(.6, '#1b1f23'); g.addColorStop(1, '#121518'); c.fillStyle = g; c.fill(bore);
+  c.save(); c.clip(bore); c.lineWidth = .3; for (let i = 0; i < 60; i++) { c.strokeStyle = `rgba(255,255,255,${i % 3 ? .018 : .04})`; c.beginPath(); c.arc(0, 0, 60 + i * 1.1, 0, TAU); c.stroke(); } c.restore();
+  c.fillStyle = '#15181b'; c.fill(pipeE.inner); c.fill(pipeI.inner);
+  for (const q of [PLUG_T, PLUG_L]) { const h = housing(q); c.save(); c.translate(h[0], h[1]); c.rotate(atan2(h[3], h[2])); c.fillRect(-1, -7, 32, 14); c.restore(); }
+
+  /* front layer: everything the gas and rotor sit behind */
+  front = canvas(W, H); c = front.getContext('2d');
+  c.save(); c.beginPath(); { const p = new Path2D(bore); mm(c); c.clip(p); } dropShadow(c, hs, 'rgba(0,0,0,.75)', 5, 1.8, 2.6); c.restore();
+  c.save(); mm(c); { const p = new Path2D(pipeE.inner); p.addPath(pipeI.inner); c.clip(p); } dropShadow(c, hs, 'rgba(0,0,0,.6)', 3.5, .8, 1.8); dropShadow(c, pipes, 'rgba(0,0,0,.6)', 3.5, .8, 1.8); c.restore();
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(pipes, 0, 0); c.drawImage(hs, 0, 0); mm(c);
+  /* flange bolts across each joint */
+  for (const p of [pipeE, pipeI]) for (const sg of [-1, 1]) {
+    const x = p.dir * 137.5, y = 121 + sg * 21.4;
+    for (const [dx, w, h] of [[-9.2, 4.5, 6.4], [8.2, 4.5, 6.4], [-12.4, 2.6, 3.4]]) { c.fillStyle = lin(c, 0, y - h / 2, 0, y + h / 2, '#6d7377', '#f2f3f1', '#a9afb1', '#4e5458'); c.beginPath(); c.roundRect(x + p.dir * dx - w / 2, y - h / 2, w, h, .5); c.fill(); }
+  }
+  /* bolts: stud ends in their holes */
+  for (const b of bolts) { c.fillStyle = 'rgba(12,14,16,.9)'; c.fill(circle(b[0], b[1], 4.9)); g = c.createConicGradient(-.6, b[0], b[1]); ['#f5f5f2', '#8c9296', '#d9dcdc', '#6d7377', '#c4c8c9', '#8c9296', '#f5f5f2'].forEach((q, i) => g.addColorStop(i / 6, q)); c.fillStyle = g; c.fill(circle(b[0], b[1], 4)); c.strokeStyle = 'rgba(20,24,28,.5)'; c.lineWidth = .35; c.stroke(circle(b[0], b[1], 2.9)); }
+  drawPlug(c, PLUG_T, 2.7); drawPlug(c, PLUG_L, 4.2);
+  pipes.width = hs.width = sil.width = 1;
+}
+function drawPlug(c, a) {
+  const h = housing(a); c.save(); c.translate(h[0], h[1]); c.rotate(atan2(h[3], h[2]) + PI / 2); c.scale(1, -1); // +y points out of the engine
+  const box = (x, y, w, hh, r = .6) => { c.beginPath(); c.roundRect(-w / 2 + x, y, w, hh, r); };
+  const metal = lin(c, -10, 0, 10, 0, '#6d7377', '#eef0ef', '#b7bcbe', '#7d8387', '#4e5458');
+  c.fillStyle = '#0d0f11'; c.fillRect(-6.8, 6, 13.6, 24);
+  c.fillStyle = metal; box(0, 7.4, 12.6, 22, .5); c.fill();
+  c.strokeStyle = 'rgba(20,22,25,.55)'; c.lineWidth = .5; for (let y = 8.6; y < 26; y += 1.5) { c.beginPath(); c.moveTo(-6.3, y); c.lineTo(6.3, y + .7); c.stroke(); }
+  c.fillStyle = '#15181b'; c.fillRect(-3.9, 6.8, 7.8, 5); c.fillStyle = '#f3efe6'; box(0, 6.6, 4.2, 6, .8); c.fill(); // insulator nose
+  c.fillStyle = '#d8d2c4'; c.fillRect(-.8, 4.9, 1.6, 2.4); // centre electrode
+  c.fillStyle = '#9ba1a4'; c.fillRect(4, 3, 1.5, 5); c.fillRect(1.2, 2.7, 4.3, 1.3); // ground strap
+  c.fillStyle = metal; box(0, 28.6, 17, 2.4, .5); c.fill(); box(0, 31, 20, 8, 1); c.fill(); c.strokeStyle = 'rgba(20,22,25,.45)'; c.lineWidth = .4; for (const x of [-4.8, 4.8]) { c.beginPath(); c.moveTo(x, 31); c.lineTo(x, 39); c.stroke(); }
+  c.fillStyle = lin(c, -6, 0, 6, 0, '#b9b4a9', '#fffdf8', '#eeeae0', '#a49f94'); box(0, 39, 11, 13, 1); c.fill(); for (let i = 0; i < 4; i++) { box(0, 41 + i * 2.7, 12.2, 1.5, .75); c.fill(); }
+  c.fillStyle = metal; box(0, 52, 5, 4.6, 1); c.fill(); c.restore();
+}
+
+/* ---------- moving parts ---------- */
+const place = (p, x, y, a) => { const q = new Path2D(); q.addPath(p, new DOMMatrix([cos(a), sin(a), -sin(a), cos(a), x, y])); return q; };
+function edge(p, w, light, dark, rule = 'nonzero') { // bevel lit from the upper left, whatever the part's angle
+  ctx.save(); ctx.clip(p, rule); ctx.lineJoin = 'round'; ctx.lineWidth = w; const o = w * .36;
+  ctx.translate(-o, -o); ctx.strokeStyle = `rgba(8,10,12,${dark})`; ctx.stroke(p); ctx.translate(2 * o, 2 * o); ctx.strokeStyle = `rgba(255,255,255,${light})`; ctx.stroke(p); ctx.restore();
+}
+function turned(x, y, r, cols, turn = -.75) { const g = ctx.createConicGradient(turn, x, y); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); ctx.fillStyle = g; ctx.fill(circle(x, y, r)); }
+const SHAFT = ['#9b7a3c', '#e9cf90', '#fff6d8', '#d9b468', '#8b6a30', '#c9a256', '#f7e6b4', '#c09a50', '#80612b', '#b38d47', '#9b7a3c'];
+const sprite = (s, x, y, r, a) => { if (a <= .003) return; ctx.globalAlpha = min(1, a); ctx.drawImage(s, x - r, y - r, 2 * r, 2 * r); };
+
+function drawRotor(psi, fire) {
+  const th = (90 + psi) * RAD, ph = (30 + psi / 3) * RAD, x = E * cos(th), y = E * sin(th);
+  /* bearing recess, bronze shell, then the eccentric lobe turning inside it */
+  ctx.fillStyle = '#23282c'; ctx.fill(circle(x, y, 50));
+  turned(x, y, 41, ['#7a4c2c', '#d99a68', '#a96b40', '#6b4226', '#b9774a', '#e2a878', '#7a4c2c']);
+  ctx.fillStyle = '#14100c'; ctx.fill(circle(x, y, 37.5)); turned(x, y, 37, SHAFT);
+  ctx.strokeStyle = 'rgba(60,40,10,.16)'; ctx.lineWidth = .3; for (let r = 18; r < 37; r += 1.6) ctx.stroke(circle(x, y, r)); edge(circle(x, y, 37), 1.4, .7, .45);
+  /* index line and oil hole on the throw: shows which way the crank points */
+  ctx.save(); ctx.rotate(th); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(48,30,8,.85)'; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(51, 0); ctx.stroke(); ctx.restore();
+  { const hx = 41 * cos(th), hy = 41 * sin(th); ctx.fillStyle = '#2a1c08'; ctx.fill(circle(hx, hy, 3)); ctx.fillStyle = '#0c0804'; ctx.fill(circle(hx - .3, hy - .3, 2.2)); }
+
+  /* rotor body with its internal gear */
+  const body = place(rotorOuter, x, y, ph), hole = place(ringPath, x, y, ph), whole = new Path2D(body); whole.addPath(hole);
+  ctx.save(); ctx.clip(hole); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.translate(1.2, 1.6); ctx.stroke(hole); ctx.lineWidth = 2; ctx.stroke(hole); ctx.restore();
+  ctx.fillStyle = lin(ctx, x - 80, y - 80, x + 80, y + 80, '#a9b0b5', '#8b9298', '#717980', '#5c646b'); ctx.fill(whole, 'evenodd');
+  ctx.save(); ctx.clip(whole, 'evenodd'); ctx.translate(x, y); ctx.rotate(ph); ctx.globalAlpha = .13; ctx.scale(.32, .32); ctx.fillStyle = grainPat; ctx.fillRect(-360, -360, 720, 720); ctx.restore();
+  edge(body, 1.9, .75, .5);
+  /* followed pocket: green enamel inlay on its rotor flank (a colour the gas never takes) */
+  const ink = place(inlay, x, y, ph); ctx.fillStyle = '#12b76f'; ctx.fill(ink); edge(ink, .8, .45, .4);
+  /* apex relief pockets, oil-control rings, gear ring */
+  for (let k = 0; k < 3; k++) { const p = place(apexPocket, x, y, ph + k * TAU / 3); ctx.fillStyle = 'rgba(28,33,37,.5)'; ctx.fill(p); edge(p, 1.3, 0, .55); ctx.save(); ctx.translate(.35, .45); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = .4; ctx.stroke(p); ctx.restore(); }
+  for (const r of [61.6, 57.6]) { ctx.lineWidth = 1.7; ctx.strokeStyle = 'rgba(16,19,22,.8)'; ctx.stroke(circle(x, y, r)); ctx.lineWidth = .8; ctx.strokeStyle = lin(ctx, x - 50, y - 50, x + 50, y + 50, '#f1f3f3', '#8f979c', '#d5d9da'); ctx.stroke(circle(x, y, r)); }
+  const ring = new Path2D(circle(x, y, 53.4)); ring.addPath(hole); const rg = ctx.createConicGradient(-.9, x, y); ['#d9dee0', '#90989d', '#b9c0c3', '#7c8489', '#aeb5b9', '#8a9297', '#d9dee0'].forEach((q, i) => rg.addColorStop(i / 6, q)); ctx.fillStyle = rg; ctx.fill(ring, 'evenodd'); edge(ring, .9, .8, .55, 'evenodd');
+  ctx.strokeStyle = 'rgba(16,19,22,.55)'; ctx.lineWidth = .5; ctx.stroke(circle(x, y, 53.4));
+
+  /* side, corner and apex seals */
+  for (let k = 0; k < 3; k++) { const p = place(sideSeal[k], x, y, ph); ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(14,17,20,.9)'; ctx.lineWidth = 2.1; ctx.stroke(p); ctx.strokeStyle = '#e6d3a4'; ctx.lineWidth = 1; ctx.stroke(p); }
+  for (let k = 0; k < 3; k++) {
+    const a = ph + k * TAU / 3, cx = x + CORNER * cos(a), cy = y + CORNER * sin(a);
+    ctx.fillStyle = '#0e1114'; ctx.fill(circle(cx, cy, 5.5)); turned(cx, cy, 4.9, ['#e8d6a8', '#a78f58', '#f3e6c0', '#8d7642', '#e8d6a8']);
+    ctx.fillStyle = '#0a0c0e'; ctx.fill(place(sealSlot, x, y, a)); ctx.strokeStyle = '#d7dbdc'; ctx.lineWidth = .7; ctx.lineJoin = 'round'; ctx.stroke(place(spring, x, y, a));
+    const sb = place(sealBody, x, y, a); ctx.fillStyle = '#ffd35a'; ctx.fill(sb); edge(sb, 1, .9, .55);
+  }
+  /* fixed gear: same metal as the housing, because it is bolted to it */
+  ctx.save(); ctx.translate(1.1, 1.7); ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.fill(sunRing, 'evenodd'); ctx.translate(.8, 1); ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fill(sunRing, 'evenodd'); ctx.restore();
+  ctx.fillStyle = lin(ctx, -28, -28, 28, 28, '#f0f1ee', '#c9ccca', '#a4a9aa'); ctx.fill(sunRing, 'evenodd'); edge(sunRing, .9, .95, .5, 'evenodd');
+  /* shaft nose with its keyway */
+  ctx.fillStyle = 'rgba(30,18,4,.4)'; ctx.fill(circle(1.1, 1.6, 16.4)); turned(0, 0, 15.5, SHAFT, -.6); edge(circle(0, 0, 15.5), 1.5, .85, .5);
+  ctx.save(); ctx.rotate(th); ctx.fillStyle = '#2a1c08'; ctx.beginPath(); ctx.roundRect(8.6, -2.3, 7, 4.6, .6); ctx.fill(); ctx.restore(); ctx.strokeStyle = 'rgba(60,40,10,.35)'; ctx.lineWidth = .5; ctx.stroke(circle(0, 0, 7.4)); ctx.fillStyle = '#3a280e'; ctx.fill(circle(0, 0, 2.4)); ctx.fillStyle = 'rgba(255,246,216,.7)'; ctx.fill(circle(.6, .7, 1));
+}
+
+const pkA = [0, 1, 2].map(() => new Pocket()), pkB = [0, 1, 2].map(() => new Pocket());
+const pA = [0, 0, 0], pB = [0, 0, 0], buckets = Array.from({ length: (NF + NB) * 4 }, () => []);
+function tone(g, i, psi, stage, d, fresh) { // colour index of one parcel of gas
+  if (psi < g.burn[i]) return Math.round((stage === 0 ? 0 : fresh) * (NF - 1));
+  let t = look(TEMP, min(psi, g.pout[i])) / TMAX + .34 * exp(-(psi - g.burn[i]) / 22); if (psi > EO) t *= 1 - .42 * smooth((min(psi, g.pout[i]) - EO) / 330); if (stage === 2) t = lerp(.1, t * .95, exp(-d / 150));
+  return NF + Math.round(clamp(t) * (NB - 1));
+}
+const TRAIL = 3.4; // shaft degrees of streak behind each tracer
+function drawGas(p0) {
+  const chan = { I: openChannels(p0, INT), E: openChannels(p0, EXH) };
+  const thin = [1, 1, 1], pipePuffs = [], pocketPuffs = [[], [], []]; for (const b of buckets) b.length = 0;
+  for (let k = 0; k < 3; k++) {
+    const base = mod(p0 + 360 * k + 120, CYCLE) - 120, g = gas[k]; pkA[k].set(base); pkB[k].set(base - TRAIL);
+    for (let n = -1; n <= 1; n++) {
+      const psi = base + n * CYCLE, gi = trainI(psi), ge = trainE(psi), gi0 = trainI(psi - TRAIL), ge0 = trainE(psi - TRAIL);
+      const fresh = clamp((Vic / volume(psi) - 1) / 7.5) ** .55 * (psi > IC ? 1 : 0);
+      const Vn = volume(psi), tight = Vn < 4200; if (tight) thin[k] = Vn / 4200;
+      for (let i = 0; i < N; i++) {
+        const st = locate(g, i, psi, pkA[k], pA, gi, ge); if (st < 0) continue;
+        const idx = tone(g, i, psi, st, pA[2], fresh);
+        if (i % 3 === 0) (st === 1 ? pocketPuffs[k] : pipePuffs).push([pA[0], pA[1], idx, i, psi, g.rnd[i], st]);
+        if (locate(g, i, psi - TRAIL, pkB[k], pB, gi0, ge0) >= 0) buckets[idx * 4 + (k === 0 ? 1 : 0) + (st === 1 && tight ? 2 : 0)].push(pB[0], pB[1], pA[0], pA[1]);
+      }
+    }
+  }
+  const puff = (q, r, al) => { const [x, y, idx, i, psi, rn] = q, hot = idx >= NF + NB * .5; ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; const a = rn * TAU + (rn - .5) * psi * .035, c = cos(a), s = sin(a); ctx.save(); ctx.transform(c, s, -s, c, x, y); const im = PUFF[idx][i % PUFFV]; ctx.drawImage(im, -r, -r, 2 * r, 2 * r); if (hot) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * .22; ctx.drawImage(im, -r, -r, 2 * r, 2 * r); } ctx.restore(); };
+  for (const [pp, list] of [[pipeI, pipePuffs.filter(q => q[6] === 0)], [pipeE, pipePuffs.filter(q => q[6] === 2)]]) {
+    ctx.save(); ctx.clip(pp.inner); ctx.fillStyle = pp === pipeI ? css(COLF[0], .2) : css(COLB[3], .16); ctx.fill(pp.inner); for (const q of list) puff(q, 13 + 5 * q[5], .42); ctx.restore();
+  }
+  for (let k = 0; k < 3; k++) {
+    const psi = pkA[k].psi, path = pkA[k].path(), clip = new Path2D(path); if (chan.I[k]) clip.addPath(pipeI.inner); if (chan.E[k]) clip.addPath(pipeE.inner);
+    ctx.save(); ctx.clip(clip); const xb = psi > 500 ? burnFrac(psi) : psi < EC - CYCLE ? 1 - look(mIn, psi) * 3 : 0, V = volume(psi), dens = clamp(Vref / V, 1, 5);
+    const T = psi < 0 ? .2 : look(TEMP, psi) / TMAX * (1 - .42 * smooth((psi - EO) / 330)), cf = mix(FRESH, clamp((Vic / V - 1) / 7.5) ** .55), cb = mix(BURNT, T), col = cf.map((v, i) => lerp(v, cb[i], clamp(xb)));
+    const left = psi > EO ? 1 - .65 * look(mOut, psi) : 1; ctx.fillStyle = css(col.map(Math.round), .2 * sqrt(dens) * left + .06); ctx.fill(path);
+    const rad = lerp(9, 20, clamp((V - 800) / 6000)); for (const q of pocketPuffs[k]) puff(q, rad * (.8 + .5 * q[5]), .42);
+    ctx.restore();
+  }
+  /* tracers: short streaks along each parcel's true path, brighter in the followed pocket */
+  ctx.save(); const all = new Path2D(bore); all.addPath(pipeI.inner); all.addPath(pipeE.inner); ctx.clip(all); ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'round';
+  const others = min(thin[1], thin[2]);
+  buckets.forEach((b, i) => {
+    if (!b.length) return; const idx = i >> 2, w = i & 1, sq = i & 2 ? (w ? thin[0] : others) : 1, c = idx < NF ? COLF[idx] : COLB[idx - NF], to = idx < NF ? [238, 250, 255] : [255, 232, 196];
+    ctx.strokeStyle = css(c.map((v, j) => Math.round(lerp(v, to[j], w ? .62 : .32))), (w ? .92 : .55) * lerp(.42, 1, sq)); ctx.lineWidth = (w ? .66 : .55) * lerp(.4, 1, sq);
+    ctx.beginPath(); for (let j = 0; j < b.length; j += 4) { ctx.moveTo(b[j], b[j + 1]); ctx.lineTo(b[j + 2], b[j + 3] + .01); } ctx.stroke();
+  });
+  ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function openChannels(p0, port) { return [0, 1, 2].map(k => { const b = mod(p0 + 360 * k + 120, CYCLE) - 120; return !!(openSpan(port, b) || openSpan(port, b + CYCLE)); }); }
+
+function drawFire(p0) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 3; k++) {
+    const psi = mod(p0 + 360 * k, CYCLE);
+    /* sparks */
+    for (const [a, t0] of [[PLUG_L, SPARK_L], [PLUG_T, SPARK_T]]) {
+      const d = psi - t0; if (d < 0 || d > 15) continue; const h = housing(a, 4.3), f = (1 - d / 15) ** .7, r = rng(floor(d / 1.5) * 31 + a), tx = -h[3], ty = h[2];
+      sprite(GLOW.spark, h[0], h[1], 34, .9 * f); sprite(GLOW.white, h[0], h[1], 9, f);
+      ctx.globalAlpha = f; ctx.strokeStyle = '#fff'; ctx.lineWidth = .8; ctx.beginPath(); for (let j = 0; j <= 5; j++) { const u = lerp(-.4, .5, j / 5), o = (j % 5 ? (r() - .5) * 2.2 : 0); ctx.lineTo(h[0] + h[2] * u * 2.2 + tx * o, h[1] + h[3] * u * 2.2 + ty * o); } ctx.stroke();
+    }
+    /* firelight on the metal around the burning pocket */
+    if (psi > SPARK_L && psi < EO + 60) { const x = burnFrac(psi), T = clamp(look(TEMP, psi) / TMAX - .42) * 1.7 * smooth(x * 3), q = pkA[k].at(lerp(.62, .5, x), .5, [0, 0]); sprite(GLOW.fire, q[0], q[1], 50 + 22 * x, .34 * T); }
+    /* first escape: a hot flash in the slit between seal and port edge */
+    const e = psi - EO; if (e > 0 && e < 60) { const o = openSpan(EXH, psi), h = housing((o[0] + o[1]) / 2, 2), f = smooth(e / 4) * exp(-e / 20); sprite(GLOW.fire, h[0], h[1], 34, f); sprite(GLOW.white, h[0], h[1], 11, .8 * f); }
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function drawContacts(p0) { // where each seal's round nose actually touches the bore
+  for (let k = 0; k < 3; k++) { const a = 30 + p0 / 3 + 120 * k, h = housing(a, -.2), r = mod(a, 360), over = (r > EXH[0] && r < EXH[1]) || (r > INT[0] && r < INT[1]); if (!over) { ctx.globalCompositeOperation = 'lighter'; sprite(GLOW.white, h[0], h[1], 3.6, .8); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } }
+}
+
+let grainPat;
+function render(t) {
+  const p0 = PSI0 + mod(t, LOOP) * RATE;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(back, 0, 0); mm(ctx);
+  drawGas(p0); drawRotor(p0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(front, 0, 0); mm(ctx);
+  drawFire(p0); drawContacts(p0);
+}
+
+/* ---------- size, clock, keys ---------- */
+const query = new URLSearchParams(location.search);
+function resize() {
+  const w = innerWidth, h = innerHeight; dpr = min(devicePixelRatio || 1, 2); if (!query.has('full')) dpr = min(dpr, max(1, 2560 / w));
+  W = cv.width = Math.round(w * dpr); H = cv.height = Math.round(h * dpr); S = min(W / 548, H / 308); OX = W / 2; OY = H / 2 + 3 * S;
+  grainPat = ctx.createPattern(grain, 'repeat'); buildLayers(); render(time);
+}
+let raf = 0, time = clamp(parseFloat(query.get('t')) || 0, 0, LOOP), playing = !query.has('t'), last = 0, pending = 0;
+const STEP = 1 / 30; // one arrow press = 3 degrees of shaft
+function frame(now) { if (playing) { if (last) time = mod(time + min(now - last, 100) / 1000, LOOP); last = now; render(time); raf = requestAnimationFrame(frame); } }
+function play(on) { if (on === playing) return; playing = on; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(frame); }
+addEventListener('keydown', ev => {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.code === 'Space') { ev.preventDefault(); if (!ev.repeat) play(!playing); }
+  else if (/^Arrow/.test(ev.key)) { ev.preventDefault(); if (!playing) { const d = ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? 1 : -1; time = mod(Math.round(time / STEP) * STEP + d * STEP, LOOP); render(time); } }
+});
+addEventListener('resize', () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(resize); });
+resize(); if (playing) raf = requestAnimationFrame(frame);
+</script>
+</body>
+</html>

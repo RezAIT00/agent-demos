@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wankel engine — cutaway</title>
+<style>
+  html,body{margin:0;height:100%;background:#090c13;overflow:hidden}
+  canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animated cutaway of a single-rotor Wankel engine. Space pauses. While paused, left and right arrows step, up and down arrows jump between port and spark events."></canvas>
+<script>
+"use strict";
+/* =====================================================================
+   1. CONSTANTS
+   Geometry lives in "engine units". One loop = 12 s = one rotor turn
+   = three turns of the eccentric shaft = one full four-stroke cycle of
+   each of the three chambers.
+   ===================================================================== */
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+const W = 1600, H = 1000;            // logical drawing size
+const CX = 800, CY = 500, S = 48;    // engine centre (px) and px per unit
+const R = 7, E = 1;                  // rotor generating radius, eccentricity (K = R/e = 7)
+const RS = 0.28;                     // apex-seal crown radius
+const WALL = 1.25;                   // housing wall thickness
+const CLEAR = 0.06;                  // rotor-to-bore running clearance
+const PERIOD = 12;
+
+// Peripheral ports, as ranges of the trochoid parameter (degrees).
+const EX = {a1: 213, a2: 230};
+const IN = {a1: 310, a2: 330};
+const PLUG_LEAD = 98, PLUG_TRAIL = 82;
+
+/* Chamber phase u (deg) = direction of the chamber's middle.
+   u=90 ignition TDC, 180 BDC, 270 exhaust/intake TDC, 360 BDC.
+   Age v = u - 250 starts at intake opening:                          */
+const V0 = 250;
+const V_SPARK = 195;                 // u = 85  (leading plug)
+const V_SPARK2 = 200;                // u = 90  (trailing plug)
+const V_EO = 263;                    // u = 153 exhaust port opens
+
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const mod = (x, m) => ((x % m) + m) % m;
+
+/* =====================================================================
+   2. KINEMATICS
+   ===================================================================== */
+// engine (x,y) -> canvas px. Turned so the long axis is vertical, ports left.
+const sx = (x, y) => CX + S * y;
+const sy = (x, y) => CY + S * x;
+const pt = (x, y) => [sx(x, y), sy(x, y)];
+const polar = (th, r, ox = 0, oy = 0) => pt(ox + r * Math.cos(th), oy + r * Math.sin(th));
+
+// Epitrochoid traced by the seal-crown centres, and its outward normal.
+function troch(th) {
+  return [E * Math.cos(3 * th) + R * Math.cos(th), E * Math.sin(3 * th) + R * Math.sin(th)];
+}
+function normal(th) {
+  const dx = -3 * E * Math.sin(3 * th) - R * Math.sin(th);
+  const dy =  3 * E * Math.cos(3 * th) + R * Math.cos(th);
+  const l = Math.hypot(dx, dy);
+  return [dy / l, -dx / l];
+}
+// The bore is the trochoid offset outward by the seal radius, so a rounded
+// seal touches it at every angle. off > 0 moves further into the wall.
+function bore(th, off = 0) {
+  const p = troch(th), n = normal(th);
+  return [p[0] + n[0] * (RS + off), p[1] + n[1] * (RS + off)];
+}
+const boreS = (deg, off = 0) => { const p = bore(deg * DEG, off); return pt(p[0], p[1]); };
+const normS = deg => { const n = normal(deg * DEG); return [n[1], n[0]]; };
+
+const shaftAngle = t => (630 + 90 * t) * DEG;          // eccentric shaft
+const centre = a => [E * Math.cos(a), E * Math.sin(a)]; // rotor centre
+const phase = (a, k) => mod(a / 3 / DEG + 120 * k + 60, 360); // chamber u
+
+/* =====================================================================
+   3. ROTOR PROFILE
+   Inner envelope of the bore as seen from the rotor, found numerically,
+   less clearance; corners cut back for the seals; a bathtub recess per
+   flank sized for a 9:1 ratio.
+   ===================================================================== */
+const NB = 720;
+const envelope = (() => {
+  const bins = new Float64Array(NB).fill(1e9);
+  const M = 1440, hx = new Float64Array(M), hy = new Float64Array(M);
+  for (let i = 0; i < M; i++) { const p = bore(i / M * TAU); hx[i] = p[0]; hy[i] = p[1]; }
+  for (let j = 0; j < 1440; j++) {
+    const a = j / 1440 * 3 * TAU, c = centre(a), cr = Math.cos(-a / 3), sr = Math.sin(-a / 3);
+    for (let i = 0; i < M; i++) {
+      const dx = hx[i] - c[0], dy = hy[i] - c[1];
+      const qx = dx * cr - dy * sr, qy = dx * sr + dy * cr;
+      const b = (Math.round(Math.atan2(qy, qx) / TAU * NB) + NB) % NB;
+      const r = Math.hypot(qx, qy);
+      if (r < bins[b]) bins[b] = r;
+    }
+  }
+  return bins;
+})();
+
+let recessDepth = 0.5;
+const rho = new Float64Array(NB);
+function buildRotor() {
+  for (let i = 0; i < NB; i++) {
+    const deg = i / NB * 360;
+    let r = Math.min(envelope[i] - CLEAR, R - 0.33);
+    const d = Math.abs(mod(deg, 120) - 60) / 25;          // 0 at flank middle
+    if (d < 1) r -= recessDepth * smooth((1 - d) / 0.24);
+    rho[i] = r;
+  }
+}
+function rhoAt(ang) {
+  const f = mod(ang / TAU * NB, NB), i = f | 0, k = f - i;
+  return rho[i] * (1 - k) + rho[(i + 1) % NB] * k;
+}
+
+/* =====================================================================
+   4. CHAMBERS
+   A chamber is sliced from trailing tip to leading tip. Each slice runs
+   from the rotor flank (F) to the bore (W). Cumulative area lets gas be
+   placed by "share of the chamber's gas", so it is squeezed along the
+   chamber exactly as the volume moves (including the squish at the waist).
+   ===================================================================== */
+const NS = 96;
+function makeSlices() {
+  return {fx: new Float64Array(NS + 1), fy: new Float64Array(NS + 1),
+          wx: new Float64Array(NS + 1), wy: new Float64Array(NS + 1),
+          cum: new Float64Array(NS + 1), area: 1, th0: 0};
+}
+function fillSlices(sl, a, k) {
+  const c = centre(a), th0 = a / 3 + k * TAU / 3;
+  sl.th0 = th0;
+  for (let i = 0; i <= NS; i++) {
+    const w = bore(th0 + i / NS * TAU / 3);
+    const dx = w[0] - c[0], dy = w[1] - c[1], l = Math.hypot(dx, dy);
+    const r = Math.min(rhoAt(Math.atan2(dy, dx) - a / 3), l);
+    const fx = c[0] + dx / l * r, fy = c[1] + dy / l * r;
+    sl.wx[i] = sx(w[0], w[1]); sl.wy[i] = sy(w[0], w[1]);
+    sl.fx[i] = sx(fx, fy);     sl.fy[i] = sy(fx, fy);
+  }
+  sl.cum[0] = 0;
+  for (let i = 0; i < NS; i++) {
+    const x = [sl.fx[i], sl.wx[i], sl.wx[i + 1], sl.fx[i + 1]];
+    const y = [sl.fy[i], sl.wy[i], sl.wy[i + 1], sl.fy[i + 1]];
+    let s = 0;
+    for (let j = 0; j < 4; j++) s += x[j] * y[(j + 1) % 4] - x[(j + 1) % 4] * y[j];
+    sl.cum[i + 1] = sl.cum[i] + Math.abs(s) / 2;
+  }
+  sl.area = sl.cum[NS];
+  return sl;
+}
+// (m = share of gas from trailing tip, h = height flank->bore) -> px
+const OUT = [0, 0];
+function place(sl, m, h) {
+  const target = m * sl.area, cum = sl.cum;
+  let lo = 0, hi = NS;
+  while (hi - lo > 1) { const md = (lo + hi) >> 1; if (cum[md] <= target) lo = md; else hi = md; }
+  const f = clamp((target - cum[lo]) / (cum[hi] - cum[lo] || 1));
+  const fx = lerp(sl.fx[lo], sl.fx[hi], f), fy = lerp(sl.fy[lo], sl.fy[hi], f);
+  const wx = lerp(sl.wx[lo], sl.wx[hi], f), wy = lerp(sl.wy[lo], sl.wy[hi], f);
+  OUT[0] = lerp(fx, wx, h); OUT[1] = lerp(fy, wy, h);
+  return OUT;
+}
+function shareAt(sl, thDeg) {       // gas share at a given bore angle
+  let d = mod(thDeg * DEG - sl.th0 + Math.PI, TAU) - Math.PI;
+  const s = clamp(d / (TAU / 3), 0.01, 0.99) * NS, i = s | 0;
+  return lerp(sl.cum[i], sl.cum[i + 1], s - i) / sl.area;
+}
+
+// size the recess for a 9:1 compression ratio
+let AREA_MAX, AREA_MIN;
+(() => {
+  const tmp = makeSlices();
+  const areaAtU = u => fillSlices(tmp, (3 * u - 180) * DEG, 0).area;
+  let lo = 0, hi = 1.4;
+  for (let i = 0; i < 24; i++) {
+    recessDepth = (lo + hi) / 2; buildRotor();
+    if (areaAtU(180) / areaAtU(90) > 9) lo = recessDepth; else hi = recessDepth;
+  }
+  AREA_MAX = areaAtU(180); AREA_MIN = areaAtU(90);
+})();
+
+/* =====================================================================
+   5. GAS: a fixed, seeded population of particles; every position is a
+   pure function of time, so the loop is seamless and can be scrubbed.
+   ===================================================================== */
+function rng(seed) {
+  return () => { seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const DIN = 72;                                   // age spent in intake pipe
+const NP = 270;
+const gas = [0, 1, 2].map(k => {
+  const rnd = rng(1009 + k * 77);
+  const list = [];
+  for (let i = 0; i < NP; i++) {
+    const p = {cell: i & 1, rad: Math.sqrt((Math.floor(i / 2) + rnd()) / (NP / 2)),
+               b0: rnd() * TAU, size: rnd() < 0.3 ? 1 : 0, j: rnd() * TAU,
+               wIn: 0.08 + 0.84 * rnd(), wOut: 0.08 + 0.84 * rnd()};
+    // admitted roughly in step with the growing volume
+    p.vin = 8 + 124 * Math.acos(1 - 2 * rnd()) / Math.PI;
+    // where its swirl orbit sits decides how soon it can leave
+    p.order = (p.cell + 0.5 + 0.4 * p.rad * Math.cos(p.b0)) / 2 + rnd() * 0.35;
+    list.push(p);
+  }
+  // 45 % leaves in the blow-down, the rest is pushed out by the rotor
+  [...list].sort((a, b) => b.order - a.order).forEach((p, i) => {
+    const q = (i + rnd()) / NP;
+    p.blow = q < 0.45;
+    p.vout = p.blow ? V_EO + 3 + 34 * Math.pow(q / 0.45, 1.3)
+                    : 298 + 96 * (q - 0.45) / 0.55;
+    p.dout = p.blow ? 26 + 30 * q : 78;
+  });
+  for (const p of list) {
+    const exposed = (port, v) => {       // a bore angle that is open at age v
+      const t0 = v + V0 - 60;
+      const lo0 = mod(port.a1 - t0 + 180, 360) - 180 + t0, hi0 = lo0 + port.a2 - port.a1;
+      return [Math.max(lo0, t0), Math.min(hi0, t0 + 120), lo0];
+    };
+    let [lo, hi, a1] = exposed(IN, p.vin);
+    p.thIn = lo + p.wIn * Math.max(0, hi - lo);
+    p.wIn = clamp((p.thIn - a1) / (IN.a2 - IN.a1), 0.06, 0.94);
+    [lo, hi, a1] = exposed(EX, p.vout);
+    p.thOut = lo + p.wOut * Math.max(0, hi - lo);
+    p.wOut = clamp((p.thOut - a1) / (EX.a2 - EX.a1), 0.06, 0.94);
+  }
+  return list;
+});
+
+// stirring: how far the swirl has turned (rad) as a function of age
+const STIR0 = -100;
+const stir = (() => {
+  const t = new Float64Array(720);
+  for (let i = 1; i < t.length; i++) {
+    const v = mod(i + STIR0, 360);
+    let w = 0.055;
+    if (v > 120 && v <= 195) w = lerp(0.055, 0.028, (v - 120) / 75);
+    else if (v > 195) w = lerp(0.028, 0.10, smooth((v - 195) / 12)) - 0.058 * smooth((v - 215) / 90);
+    t[i] = t[i - 1] + w;
+  }
+  return v => { const f = clamp(v - STIR0, 0, 718), i = f | 0; return lerp(t[i], t[i + 1], f - i); };
+})();
+
+// position of particle p inside its chamber at age v -> px
+function inChamber(p, v, sl) {
+  const turn = (p.cell ? -1 : 1) * (stir(v) - stir(p.vin));
+  const b = p.b0 + turn * (1.15 - 0.3 * p.rad);
+  const c = Math.cos(b), s = Math.sin(b);
+  let m = (p.cell + 0.5) / 2 + 0.243 * p.rad * Math.sign(c) * Math.pow(Math.abs(c), 0.65)
+        + 0.018 * Math.sin(2.3 * b + p.j);
+  let h = 0.5 + 0.43 * p.rad * Math.sign(s) * Math.pow(Math.abs(s), 0.65)
+        + 0.03 * Math.sin(3.1 * b + p.j);
+  m = clamp(m, 0.004, 0.996); h = clamp(h, 0.05, 0.95);
+  const inn = smooth((v - p.vin) / 30);
+  if (inn < 1) { m = lerp(shareAt(sl, p.thIn), m, inn); h = lerp(0.99, h, inn); }
+  const lead = p.blow ? Math.max(12, p.vout - V_EO + 6) : 30;
+  const out = smooth((v - (p.vout - lead)) / lead);
+  if (out > 0) { m = lerp(m, shareAt(sl, p.thOut), out); h = lerp(h, 0.99, out * out); }
+  return place(sl, m, h);
+}
+
+/* ---- pipes ---------------------------------------------------------- */
+const bez = (p, s) => {
+  const u = 1 - s, a = u * u * u, b = 3 * u * u * s, c = 3 * u * s * s, d = s * s * s;
+  return [a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0],
+          a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1]];
+};
+function makeDuct(port, k1, k2, end1, end2) {
+  const edge = (deg, k, end) => {
+    const a = boreS(deg), n = normS(deg);
+    return [a, [a[0] + n[0] * k, a[1] + n[1] * k], [end[0] + 270, end[1]], end];
+  };
+  return {port, e1: edge(port.a1, k1, end1), e2: edge(port.a2, k2, end2)};
+}
+const exDuct = makeDuct(EX, 165, 105, [-30, 92], [-30, 236]);
+const inDuct = makeDuct(IN, 105, 165, [-30, 764], [-30, 908]);
+function ductPos(d, s, w) {
+  const a = bez(d.e1, s), b = bez(d.e2, s);
+  return [lerp(a[0], b[0], w), lerp(a[1], b[1], w)];
+}
+
+/* ---- colour ---------------------------------------------------------- */
+const BLUE = [66, 168, 255], VIOLET = [172, 128, 255];
+const HOT = [[195, [255, 238, 165]], [208, [255, 194, 62]], [226, [255, 134, 36]],
+             [252, [236, 82, 36]], [276, [214, 88, 52]], [308, [178, 116, 94]],
+             [346, [148, 128, 120]], [430, [122, 120, 124]]];
+const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+function keys(table, x) {
+  if (x <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) if (x <= table[i][0]) {
+    const [x0, c0] = table[i - 1], [x1, c1] = table[i];
+    return Array.isArray(c0) ? mix(c0, c1, (x - x0) / (x1 - x0)) : lerp(c0, c1, (x - x0) / (x1 - x0));
+  }
+  return table[table.length - 1][1];
+}
+const freshCol = v => mix(BLUE, VIOLET, smooth((v - 112) / 70));
+const burntCol = v => keys(HOT, v);
+const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+// colour of a whole chamber at age v (for fills, port light, dial)
+function chamberCol(v) {
+  if (v < 70) return mix(burntCol(v + 360), BLUE, smooth(v / 70));
+  if (v < V_SPARK + 8) return freshCol(v);
+  return burntCol(v);
+}
+
+/* =====================================================================
+   6. STATIC ARTWORK (cached bitmaps)
+   ===================================================================== */
+function pathBore(g, off, n = 360, reverse = false) {
+  for (let i = 0; i <= n; i++) {
+    const p = boreS((reverse ? n - i : i) / n * 360, off);
+    i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]);
+  }
+  g.closePath();
+}
+function arcBore(g, d0, d1, off, move = true) {
+  const n = Math.max(2, Math.ceil(Math.abs(d1 - d0)));
+  for (let i = 0; i <= n; i++) {
+    const p = boreS(lerp(d0, d1, i / n), off);
+    i || !move ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]);
+  }
+}
+function disc(g, x, y, r, fill, stroke, lw) {
+  g.beginPath(); g.arc(x, y, r, 0, TAU);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 1; g.stroke(); }
+}
+function lin(g, x0, y0, x1, y1, ...stops) {
+  const gr = g.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c));
+  return gr;
+}
+function bolt(g, x, y, r, a) {
+  disc(g, x, y, r + 5, "#2b323f", "#8f9aad", 1.5);
+  g.beginPath();
+  for (let i = 0; i < 6; i++) g.lineTo(x + r * Math.cos(a + i * TAU / 6), y + r * Math.sin(a + i * TAU / 6));
+  g.closePath();
+  g.fillStyle = lin(g, x - r, y - r, x + r, y + r, "#d5dce8", "#5b6474"); g.fill();
+  disc(g, x, y, r * 0.35, "#343c4b");
+}
+
+function drawDuct(g, d, warm) {
+  const edge = (e, rev) => {
+    for (let i = 0; i <= 40; i++) { const p = bez(e, (rev ? 40 - i : i) / 40); g.lineTo(p[0], p[1]); }
+  };
+  g.lineCap = "butt"; g.lineJoin = "round";
+  for (const e of [d.e1, d.e2]) {
+    g.beginPath(); edge(e);
+    g.strokeStyle = warm ? "#6e5248" : "#48607a"; g.lineWidth = 32; g.stroke();
+    g.strokeStyle = warm ? "#a27c6b" : "#7093b5"; g.lineWidth = 24; g.stroke();
+  }
+  g.beginPath(); edge(d.e1); edge(d.e2, true); g.closePath();
+  g.fillStyle = warm ? "#1a1114" : "#0c1522"; g.fill();
+}
+function drawPassage(g, d, warm) {   // the port cut through the wall
+  g.beginPath();
+  arcBore(g, d.port.a2, d.port.a1, -0.03);
+  for (let i = 0; i <= 24; i++) { const p = bez(d.e1, i / 24 * 0.34); g.lineTo(p[0], p[1]); }
+  for (let i = 24; i >= 0; i--) { const p = bez(d.e2, i / 24 * 0.34); g.lineTo(p[0], p[1]); }
+  g.closePath();
+  g.fillStyle = warm ? "#1a1114" : "#0c1522"; g.fill();
+  for (const e of [d.e1, d.e2]) {
+    g.beginPath();
+    for (let i = 0; i <= 24; i++) { const p = bez(e, i / 24 * 0.34); g.lineTo(p[0], p[1]); }
+    g.strokeStyle = warm ? "#c09a88" : "#93b4d4"; g.lineWidth = 2.5; g.stroke();
+  }
+}
+
+function drawPlug(g, deg) {
+  const p = boreS(deg), n = normS(deg);
+  g.save(); g.translate(p[0], p[1]); g.rotate(Math.atan2(n[1], n[0]));
+  g.fillStyle = "#0b0f17"; g.fillRect(-2, -8, 20, 16);             // pocket
+  const metal = (x, w, h) => {
+    g.fillStyle = lin(g, 0, -h, 0, h, "#5a6373", "#e8edf5", "#8b95a7", "#353c4a");
+    g.fillRect(x, -h, w, h * 2);
+  };
+  g.fillStyle = "#171c27"; g.fillRect(14, -16, 50, 32);
+  metal(14, 48, 12);
+  g.strokeStyle = "rgba(20,26,36,.75)"; g.lineWidth = 1.5;
+  for (let x = 18; x < 60; x += 5) { g.beginPath(); g.moveTo(x, -12); g.lineTo(x + 3, 12); g.stroke(); }
+  metal(62, 17, 20);
+  g.fillStyle = "#353c4a"; g.fillRect(68, -20, 1.5, 40); g.fillRect(73, -20, 1.5, 40);
+  g.fillStyle = lin(g, 0, -11, 0, 11, "#b9b5aa", "#fffdf4", "#d8d3c6", "#8d897e");
+  g.fillRect(79, -9, 40, 18);
+  for (let x = 84; x < 112; x += 8) g.fillRect(x, -12, 4.5, 24);
+  metal(119, 9, 6);
+  // electrodes
+  g.strokeStyle = "#dfe6f0"; g.lineWidth = 3.5; g.beginPath(); g.moveTo(14, 0); g.lineTo(3, 0); g.stroke();
+  g.lineWidth = 2.5; g.beginPath(); g.moveTo(14, -8); g.lineTo(-1, -7); g.lineTo(-1, -1); g.stroke();
+  g.restore();
+  return [p[0] + n[0] * 126, p[1] + n[1] * 126];
+}
+
+function drawStatic(g) {
+  // ducts first, housing over them, then the passages cut through the wall
+  drawDuct(g, exDuct, true);
+  drawDuct(g, inDuct, false);
+
+  const metal = lin(g, 440, 40, 1160, 960, "#c3cbd8", "#8b95a7", "#687287", "#4b5467");
+  const bosses = [8, 52, 128, 172, 198, 268, 352];
+  for (const d of bosses) { const p = boreS(d, WALL - 0.12); disc(g, p[0], p[1], 27, metal, "#c8d0de", 1.5); }
+  g.beginPath(); pathBore(g, WALL); pathBore(g, 0, 360, true);
+  g.fillStyle = metal; g.fill("evenodd");
+  g.save(); g.clip("evenodd");                                // cast section hatching
+  g.strokeStyle = "rgba(20,28,44,.17)"; g.lineWidth = 1.4; g.beginPath();
+  for (let x = -600; x < 1700; x += 9) { g.moveTo(x, 0); g.lineTo(x + 1000, 1000); }
+  g.stroke(); g.restore();
+  g.beginPath(); pathBore(g, WALL); g.strokeStyle = "#d3dae6"; g.lineWidth = 2; g.stroke();
+
+  // coolant jackets
+  g.lineCap = "round";
+  for (const [a, b] of [[18, 44], [60, 72], [108, 118], [136, 162], [186, 194], [246, 262], [276, 294], [340, 346], [16, 0]]) {
+    for (const [w, c] of [[25, "#242c3b"], [20, "#123f55"], [8, "#1d6580"]]) {
+      g.beginPath(); arcBore(g, a, b, 0.62); g.strokeStyle = c; g.lineWidth = w; g.stroke();
+    }
+  }
+  for (const d of bosses) { const p = boreS(d, WALL - 0.12); bolt(g, p[0], p[1], 11, d * DEG); }
+
+  // working cavity, with the far side housing faintly behind it
+  g.beginPath(); pathBore(g, 0);
+  const cav = g.createRadialGradient(CX, CY, 60, CX, CY, 400);
+  cav.addColorStop(0, "#1a2130"); cav.addColorStop(1, "#0b0f18");
+  g.fillStyle = cav; g.fill();
+  g.strokeStyle = "rgba(150,170,200,.07)"; g.lineWidth = 2;
+  for (const r of [250, 262]) { g.beginPath(); g.arc(CX, CY, r, 0, TAU); g.stroke(); }
+
+  // chrome bore surface
+  g.beginPath(); pathBore(g, 0.05, 720); g.strokeStyle = "#f1f5fb"; g.lineWidth = 3.2; g.stroke();
+  g.beginPath(); pathBore(g, 0.14, 720); g.strokeStyle = "rgba(20,26,38,.55)"; g.lineWidth = 1.5; g.stroke();
+
+  drawPassage(g, exDuct, true);
+  drawPassage(g, inDuct, false);
+
+  // ignition leads run behind the plugs
+  const tail = d => { const p = boreS(d), n = normS(d); return [p[0] + n[0] * 124, p[1] + n[1] * 124]; };
+  const lead = (a, c1, c2, z) => {
+    g.beginPath(); g.moveTo(...a); g.bezierCurveTo(...c1, ...c2, ...z);
+    g.strokeStyle = "#10131b"; g.lineWidth = 13; g.stroke();
+    g.strokeStyle = "#8d2f3c"; g.lineWidth = 8; g.stroke();
+    g.strokeStyle = "rgba(255,170,170,.3)"; g.lineWidth = 2; g.stroke();
+  };
+  const a = tail(PLUG_LEAD), b = tail(PLUG_TRAIL);
+  lead(a, [a[0] + 45, a[1] - 14], [1222, 250], [1205, -20]);
+  lead(b, [b[0] + 45, b[1] + 14], [1222, 750], [1205, 1020]);
+  drawPlug(g, PLUG_LEAD); drawPlug(g, PLUG_TRAIL);
+}
+
+/* =====================================================================
+   7. MOVING PARTS
+   ===================================================================== */
+const slNow = [0, 1, 2].map(makeSlices), slPrev = [0, 1, 2].map(makeSlices);
+const plugS = [boreS(PLUG_LEAD), boreS(PLUG_TRAIL)];
+const TRAIL_DT = 0.045;
+
+function chamberPath(g, sl) {
+  g.beginPath();
+  for (let i = 0; i <= NS; i++) i ? g.lineTo(sl.wx[i], sl.wy[i]) : g.moveTo(sl.wx[i], sl.wy[i]);
+  for (let i = NS; i >= 0; i--) g.lineTo(sl.fx[i], sl.fy[i]);
+  g.closePath();
+}
+function centroid(sl) {
+  place(sl, 0.5, 0.5);
+  return [OUT[0], OUT[1]];
+}
+
+function drawChamberFill(g, k, v, t) {
+  const sl = slNow[k];
+  const dim = k ? 0.78 : 1;                    // the two pockets not being followed
+  const dens = clamp((AREA_MAX / sl.area - 1) / 8);
+  chamberPath(g, sl);
+  const settled = smooth((v - (V_SPARK + 17)) / 14);       // 0 = flame front, 1 = all burnt
+  if (v < V_SPARK + 31) {
+    const col = v < 70 ? chamberCol(v) : freshCol(v);
+    const al = v < 70 ? 0.2 : 0.17 + 0.36 * dens;
+    g.fillStyle = css(col, al * dim * (1 - settled)); g.fill();
+  }
+  if (v < V_SPARK) return;
+  g.save(); g.clip();
+  if (settled > 0) {
+    const al = keys([[195, 0.93], [230, 0.82], [263, 0.6], [290, 0.42], [330, 0.27], [360, 0.2]], v);
+    g.fillStyle = css(burntCol(v), al * dim * settled); g.fill();
+    const heat = (1 - smooth((v - 225) / 70)) * settled;   // hot core
+    if (heat > 0) {
+      const c = centroid(sl);
+      const gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], 190);
+      gr.addColorStop(0, `rgba(255,232,150,${0.75 * heat})`);
+      gr.addColorStop(1, "rgba(255,160,40,0)");
+      chamberPath(g, sl); g.fillStyle = gr; g.fill();
+    }
+  }
+  if (settled < 1) {                           // flame fronts from both plugs
+    g.globalAlpha = 1 - settled;
+    plugS.forEach((p, i) => {
+      const age = v - (i ? V_SPARK2 : V_SPARK);
+      if (age <= 0) return;
+      const r = 14 + age * 24;
+      g.beginPath();
+      for (let j = 0; j <= 72; j++) {
+        const q = j / 72 * TAU;
+        const rr = r * (1 + 0.09 * Math.sin(7 * q + age * 0.6 + i) + 0.05 * Math.sin(13 * q - age * 0.9));
+        g.lineTo(p[0] + rr * Math.cos(q), p[1] + rr * Math.sin(q));
+      }
+      const gr = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], r * 1.1);
+      gr.addColorStop(0, "rgba(255,226,140,.95)");
+      gr.addColorStop(0.65, "rgba(255,166,50,.9)");
+      gr.addColorStop(1, "rgba(255,250,220,.95)");
+      g.fillStyle = gr; g.fill();
+    });
+  }
+  g.restore();
+}
+
+const batches = new Map();
+let fine = 1;                  // line-weight factor (smaller inside the magnifier)
+function streak(x0, y0, x1, y1, col, big, alpha = 1) {
+  const key = ((col[0] >> 3) << 14) | ((col[1] >> 3) << 9) | ((col[2] >> 3) << 4) | (big << 3) | (Math.round(alpha * 4));
+  let b = batches.get(key);
+  if (!b) batches.set(key, b = {path: new Path2D(), col, big, a: Math.round(alpha * 4) / 4});
+  let dx = x0 - x1, dy = y0 - y1;
+  const l = Math.hypot(dx, dy);
+  if (l > 17 * fine) { x0 = x1 + dx * 17 * fine / l; y0 = y1 + dy * 17 * fine / l; }
+  b.path.moveTo(x0, y0);
+  b.path.lineTo(x1 + 0.01, y1);
+}
+function flush(g) {
+  g.lineCap = "round";
+  for (const b of batches.values()) {
+    g.strokeStyle = css(b.col, b.a); g.lineWidth = (b.big ? 4.6 : 2.8) * fine; g.stroke(b.path);
+  }
+  batches.clear();
+}
+const WHITE = [255, 255, 255];
+
+function drawGas(g, ages) {
+  for (let k = 0; k < 3; k++) {
+    const v = ages[k], sl = slNow[k], was = slPrev[k], dv = TRAIL_DT * 30;
+    for (const p of gas[k]) {
+      for (let a = v - 360; a <= v + 360; a += 360) {
+        if (a < p.vin - DIN || a > p.vout + p.dout) continue;
+        if (a < p.vin) {                                   // in the intake pipe
+          const s = (p.vin - a) / DIN, w = clamp(p.wIn + 0.07 * Math.sin(s * 11 + p.j) * smooth(s * 4), 0.05, 0.95);
+          const q = ductPos(inDuct, s, w), r = ductPos(inDuct, Math.min(1, s + dv / DIN), w);
+          streak(r[0], r[1], q[0], q[1], mix(BLUE, WHITE, 0.2), p.size);
+        } else if (a > p.vout) {                           // in the exhaust pipe
+          const x = (a - p.vout) / p.dout, s = p.blow ? 1 - Math.pow(1 - x, 1.6) : x;
+          const sp = Math.max(0, s - (p.blow ? 0.09 : dv / p.dout));
+          const w = clamp(p.wOut + 0.1 * Math.sin(s * 9 + p.j) * s, 0.05, 0.95);
+          const q = ductPos(exDuct, s, w), r = ductPos(exDuct, sp, w);
+          const col = mix(burntCol(p.vout), [128, 122, 124], smooth(s * 1.15));
+          if (p.blow) {                                    // blow-down: fast and long
+            g.strokeStyle = css(mix(col, WHITE, 0.25), 0.85 * (1 - s * 0.6)); g.lineWidth = (p.size ? 4 : 2.6) * fine;
+            g.beginPath(); g.moveTo(r[0], r[1]); g.lineTo(q[0], q[1]); g.stroke();
+          } else streak(r[0], r[1], q[0], q[1], col, p.size);
+        } else {                                           // inside the chamber
+          const q = inChamber(p, a, sl), x = q[0], y = q[1];
+          const r = inChamber(p, Math.max(p.vin, a - dv), was), px = r[0], py = r[1];
+          let col = null;
+          if (a >= V_SPARK) {
+            const d1 = Math.hypot(x - plugS[0][0], y - plugS[0][1]) / 24 + V_SPARK;
+            const d2 = Math.hypot(x - plugS[1][0], y - plugS[1][1]) / 24 + V_SPARK2;
+            const since = a - Math.min(d1, d2);
+            if (since >= 0) col = mix([255, 255, 235], mix(burntCol(a), WHITE, a < 290 ? 0.42 : 0.18), smooth((since - 1) / 9));
+          }
+          if (!col) col = mix(freshCol(a), WHITE, 0.28);
+          streak(px, py, x, y, col, p.size, k ? 0.75 : 1);
+        }
+      }
+    }
+  }
+  flush(g);
+}
+
+// overlap of a port with chamber k, in bore degrees
+function opening(port, th0) {
+  const lo0 = mod(port.a1 - th0 + 180, 360) - 180 + th0, hi0 = lo0 + port.a2 - port.a1;
+  const lo = Math.max(lo0, th0), hi = Math.min(hi0, th0 + 120);
+  return hi > lo ? [lo, hi, lo0] : null;
+}
+
+/* the first escape: a hot jet squirting through the opening sliver */
+const jetRnd = rng(5);
+const jets = Array.from({length: 46}, () => ({w: jetRnd(), l: 0.4 + 0.6 * jetRnd(), f: jetRnd(), lw: 1 + jetRnd() * 3.5}));
+function drawJet(g, v, th0) {
+  const age = v - V_EO;
+  if (age <= 0 || age > 75) return;
+  const op = opening(EX, th0);
+  if (!op) return;
+  const J = smooth(age / 2.5) * Math.exp(-Math.max(0, age - 8) / 19) * (fine < 1 ? 0.7 : 1);
+  const wLo = (op[0] - op[2]) / (EX.a2 - EX.a1), wHi = (op[1] - op[2]) / (EX.a2 - EX.a1);
+  const spread = smooth(age / 30);
+  g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+  const reach = Math.min(1, 0.06 + age / 30) * 0.8;
+  for (const j of jets) {
+    const w0 = lerp(wLo, wHi, j.w), w1 = lerp(w0, 0.08 + 0.84 * j.w, 0.35 + 0.65 * spread);
+    const off = mod(j.f + age / 11, 1);
+    const s0 = off * reach * j.l, s1 = Math.min(1, s0 + 0.13 * reach + 0.015);
+    for (const [a, b, al, lw] of [[s0, s1, 1 - off * 0.6, j.lw], [0, reach * j.l * 0.55, 0.22, j.lw * 2.4]]) {
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const s = lerp(a, b, i / 6), p = ductPos(exDuct, s, lerp(w0, w1, smooth(s * 3)));
+        i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]);
+      }
+      g.strokeStyle = `rgba(255,${(150 + 90 * J * (1 - off)) | 0},${(50 + 120 * J * (1 - off)) | 0},${al * J})`;
+      g.lineWidth = lw * fine; g.stroke();
+    }
+  }
+  for (let i = 0; i < 4; i++) {                        // pressure ripples
+    const s = (age - i * 4.5) / 34;
+    if (s <= 0.02 || s >= 0.95) continue;
+    g.beginPath();
+    for (let q = 0; q <= 12; q++) {
+      const w = 0.06 + 0.88 * q / 12;
+      const p = ductPos(exDuct, s + 0.05 * Math.sin(q / 12 * Math.PI), w);
+      q ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]);
+    }
+    g.strokeStyle = `rgba(255,214,160,${0.75 * (1 - s) * Math.min(1, J * 2.5)})`; g.lineWidth = 3 * fine; g.stroke();
+  }
+  const m = boreS((op[0] + op[1]) / 2);
+  const gr = g.createRadialGradient(m[0], m[1], 0, m[0], m[1], 30 + 55 * J);
+  gr.addColorStop(0, `rgba(255,220,150,${0.85 * J})`); gr.addColorStop(1, "rgba(255,110,30,0)");
+  disc(g, m[0], m[1], 30 + 55 * J, gr);
+  g.restore();
+}
+
+const lightDir = [-0.55, -0.83];
+function drawRotor(g, a) {
+  const c = centre(a), ra = a / 3, C = pt(c[0], c[1]);
+  const P = (deg, r) => polar(deg * DEG + ra, r, c[0], c[1]);
+  g.beginPath();
+  for (let i = 0; i < NB; i++) { const p = P(i / NB * 360, rho[i]); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }
+  g.closePath();
+  g.fillStyle = lin(g, C[0] + lightDir[0] * 320, C[1] + lightDir[1] * 320, C[0] - lightDir[0] * 320, C[1] - lightDir[1] * 320,
+                    "#8c8794", "#5c5866", "#3d3a47");
+  g.fill();
+  g.strokeStyle = "#cbc6d4"; g.lineWidth = 2.2; g.stroke();
+
+  // oil-cooling cavities near each tip
+  for (let k = 0; k < 3; k++) {
+    const d = k * 120, path = [];
+    for (let i = -17; i <= 17; i++) path.push(P(d + i, 5.45 - 0.6 * (i / 17) ** 2 - Math.abs(i / 17) ** 6 * 0.25));
+    for (let i = 20; i >= -20; i -= 2) path.push(P(d + i, 3.72 + 0.15 * (i / 20) ** 2));
+    g.beginPath(); path.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+    g.fillStyle = "#24222d"; g.fill(); g.strokeStyle = "#8f8a9b"; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
+    const rib = [P(d, 3.78), P(d, 5.4)];
+    g.beginPath(); g.moveTo(...rib[0]); g.lineTo(...rib[1]); g.strokeStyle = "#55515f"; g.lineWidth = 9; g.stroke();
+  }
+  // side seals, arcing from corner seal to corner seal
+  for (let k = 0; k < 3; k++) {
+    g.beginPath();
+    g.moveTo(...P(k * 120 + 3.6, 5.92));
+    g.quadraticCurveTo(...P(k * 120 + 60, 5.55), ...P(k * 120 + 116.4, 5.92));
+    g.strokeStyle = "#1d1b25"; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = "#6fd9b4"; g.lineWidth = 2.4; g.stroke();
+  }
+  // mark of the followed flank
+  const m = P(39, 3.94);                        // beside the gas-force arrow, not under it
+  g.save(); g.translate(m[0], m[1]); g.rotate(Math.PI / 4);
+  g.fillStyle = "#ffffff"; g.fillRect(-7, -7, 14, 14);
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 4; g.strokeRect(-11, -11, 22, 22);
+  g.restore();
+}
+
+function gearPath(g, ox, oy, rot, n, rRoot, rTip, rev) {
+  const step = TAU / n;
+  for (let j = 0; j < n; j++) {
+    const i = rev ? n - 1 - j : j, a = rot + i * step, d = rev ? -1 : 1;
+    const q = [[-0.5, rRoot], [-0.27, rRoot], [-0.16, rTip], [0.16, rTip], [0.27, rRoot], [0.5, rRoot]];
+    q.forEach(([f, r], m) => { const p = polar(a + d * f * step, r, ox, oy); if (j || m) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); });
+  }
+  g.closePath();
+}
+
+function drawShaft(g, a) {
+  const c = centre(a), C = pt(c[0], c[1]), ra = a / 3;
+  const steel = (x, y, r) => lin(g, x + lightDir[0] * r, y + lightDir[1] * r, x - lightDir[0] * r, y - lightDir[1] * r,
+                                  "#ffe9b4", "#c79d55", "#765a2d");
+  // rotor bore with its bearing shell
+  disc(g, C[0], C[1], 3.38 * S, "#201e29");
+  disc(g, C[0], C[1], 2.66 * S, "#7b5c45", "#d5ab86", 1.5);
+  // eccentric lobe
+  disc(g, C[0], C[1], 2.47 * S, steel(C[0], C[1], 2.47 * S), "#fff0c8", 2);
+  disc(g, C[0], C[1], 2.25 * S, null, "rgba(90,62,20,.45)", 1.5);
+  for (let i = -1; i <= 1; i++) {                               // oil drillings turn with the shaft
+    const p = polar(a + i * 0.42, 1.98, c[0], c[1]);
+    disc(g, p[0], p[1], 6.5, "#40301a", "#f4d89a", 1.5);
+  }
+  // rotor's internal ring gear (36 teeth, pitch radius 3e)
+  g.beginPath();
+  const n = 120;
+  for (let i = 0; i <= n; i++) { const p = polar(i / n * TAU, 3.4, c[0], c[1]); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }
+  g.closePath();
+  gearPath(g, c[0], c[1], ra + Math.PI / 36, 36, 3.17, 2.86, true);
+  g.fillStyle = lin(g, C[0] - 150, C[1] - 160, C[0] + 150, C[1] + 160, "#d3cede", "#8b8698", "#625e70");
+  g.fill("evenodd");
+  g.strokeStyle = "#1b1924"; g.lineWidth = 1.2; g.stroke();
+  // stationary gear (24 teeth, pitch radius 2e) fixed to the side housing
+  g.beginPath();
+  gearPath(g, 0, 0, 0, 24, 1.83, 2.15, false);
+  g.fillStyle = lin(g, CX - 90, CY - 100, CX + 90, CY + 100, "#a9b9d2", "#5d6d88", "#3b475e");
+  g.fill(); g.strokeStyle = "#141a27"; g.lineWidth = 1.2; g.stroke();
+  disc(g, CX, CY, 1.3 * S, "#2a3346", "#c3d0e8", 1.5);
+  for (let i = 0; i < 6; i++) { const q = i * TAU / 6 + 0.26; bolt(g, CX + 1.6 * S * Math.cos(q), CY + 1.6 * S * Math.sin(q), 4.5, q); }
+  // hidden edge of the lobe behind the stationary gear
+  g.save(); g.setLineDash([7, 7]); g.lineDashOffset = 0;
+  disc(g, C[0], C[1], 2.47 * S, null, "rgba(255,226,160,.75)", 1.8);
+  g.restore();
+  // main shaft with its keyway, turning three times per rotor turn
+  disc(g, CX, CY, 1.12 * S, "#10131c");
+  disc(g, CX, CY, 1.04 * S, steel(CX, CY, 1.04 * S), "#fff0c8", 1.8);
+  g.save(); g.translate(CX, CY); g.rotate(Math.atan2(-Math.cos(a), -Math.sin(a)));
+  g.fillStyle = "#241b10"; g.fillRect(0.72 * S, -8, 0.33 * S, 16);
+  g.strokeStyle = "#fff0c8"; g.lineWidth = 1.2; g.strokeRect(0.72 * S, -8, 0.33 * S, 16);
+  g.restore();
+  // crank throw: shaft axis -> lobe centre
+  disc(g, CX, CY, E * S, null, "rgba(255,255,255,.28)", 1.2);
+  g.lineCap = "round";
+  g.beginPath(); g.moveTo(CX, CY); g.lineTo(C[0], C[1]);
+  g.strokeStyle = "#171208"; g.lineWidth = 11; g.stroke();
+  g.strokeStyle = "#ffffff"; g.lineWidth = 4.5; g.stroke();
+  disc(g, CX, CY, 8, "#171208", "#fff", 2.5);
+  disc(g, C[0], C[1], 9, "#fff", "#171208", 3);
+}
+
+function drawSeals(g, a) {
+  const c = centre(a);
+  for (let k = 0; k < 3; k++) {
+    const th = a / 3 + k * TAU / 3;
+    const tip = troch(th), T = pt(tip[0], tip[1]);
+    const d = [Math.sin(th), Math.cos(th)], n = [d[1], -d[0]];   // outward axis and side, px
+    const at = (along, side) => [T[0] + d[0] * along * S + n[0] * side * S, T[1] + d[1] * along * S + n[1] * side * S];
+    const poly = pts => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
+    // corner seal and slot
+    const cs = at(-0.8, 0);
+    disc(g, cs[0], cs[1], 0.47 * S, "#2a2833", "#6fd9b4", 2.4);
+    poly([at(-0.36, -0.35), at(-0.36, 0.35), at(-1.62, 0.35), at(-1.62, -0.35)]);
+    g.fillStyle = "#0e0d14"; g.fill();
+    // leaf spring under the blade
+    g.beginPath();
+    const s0 = at(-1.22, -0.27), s1 = at(-1.82, 0), s2 = at(-1.22, 0.27);
+    g.moveTo(...s0); g.quadraticCurveTo(...s1, ...s2);
+    g.strokeStyle = "#d8e2ee"; g.lineWidth = 2.6; g.stroke();
+    // apex seal blade with rounded crown
+    g.beginPath();
+    g.moveTo(...at(-1.22, -RS));
+    for (let i = 0; i <= 24; i++) {
+      const q = -Math.PI / 2 + i / 24 * Math.PI;
+      g.lineTo(...at(RS * Math.cos(q), RS * Math.sin(q)));
+    }
+    g.lineTo(...at(-1.22, RS));
+    g.closePath();
+    const l = at(0, -RS), r = at(0, RS);
+    g.fillStyle = lin(g, l[0], l[1], r[0], r[1], "#2fae86", "#c9ffe9", "#37b890");
+    g.fill(); g.strokeStyle = "#08201a"; g.lineWidth = 1.6; g.stroke();
+    // point of contact: it walks across the crown as the rotor turns
+    const nm = normal(th);
+    const cx = T[0] + nm[1] * RS * S, cy = T[1] + nm[0] * RS * S;
+    disc(g, cx, cy, 6.5, "rgba(255,255,255,.28)");
+    disc(g, cx, cy, 3, "#ffffff");
+  }
+}
+
+function drawPortLights(g, a, v, th0) {
+  for (const [port, duct] of [[IN, inDuct], [EX, exDuct]]) {
+    const op = opening(port, th0 / DEG);        // is it open to the followed pocket?
+    const col = chamberCol(v);
+    for (const [e, deg] of [[duct.e1, port.a1], [duct.e2, port.a2]]) {
+      if (fine < 1) break;                      // the magnifier shows the bare lip
+      if (op) {                                // pipe walls light up while connected
+        g.lineCap = "round";
+        for (const [wide, al] of [[13, 0.22], [4, 0.95]]) {
+          g.beginPath();
+          for (let i = 0; i <= 16; i++) { const q = bez(e, i / 16 * 0.3); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }
+          g.strokeStyle = css(mix(col, WHITE, wide > 5 ? 0.1 : 0.6), al); g.lineWidth = wide; g.stroke();
+        }
+      }
+      const p = boreS(deg, 0.08);
+      disc(g, p[0], p[1], 6 * fine, op ? "#fff" : "#46536b", op ? css(col, 0.9) : "#aab6cc", (op ? 4 : 1.5) * fine);
+    }
+  }
+}
+
+function drawHeroRim(g, sl, v) {
+  g.lineJoin = "round";
+  chamberPath(g, sl);
+  const col = mix(chamberCol(v), WHITE, 0.65);
+  g.strokeStyle = css(col, 0.14); g.lineWidth = 14 * fine; g.stroke();
+  g.strokeStyle = css(col, 0.3); g.lineWidth = 7 * fine; g.stroke();
+  g.strokeStyle = "#ffffff"; g.lineWidth = 3 * fine; g.stroke();
+}
+
+function pressure(v, area) {                   // 0..1, only for arrow and glow
+  const comp = Math.pow(AREA_MAX / area, 1.3);
+  const fire = v < V_SPARK ? 1 : 1 + 2.8 * smooth((v - V_SPARK) / 18);
+  const blow = 1 - 0.85 * smooth((v - V_EO) / 30);
+  return v > 70 && v < 320 ? clamp(comp * fire * blow / 55) : 0;
+}
+
+function drawPush(g, a, k, v) {                // gas force on the flank, through the rotor centre
+  if (v < V_SPARK + 8 || v > V_EO + 12) return;
+  const c = centre(a), dir = a / 3 + k * TAU / 3 + Math.PI / 3;
+  const amp = Math.sqrt(pressure(v, slNow[k].area));
+  const alpha = smooth((v - V_SPARK - 8) / 8) * (1 - smooth((v - V_EO) / 12));
+  const fr = rhoAt(dir - a / 3);
+  const head = polar(dir, fr - 0.1 - 1.55 * amp, c[0], c[1]);
+  const tail = polar(dir, fr + 0.08, c[0], c[1]);
+  const ux = head[0] - tail[0], uy = head[1] - tail[1], l = Math.hypot(ux, uy);
+  const x = ux / l, y = uy / l, w = 5 + 8 * amp, hl = 14 + 16 * amp;
+  const q = (al, sd) => [tail[0] + x * al - y * sd, tail[1] + y * al + x * sd];
+  g.beginPath();
+  [q(0, -w), q(l - hl, -w), q(l - hl, -w * 2.1), q(l, 0), q(l - hl, w * 2.1), q(l - hl, w), q(0, w)]
+    .forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+  g.closePath();
+  g.fillStyle = `rgba(255,214,120,${0.92 * alpha})`; g.fill();
+  g.strokeStyle = `rgba(60,20,0,${0.8 * alpha})`; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
+}
+
+function drawSpark(g, v, t) {
+  [[PLUG_LEAD, V_SPARK], [PLUG_TRAIL, V_SPARK2]].forEach(([deg, vs], i) => {
+    const age = v - vs;
+    if (age < -0.5 || age > 14) return;
+    const p = boreS(deg), n = normS(deg);
+    const k = age < 0 ? 0 : Math.exp(-age / 5);
+    g.save(); g.globalCompositeOperation = "lighter";
+    const gr = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], 40 + 90 * k);
+    gr.addColorStop(0, `rgba(255,255,255,${k})`);
+    gr.addColorStop(0.25, `rgba(190,215,255,${0.7 * k})`);
+    gr.addColorStop(1, "rgba(90,130,255,0)");
+    disc(g, p[0], p[1], 40 + 90 * k, gr);
+    if (age >= 0 && age < 8) {
+      const r = rng(31 + i * 7 + (age * 1.5 | 0) * 101);
+      g.lineCap = "round";
+      for (let b = 0; b < 9; b++) {
+        const q = Math.atan2(-n[1], -n[0]) + (b / 8 - 0.5) * 3.4;
+        let x = p[0], y = p[1];
+        g.beginPath(); g.moveTo(x, y);
+        for (let s = 0; s < 4; s++) {
+          x += Math.cos(q + (r() - 0.5) * 1.5) * 13 * (0.5 + k);
+          y += Math.sin(q + (r() - 0.5) * 1.5) * 13 * (0.5 + k);
+          g.lineTo(x, y);
+        }
+        g.strokeStyle = `rgba(215,232,255,${1 - age / 8})`; g.lineWidth = 2.2; g.stroke();
+      }
+    }
+    g.restore();
+  });
+}
+
+function drawBloom(g, v, sl) {
+  const k = smooth((v - V_SPARK) / 6) * (1 - smooth((v - 215) / 80));
+  if (k <= 0) return;
+  const c = centroid(sl);
+  g.save(); g.globalCompositeOperation = "lighter";
+  const gr = g.createRadialGradient(c[0], c[1], 20, c[0], c[1], 300);
+  gr.addColorStop(0, `rgba(255,150,50,${0.30 * k})`);
+  gr.addColorStop(1, "rgba(255,90,20,0)");
+  disc(g, c[0], c[1], 300, gr);
+  g.restore();
+}
+
+function drawMoving(g, t) {
+  const a = shaftAngle(t), aPrev = shaftAngle(t - TRAIL_DT);
+  const ages = [0, 1, 2].map(k => mod(phase(a, k) - V0, 360));
+  for (let k = 0; k < 3; k++) {
+    fillSlices(slNow[k], a, k);
+    fillSlices(slPrev[k], aPrev, k);
+  }
+  for (let k = 0; k < 3; k++) drawChamberFill(g, k, ages[k], t);
+  drawGas(g, ages);
+  for (let k = 0; k < 3; k++) drawJet(g, ages[k], slNow[k].th0 / DEG);
+  drawRotor(g, a);
+  drawShaft(g, a);
+  drawHeroRim(g, slNow[0], ages[0]);
+  drawSeals(g, a);
+  drawPortLights(g, a, ages[0], slNow[0].th0);
+  for (let k = 0; k < 3; k++) drawPush(g, a, k, ages[k]);
+  for (let k = 0; k < 3; k++) drawBloom(g, ages[k], slNow[k]);
+  for (let k = 0; k < 3; k++) drawSpark(g, ages[k], t);
+  return ages;
+}
+
+/* =====================================================================
+   8. MAGNIFIER, CYCLE DIAL, KEY HINTS  (all beside the engine)
+   ===================================================================== */
+const LOUPE = {x: 222, y: 500, r: 152, mag: 3.05, at: boreS(216.5, 0.05)};
+
+function drawLoupeFrame(g) {
+  const {x, y, r, mag, at} = LOUPE, r0 = r / mag;
+  const q = Math.atan2(y - at[1], x - at[0]);
+  g.strokeStyle = "rgba(205,218,240,.6)"; g.lineWidth = 2;
+  g.beginPath(); g.arc(at[0], at[1], r0, 0, TAU); g.stroke();
+  g.beginPath();
+  g.moveTo(at[0] + Math.cos(q) * r0, at[1] + Math.sin(q) * r0);
+  g.lineTo(x - Math.cos(q) * r, y - Math.sin(q) * r);
+  g.stroke();
+  disc(g, x, y, r + 5, null, "#05070c", 8);
+  disc(g, x, y, r + 1, null, "#cdd8ea", 3.5);
+  disc(g, x, y, r + 9, null, "rgba(205,216,234,.28)", 2);
+}
+
+const DIAL = {x: 1402, y: 500, r: 112};
+const tOfU = u => mod(u - 270, 360) / 30;
+const EVENTS = [tOfU(250), tOfU(390), tOfU(85), tOfU(153), tOfU(290)].sort((a, b) => a - b);
+
+function arrow(g, x0, y0, x1, y1, head = 7) {
+  const q = Math.atan2(y1 - y0, x1 - x0);
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
+  g.moveTo(x1 - head * Math.cos(q - 0.7), y1 - head * Math.sin(q - 0.7));
+  g.lineTo(x1, y1);
+  g.lineTo(x1 - head * Math.cos(q + 0.7), y1 - head * Math.sin(q + 0.7));
+  g.stroke();
+}
+function icon(g, kind, x, y, col, lit) {
+  g.save(); g.translate(x, y);
+  g.globalAlpha = 0.34 + 0.66 * lit;
+  disc(g, 0, 0, 27, `rgba(${col.join(",")},${0.08 + 0.2 * lit})`, css(col, 0.35 + 0.65 * lit), 1.5 + lit);
+  g.strokeStyle = css(mix(col, WHITE, 0.45)); g.fillStyle = g.strokeStyle;
+  g.lineWidth = 3; g.lineCap = "round"; g.lineJoin = "round";
+  const cup = () => { g.beginPath(); g.moveTo(0, -13); g.lineTo(13, -13); g.lineTo(13, 13); g.lineTo(0, 13); g.stroke(); };
+  if (kind === 0) { cup(); arrow(g, -16, 0, 5, 0); }
+  if (kind === 1) {
+    arrow(g, 0, -17, 0, -6); arrow(g, 0, 17, 0, 6);
+    g.beginPath(); g.moveTo(-12, -1.5); g.lineTo(12, -1.5); g.moveTo(-12, 1.5); g.lineTo(12, 1.5); g.stroke();
+  }
+  if (kind === 2) {
+    g.beginPath();
+    for (let i = 0; i < 16; i++) { const q = i / 16 * TAU, r = i % 2 ? 6 : (i % 4 ? 12 : 18); g.lineTo(r * Math.cos(q), r * Math.sin(q)); }
+    g.closePath(); g.fill();
+  }
+  if (kind === 3) { arrow(g, 0, -5, 0, -18); arrow(g, 0, 5, 0, 18); disc(g, 0, 0, 4.5, g.fillStyle); }
+  if (kind === 4) { cup(); arrow(g, 6, 0, -16, 0); }
+  g.restore();
+}
+
+function drawDial(g, t, v, sl) {
+  const {x, y, r} = DIAL;
+  const ang = s => -Math.PI / 2 + s / PERIOD * TAU;
+  const arc = (rad, s0, s1, col, w, al = 1) => {
+    g.beginPath(); g.arc(x, y, rad, ang(s0), ang(s1 < s0 ? s1 + PERIOD : s1));
+    g.strokeStyle = css(col, al); g.lineWidth = w; g.stroke();
+  };
+  g.lineCap = "butt";
+  const COLS = [BLUE, VIOLET, [255, 140, 40], [152, 134, 128]];
+  for (let i = 0; i < 4; i++) {
+    const on = t >= i * 3 && t < i * 3 + 3;
+    arc(r, i * 3 + 0.04, i * 3 + 2.96, COLS[i], 13, on ? 1 : 0.32);
+  }
+  // port-open periods of the followed pocket
+  const inOpen = t >= tOfU(250) || t < tOfU(390), exOpen = t >= tOfU(153) || t < tOfU(290);
+  arc(r - 16, tOfU(250), tOfU(390), BLUE, 4.5, inOpen ? 1 : 0.35);
+  arc(r - 26, tOfU(153), tOfU(290), [255, 112, 64], 4.5, exOpen ? 1 : 0.35);
+  for (const s of EVENTS) {
+    const q = ang(s);
+    g.beginPath(); g.moveTo(x + Math.cos(q) * (r - 9), y + Math.sin(q) * (r - 9));
+    g.lineTo(x + Math.cos(q) * (r + 9), y + Math.sin(q) * (r + 9));
+    g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 2; g.stroke();
+  }
+  const R2 = r + 46;
+  const marks = [[0, 1.5, t < 3, BLUE], [1, 4.3, t >= 3 && t < 5.7, VIOLET], [2, 6, t >= 5.7 && t < 6.6, [255, 232, 150]],
+                 [3, 7.7, t >= 6.6 && t < 9, [255, 140, 40]], [4, 10.5, t >= 9, [178, 156, 148]]];
+  for (const [kind, s, on, col] of marks) {
+    icon(g, kind, x + Math.cos(ang(s)) * R2, y + Math.sin(ang(s)) * R2, col.map(Math.round), on ? 1 : 0);
+  }
+  // the followed pocket's size and state
+  const rad = 66 * Math.sqrt(sl.area / AREA_MAX);
+  const col = v >= V_SPARK && v < V_SPARK + 7 ? [255, 244, 200] : chamberCol(v);
+  g.save();
+  g.setLineDash([3, 6]); disc(g, x, y, 66, null, "rgba(200,214,238,.25)", 1.5); g.setLineDash([]);
+  const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+  gr.addColorStop(0, css(mix(col, WHITE, 0.35))); gr.addColorStop(1, css(col, 0.75));
+  disc(g, x, y, rad, gr, "#ffffff", 2.2);
+  const rnd = rng(77);
+  for (let i = 0; i < 34; i++) {
+    const rr = Math.sqrt(rnd()) * rad * 0.84, q = rnd() * TAU + TAU * 2 * t / PERIOD * (i % 2 ? 1 : -1);
+    disc(g, x + rr * Math.cos(q), y + rr * Math.sin(q), 2.2, "rgba(255,255,255,.8)");
+  }
+  g.restore();
+  // hand
+  const q = ang(t), bx = x + Math.cos(q) * r, by = y + Math.sin(q) * r;
+  disc(g, bx, by, 13, "rgba(255,255,255,.22)");
+  disc(g, bx, by, 8, "#ffffff", "#0a0d15", 2);
+}
+
+function drawEdges(g) {
+  for (const [x, y, w, h, x1, y1] of [[0, 0, 80, H, 80, 0], [0, 0, W, 56, 0, 56], [0, H, W, -56, 0, H - 56]]) {
+    g.fillStyle = lin(g, x, y, x1, y1, "rgba(9,12,19,1)", "rgba(9,12,19,0)");
+    g.fillRect(x, y, w, h);
+  }
+}
+
+function drawHints(g, isPaused) {
+  const keycap = (x, y, w) => {
+    g.beginPath(); g.roundRect(x, y, w, 30, 6);
+    g.strokeStyle = "rgba(180,196,224,.45)"; g.lineWidth = 1.5; g.stroke();
+  };
+  keycap(1324, 930, 86);
+  for (let i = 0; i < 4; i++) keycap(1420 + i * 36, 930, 30);
+  g.strokeStyle = "rgba(200,214,238,.6)"; g.lineWidth = 2; g.lineCap = "round";
+  g.beginPath(); g.moveTo(1348, 944); g.lineTo(1348, 950); g.lineTo(1386, 950); g.lineTo(1386, 944); g.stroke();
+  arrow(g, 1443, 945, 1427, 945, 5); arrow(g, 1463, 945, 1479, 945, 5);
+  arrow(g, 1507, 953, 1507, 937, 5); arrow(g, 1543, 937, 1543, 953, 5);
+  if (isPaused) {
+    g.fillStyle = "#ffffff"; g.fillRect(1292, 933, 7, 24); g.fillRect(1304, 933, 7, 24);
+  }
+}
+
+/* =====================================================================
+   9. FRAME, SIZING, CONTROLS
+   ===================================================================== */
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d", {alpha: false});
+let back, loupeBack, scale = 1;
+
+function makeLayer(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const fit = Math.min(innerWidth / W, innerHeight / H) || 1;
+  canvas.style.width = W * fit + "px"; canvas.style.height = H * fit + "px";
+  canvas.width = Math.round(W * fit * dpr); canvas.height = Math.round(H * fit * dpr);
+  scale = canvas.width / W;
+
+  back = makeLayer(canvas.width, canvas.height);
+  let g = back.getContext("2d");
+  g.scale(scale, scale);
+  const bg = g.createRadialGradient(CX, CY, 100, CX, CY, 700);
+  bg.addColorStop(0, "#1a2233"); bg.addColorStop(1, "#090c13");
+  g.fillStyle = bg; g.fillRect(-10, -10, W + 20, H + 20);
+  drawStatic(g);
+
+  const d = Math.ceil(LOUPE.r * 2 * scale) + 4;
+  loupeBack = makeLayer(d, d);
+  g = loupeBack.getContext("2d");
+  g.scale(scale, scale);
+  g.translate(LOUPE.r, LOUPE.r); g.scale(LOUPE.mag, LOUPE.mag); g.translate(-LOUPE.at[0], -LOUPE.at[1]);
+  g.fillStyle = "#141b29"; g.fillRect(LOUPE.at[0] - 100, LOUPE.at[1] - 100, 200, 200);
+  drawStatic(g);
+}
+
+function render(t, isPaused) {
+  t = mod(t, PERIOD);
+  const g = ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(back, 0, 0);
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  const ages = drawMoving(g, t);
+  drawEdges(g);
+
+  const {x, y, r, mag, at} = LOUPE;
+  g.save();
+  g.beginPath(); g.arc(x, y, r, 0, TAU); g.clip();
+  g.drawImage(loupeBack, x - r, y - r, loupeBack.width / scale, loupeBack.height / scale);
+  g.translate(x, y); g.scale(mag, mag); g.translate(-at[0], -at[1]);
+  fine = 0.45;
+  drawMoving(g, t);
+  fine = 1;
+  g.restore();
+  drawLoupeFrame(g);
+
+  drawDial(g, t, ages[0], slNow[0]);
+  drawHints(g, isPaused);
+}
+
+let time = 0, paused = false, last = null, dirty = true;
+const query = new URLSearchParams(location.search);
+if (query.has("t")) { time = mod(parseFloat(query.get("t")) || 0, PERIOD); paused = true; }
+
+function frame(now) {
+  if (!paused) {
+    if (last !== null) time = mod(time + Math.min(0.25, (now - last) / 1000), PERIOD);
+    dirty = true;
+  }
+  last = now;
+  if (dirty) { render(time, paused); dirty = false; }
+  requestAnimationFrame(frame);
+}
+
+addEventListener("keydown", ev => {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.code === "Space") {
+    ev.preventDefault();
+    if (!ev.repeat) { paused = !paused; dirty = true; }
+    return;
+  }
+  if (!ev.key.startsWith("Arrow")) return;
+  ev.preventDefault();
+  if (!paused) return;
+  const step = ev.shiftKey ? 0.5 : 0.05;
+  if (ev.key === "ArrowRight") time = mod(time + step, PERIOD);
+  if (ev.key === "ArrowLeft") time = mod(time - step, PERIOD);
+  if (ev.key === "ArrowUp")   time = EVENTS.find(s => s > time + 0.02) ?? EVENTS[0];
+  if (ev.key === "ArrowDown") time = [...EVENTS].reverse().find(s => s < time - 0.02) ?? EVENTS[EVENTS.length - 1];
+  dirty = true;
+});
+addEventListener("resize", () => { resize(); dirty = true; });
+
+resize();
+requestAnimationFrame(frame);
+
+// hooks used by the checks described in NOTES.md
+window.__engine = {
+  render: (t, showPaused = true) => { time = mod(t, PERIOD); paused = true; dirty = false; render(t, showPaused); },
+  state: () => ({time, paused}),
+  geom: {bore, troch, normal, centre, shaftAngle, phase, rhoAt, fillSlices, makeSlices, opening, place,
+         rho, envelope, gearPath, R, E, RS, CLEAR, EVENTS, EX, IN, gas, PLUG_LEAD, PLUG_TRAIL,
+         get recessDepth() { return recessDepth; }, get ratio() { return AREA_MAX / AREA_MIN; }}
+};
+</script>
+</body>
+</html>
